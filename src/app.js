@@ -231,6 +231,10 @@ async function doConvert() {
 
 // ---------- page numbers ----------
 function docSettings() { try { return Office.context.document.settings; } catch (e) { return null; } }
+// «Hide solutions» stays on for the slides it ran on (kept in the file), even where nothing was marked yet:
+// whatever is marked there later is hidden at once. «Show solutions» turns it off for those slides.
+function hideModeGet() { const st = docSettings(); try { const v = st && st.get('urHideMode'); return Array.isArray(v) ? v : []; } catch (e) { return []; } }
+function hideModeSet(list) { const st = docSettings(); if (!st) return; try { st.set('urHideMode', [...new Set(list)].slice(-500)); st.saveAsync(() => {}); } catch (e) {} }
 function numStart() { return Math.max(1, parseInt($('numStart').value, 10) || 1); }
 let slideSize = null;
 async function getSize() {
@@ -1248,7 +1252,10 @@ async function quietMark(role, keepColour) {
     undoPaint();
     let all = null;
     if (hiddenNow) { all = ctx.presentation.slides.getItem(id).shapes; all.load('items/name,items/left'); await ctx.sync(); }
-    const base = n => (n || '').replace(/ #ursel$/, '').replace(/^UULA Sol(Hidden|View) /, '').replace(/^UULA:[a-z]+\s*/, '');
+    const base = n => (n || '').replace(/ #ursel$/, '').replace(/ #g-\w+$/, '').replace(/^UULA Sol(Hidden|View) /, '').replace(/^UULA:[a-z]+\s*/, '');
+    // several objects marked «حل بياني» together: one tag, so they get one grid over all of them
+    const gTag = role === 'graph' && sel.length > 1 ? ' #g-' + Date.now().toString(36).slice(-5) : '';
+    const gAll = [];
     for (const s of sel) {
       if (hiddenNow && /^UULA SolView /.test(s.name || '')) {
         // the student's copy of a question still showing part of a solution: the copy goes, its original (kept aside) is now a solution
@@ -1256,7 +1263,7 @@ async function quietMark(role, keepColour) {
         if (orig) orig.name = 'UULA SolHidden UULA:answer ' + b;
         s.delete(); continue;
       }
-      s.name = 'UULA:' + role + ' ' + base(s.name);
+      s.name = 'UULA:' + role + ' ' + base(s.name) + gTag;
       if (blueTable && s.type === 'Table') await paintTable(ctx, s, '#' + (QUIET.answer || '1F71DE'));
       if (QUIET[role] && !keepColour && ['TextBox', 'GeometricShape'].includes(s.type)) {
         try { const f = s.textFrame.textRange.font; f.color = '#' + QUIET[role]; if (role === 'correct') f.bold = true; } catch (e) {}
@@ -1275,8 +1282,17 @@ async function quietMark(role, keepColour) {
       }
       // the solutions of this slide are hidden now: this one goes aside too, and «Show solutions» brings it back
       // (a graph leaves the empty grid in its place)
+      if (hiddenNow && role === 'graph' && gTag) { gAll.push(s); continue; }
       if (hiddenNow && role === 'graph') { await ctx.sync(); await gridOverShape(ctx, ctx.presentation.slides.getItem(id).shapes, s, W, []); continue; }
       if (hiddenNow) { s.name = 'UULA SolHidden ' + s.name; s.left = s.left + 3 * W; }
+    }
+    if (gAll.length) {
+      // one grid over all of them, then each goes aside
+      gAll.forEach(x => x.load('left,top,width,height,name')); await ctx.sync();
+      const x0 = Math.min(...gAll.map(x => x.left)), y0 = Math.min(...gAll.map(x => x.top));
+      const x1 = Math.max(...gAll.map(x => x.left + x.width)), y1 = Math.max(...gAll.map(x => x.top + x.height));
+      await gridOverShape(ctx, ctx.presentation.slides.getItem(id).shapes, { name: gAll[0].name, left: x0, top: y0, width: x1 - x0, height: y1 - y0 }, W, []);
+      gAll.forEach(x => { x.name = 'UULA SolHidden ' + x.name; x.left = x.left + 3 * W; });
     }
     await ctx.sync();
     return hiddenNow ? -sel.length : sel.length;
@@ -1726,6 +1742,7 @@ paintSolLines();
 let solState = false;
 async function slideSolHidden(id) {
   if (!id) return false;
+  if (hideModeGet().includes(id)) return true;
   return run(async ctx => { const sh = ctx.presentation.slides.getItem(id).shapes; sh.load('items/name'); await ctx.sync(); return sh.items.some(x => /^UULA Sol(Hidden|View) /.test(x.name || '')); }).catch(() => false);
 }
 function solHidden() { return solState; }
@@ -1840,6 +1857,8 @@ $('solBtn').addEventListener('click', async () => {
     prog(null);
     // the same slides stay selected (a rebuilt slide in place of the old one)
     const keep = ids.map(i => solNew[i] || i);
+    if (mode === 'hide') hideModeSet([...hideModeGet(), ...keep]);
+    else { const off = new Set([...ids, ...keep]); hideModeSet(hideModeGet().filter(i => !off.has(i))); }
     await run(async ctx => { ctx.presentation.setSelectedSlides(keep); await ctx.sync(); }).catch(() => {});
     await solLabel();
     say(total ? (mode === 'hide' ? L('أُخفيت الحلول في ', 'Solutions hidden in ') : L('ظهرت الحلول في ', 'Solutions shown in ')) + cnt(slides) + '.' : (mode === 'hide' ? L('لم أجد حلولًا لإخفائها.', 'No solutions found to hide.') : L('لا توجد حلول مخفية.', 'No hidden solutions.')));

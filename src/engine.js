@@ -2138,6 +2138,21 @@ function findSolutions(pkg) {
       if (light) found.push({ i: t.i, how: 'copy', correct: true });
     }
   }
+  // several objects marked «حل بياني» together (one tag " #g-…" at the end of their names): one grid over all of them
+  const byTag = {};
+  for (const f of found) {
+    if (f.how !== 'grid' || !f.pinned) continue;
+    const t = items.find(x => x.i === f.i), m = t && / #g-(\w+)$/.exec(t.name);
+    if (m) (byTag[m[1]] = byTag[m[1]] || []).push({ f, t });
+  }
+  for (const list of Object.values(byTag)) {
+    if (list.length < 2) continue;
+    const x0 = Math.min(...list.map(a => a.t.g.x)), y0 = Math.min(...list.map(a => a.t.g.y));
+    const x1 = Math.max(...list.map(a => a.t.g.x + a.t.g.w)), y1 = Math.max(...list.map(a => a.t.g.y + a.t.g.h));
+    const head = list[0].f;
+    head.box = { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }; head.w = (x1 - x0) / PT; head.h = (y1 - y0) / PT;
+    for (const a of list.slice(1)) { a.f.how = 'hide'; a.f.pinned = true; }
+  }
   return found;
 }
 // empty writing lines in the place of a hidden solution box (one group, removed again by showSolutions)
@@ -2194,9 +2209,11 @@ function hideSolutions(pkg, grids, opts) {
     n++;
     let view = f.how === 'hide' ? null : t.el.cloneNode(true);
     // a graph that is not a picture (drawn shapes, a chart): its view is a new picture of the grid at its place and size
-    if (f.how === 'grid' && t.kind !== 'pic') {
+    if (f.how === 'grid' && (t.kind !== 'pic' || f.box)) {
       const id = rels.image('grid' + f.i + '_' + Date.now().toString(36), grids[f.i]);
-      view = frag(doc, picX(t.name.replace(/^UULA:[a-z]+\s*/, '') || 'Graph', id, t.g.x, t.g.y, t.g.w, t.g.h));
+      const g = f.box || t.g;
+      view = frag(doc, picX(t.name.replace(/^UULA:[a-z]+\s*/, '').replace(/ #g-\w+$/, '') || 'Graph', id, g.x, g.y, g.w, g.h));
+      f.drawnView = true;
     }
     for (const c of allCores(t.el)) { const nv = cnvOf(c); if (nv) { nv.setAttribute('hidden', '1'); nv.setAttribute('name', 'UULA SolHidden ' + (nv.getAttribute('name') || '')); } }
     // the original also waits off the slide (PowerPoint does not always keep "hidden" on shapes with equations)
@@ -2243,7 +2260,7 @@ function hideSolutions(pkg, grids, opts) {
       t.el.parentNode.insertBefore(view, t.el.nextSibling);
       continue;
     }
-    if (f.how === 'grid') {
+    if (f.how === 'grid' && !f.drawnView) {
       const id = rels.image('grid' + f.i + '_' + Date.now().toString(36), grids[f.i]);
       for (const b of desc(view, 'a', 'blip')) { b.setAttributeNS(NS.r, 'r:embed', id); for (const e of [...b.children]) b.removeChild(e); }
       // the empty grid is drawn at the picture's own size: no crop of the old picture on it

@@ -1,0 +1,18 @@
+# Builds UULA Restyle into one self-contained page (so the update check covers everything).
+#   python3 src/build.py            → build/app.html        (not kept in the repository)
+#   python3 src/build.py --publish  → also copies it to app.html at the root (the page GitHub Pages serves,
+#                                      and the copy UULA Toolkit's build reads from ../uula-restyle/app.html)
+import pathlib, shutil, sys
+SRC = pathlib.Path(__file__).resolve().parent          # src/
+ROOT = SRC.parent
+OUT = ROOT / 'build' / 'app.html'
+t = (SRC / 'app.template.html').read_text(encoding='utf8')
+for key, f in [('JSZIP', 'jszip.min.js'), ('ASSETS', 'assets.js'), ('ENGINE', 'engine.js'), ('TEMPLATES', 'templates.js'), ('QUIET', 'quiet.js'), ('WORD', 'word.js'), ('APP', 'app.js')]:
+    code = (SRC / f).read_text(encoding='utf8').replace('</script', '<\\/script')
+    t = t.replace('/*' + key + '*/', code)
+OUT.parent.mkdir(exist_ok=True)
+OUT.write_text(t, encoding='utf8')
+print('build/app.html', len(t))
+if '--publish' in sys.argv:
+    shutil.copyfile(OUT, ROOT / 'app.html')
+    print('app.html (published copy) updated')

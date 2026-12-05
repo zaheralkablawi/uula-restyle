@@ -5,7 +5,7 @@
 - في الوورد: تمييز أجزاء المذكرة (سؤال، حل، تعريف، ملاحظة، جدول…) بإطار ملوّن (Content Control بوسم `UULA:<type>`).
 
 - `taskpane.html` يفتح دائمًا أحدث نسخة من `app.html`.
-- `app.html` يُبنى من مجلد `src` بالأمر `python3 build.py`.
+- `app.html` (النسخة المنشورة) يُبنى من مجلد `src`: `python3 src/build.py` يبني `build/app.html`، و`python3 src/build.py --publish` ينسخه إلى `app.html`. التفاصيل في `CLAUDE.md`.
 - `src/engine.js` محرك التحويل (يعمل على XML الشريحة)، و`src/templates.js` القوالب، و`src/word.js` أنواع التمييز وقراءة ملف الوورد.
 - قواعد التصميم مأخوذة من مهارة `uula-restyle` (مرفقة في `docs/SKILL.md`).
 - التثبيت على Mac: انسخ `UULA-Restyle.xml` إلى

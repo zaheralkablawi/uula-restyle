@@ -1624,7 +1624,8 @@ function reflow(rects, group, opts) {
   const hov = r => Math.min(r.x + r.w, gr) - Math.max(r.x, gx) > 2 * PT;
   const above = free.filter(r => r.y + r.h <= gy + 2 * PT && hov(r));
   const newTop = above.length ? snapUp(Math.max(...above.map(r => r.y + r.h))) + ROW : snapUp(gy);
-  const dy = newTop - gy;
+  // keepY: the object stays where it is (several boxes marked together keep their places and their order)
+  const dy = opts.keepY ? 0 : newTop - gy;
   const out = {};
   for (const r of G0) out[r.key] = { y: r.y + dy };
   // the text itself on the guides
@@ -1643,9 +1644,11 @@ function reflow(rects, group, opts) {
   }
   // what comes after the object (under it, not beside it) keeps two grid steps from it
   const below = free.filter(r => r.y > gy + 2 * PT && (hov(r) || r.y >= gb - 2 * PT));
-  if (below.length) {
+  if (below.length && !(opts.keepY && !opts.push)) {
     const first = Math.min(...below.map(r => r.y));
-    const d2 = snapUp(gb + dy) + ROW - first;
+    let d2 = snapUp(gb + dy) + ROW - first;
+    // keepY: what is under it moves only down, and only to make room (a frame drawn around the text)
+    if (opts.keepY && d2 < 0) d2 = 0;
     if (d2) for (const r of below) out[r.key] = Object.assign(out[r.key] || {}, { y: r.y + d2 });
   }
   return out;

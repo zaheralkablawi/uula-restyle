@@ -492,7 +492,7 @@ async function wrapSelected(id, tid) {
     const rects = sh.items.map((s, k) => ({ key: k, x: s.left * PT, y: s.top * PT, w: s.width * PT, h: s.height * PT,
       fixed: /^UULA (Footer|Watermark)|^CustomPageNumber_/.test((s.name || '').replace(/ #ur\d+$/, '')) || s.top > H - 54 || s.left + s.width <= 0 || s.left >= r.W / PT }));
     const group = [...sel, bk, r.icon != null ? byIdx[r.icon] : null, r.line != null ? byIdx[r.line] : null].filter(k => k != null);
-    const mv = UR.reflow(rects, group, { keepX: true });
+    const mv = UR.reflow(rects, group, { keepX: true, keepY: true, push: true });   // in its place; only what is under it moves down, to make room
     for (const [k, m] of Object.entries(mv)) if (m.y != null) sh.items[+k].top = m.y / PT;
     await ctx.sync();
     ctx.presentation.setSelectedSlides([newId]); await ctx.sync();
@@ -1480,7 +1480,10 @@ async function pinRole(role, keepColour) {
       for (const t of order) {
         const tk = keyOf(t.idx); if (tk < 0) continue;
         const group = [tk, t.box != null ? keyOf(t.box) : -1, t.icon != null ? keyOf(t.icon) : -1, t.line != null ? keyOf(t.line) : -1].filter(k => k >= 0);
-        const mv = UR.reflow(rects, group, { textKey: tk, keepX: !!t.box || t.role === 'chapter' || t.role === 'lesson' });
+        // every text stays in its place (and so in its order); only the unit / lesson titles go to their fixed places,
+        // and a frame drawn around a text pushes what is under it down to make room
+        const fixedPlace = t.role === 'chapter' || t.role === 'lesson';
+        const mv = UR.reflow(rects, group, { textKey: tk, keepX: !!t.box || fixedPlace, keepY: !fixedPlace, push: !!t.box });
         for (const [k, m] of Object.entries(mv)) {
           const R = rects[+k], s = sh.items[+k];
           if (m.y != null) { R.y = m.y; s.top = m.y / PT; }

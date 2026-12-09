@@ -1,0 +1,340 @@
+// UULA Restyle — objective questions in a table (the booklet design of 2026-12):
+//   «صح وخطأ»: a table of three columns — the two answer letters on the left, the numbered statement on the right;
+//              rows alternate F1F1F1 / FFFFFF, borders D9D9D9 0.5pt.
+//   «اختيار من متعدد»: a table of two rows — the numbered question across the whole width (F1F1F1), the choices
+//              under it in equal cells (FFFFFF).
+// Two looks, by the options direction:
+//   ltr (math booklets): letters a / b, choices ⓐ ⓑ ⓒ ⓓ from the left as bullets of their cells;
+//   rtl (Arabic booklets): letters أ / ب, choices from the right, each letter in a drawn circle (أ ب ج د).
+// Nothing selected → a new table under the last object; a selection → its question / statements move into the table.
+const UOBJ = (() => {
+'use strict';
+const { PT, ROW, M, NS } = UR;
+const U = UR.util;
+const { kid, kids, desc } = U;
+const AR = /[؀-ۿݐ-ݿﭐ-﷿ﹰ-﻿]/;
+const LAT = ['a', 'b', 'c', 'd', 'e', 'f'], ARL = ['أ', 'ب', 'ج', 'د', 'هـ', 'و'], CIRL = ['ⓐ', 'ⓑ', 'ⓒ', 'ⓓ', 'ⓔ', 'ⓕ'];
+const ROWH = 254000, CHOICE_H = 288000, PAD = 36000, CIRC_D = 129600;
+const LETTER_W = 0.1026;                 // each answer-letter column of «صح وخطأ» (609475 of 5940001 in the booklet)
+const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const BORD = ['lnL', 'lnR', 'lnT', 'lnB'].map(k => '<a:' + k + ' w="6350"><a:solidFill><a:srgbClr val="D9D9D9"/></a:solidFill></a:' + k + '>').join('');
+const SPC = '<a:lnSpc><a:spcPct val="100000"/></a:lnSpc><a:spcBef><a:spcPts val="0"/></a:spcBef><a:spcAft><a:spcPts val="0"/></a:spcAft>';
+const FONT = '<a:latin typeface="UULA Sans"/><a:cs typeface="UULA Sans"/>';
+const rPr = (ar, c) => '<a:rPr lang="' + (ar ? 'ar-KW' : 'en-US') + '" sz="1100" b="0" dirty="0"><a:solidFill><a:srgbClr val="' + (c || '000000') + '"/></a:solidFill>' + FONT + '</a:rPr>';
+const endX = ar => '<a:endParaRPr lang="' + (ar ? 'ar-KW' : 'en-US') + '" sz="1100" dirty="0"><a:solidFill><a:srgbClr val="000000"/></a:solidFill>' + FONT + '</a:endParaRPr>';
+const runX = (t, ar) => '<a:r>' + rPr(ar) + '<a:t>' + esc(t) + '</a:t></a:r>';
+let NID = 7000;
+const nid = () => String(NID++);
+
+// ---------- paragraph properties ----------
+// the question number: red «n.» before the text, as the booklet (each cell its own list, so the number is written in startAt)
+const numPPr = (n, ar) => '<a:pPr marL="183600" indent="-183600" algn="' + (ar ? 'r' : 'l') + '" rtl="' + (ar ? 1 : 0) + '">' + SPC
+  + '<a:buClr><a:srgbClr val="FF0000"/></a:buClr><a:buSzPct val="100000"/><a:buFont typeface="+mj-lt"/><a:buAutoNum type="arabicPeriod"' + (n > 1 ? ' startAt="' + n + '"' : '') + '/></a:pPr>';
+const contPPr = ar => '<a:pPr marL="183600" indent="0" algn="' + (ar ? 'r' : 'l') + '" rtl="' + (ar ? 1 : 0) + '">' + SPC + '<a:buNone/></a:pPr>';
+// a choice: ⓐ as the bullet of its cell (ltr), or room on the right for the drawn circle (rtl)
+const choicePPr = (k, rtl) => rtl
+  ? '<a:pPr marL="180000" indent="0" algn="r" rtl="1">' + SPC + '<a:buNone/></a:pPr>'
+  : '<a:pPr marL="171450" indent="-171450" algn="l" rtl="0">' + SPC + '<a:buFont typeface="MS Gothic" panose="020B0609070205080204" pitchFamily="49" charset="-128"/><a:buChar char="' + CIRL[k] + '"/></a:pPr>';
+const ctrP = (t, ar) => '<a:p><a:pPr marL="0" indent="0" algn="ctr" rtl="' + (ar ? 1 : 0) + '">' + SPC + '<a:buNone/></a:pPr>' + runX(t, ar) + endX(ar) + '</a:p>';
+
+function tcX(paras, fill, o) {
+  o = o || {};
+  return '<a:tc' + (o.span ? ' gridSpan="' + o.span + '"' : '') + (o.hMerge ? ' hMerge="1"' : '') + '><a:txBody><a:bodyPr/><a:lstStyle/>' + paras + '</a:txBody>'
+    + '<a:tcPr marL="72000" marR="72000" marT="0" marB="0" anchor="ctr">' + BORD + '<a:solidFill><a:srgbClr val="' + fill + '"/></a:solidFill></a:tcPr></a:tc>';
+}
+function frameX(name, x, y, ws, trs, h, rtlTbl) {
+  const cw = ws.reduce((a, b) => a + b, 0);
+  return '<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="' + nid() + '" name="' + esc(name) + '"/><p:cNvGraphicFramePr><a:graphicFrameLocks noGrp="1"/></p:cNvGraphicFramePr><p:nvPr/></p:nvGraphicFramePr>'
+    + '<p:xfrm><a:off x="' + Math.round(x) + '" y="' + Math.round(y) + '"/><a:ext cx="' + cw + '" cy="' + Math.round(h) + '"/></p:xfrm>'
+    + '<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/table"><a:tbl><a:tblPr' + (rtlTbl ? ' rtl="1"' : '') + ' bandRow="1"/><a:tblGrid>'
+    + ws.map(w => '<a:gridCol w="' + w + '"/>').join('') + '</a:tblGrid>' + trs + '</a:tbl></a:graphicData></a:graphic></p:graphicFrame>';
+}
+function circleX(letter, x, y) {
+  return '<p:sp><p:nvSpPr><p:cNvPr id="' + nid() + '" name="UULA Choice Circle"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="' + Math.round(x) + '" y="' + Math.round(y) + '"/><a:ext cx="' + CIRC_D + '" cy="' + CIRC_D + '"/></a:xfrm>'
+    + '<a:prstGeom prst="ellipse"><a:avLst/></a:prstGeom><a:noFill/><a:ln w="6350"><a:solidFill><a:srgbClr val="000000"/></a:solidFill></a:ln></p:spPr>'
+    + '<p:txBody><a:bodyPr wrap="none" lIns="0" tIns="0" rIns="0" bIns="0" rtlCol="1" anchor="ctr"><a:noAutofit/></a:bodyPr><a:lstStyle/><a:p><a:pPr algn="ctr" rtl="1"><a:buNone/></a:pPr>'
+    + '<a:r><a:rPr lang="ar-KW" sz="800" b="0" dirty="0"><a:solidFill><a:srgbClr val="000000"/></a:solidFill>' + FONT + '</a:rPr><a:t>' + letter + '</a:t></a:r></a:p></p:txBody></p:sp>';
+}
+// widths that add up exactly to the content width
+function widths(CW, fr) { const ws = fr.map(f => Math.round(f * CW)); ws[ws.length - 1] = CW - ws.slice(0, -1).reduce((a, b) => a + b, 0); return ws; }
+
+// height of a cell's text (an estimate; PowerPoint grows the row if it needs more)
+function textH(paras, w) {
+  const d = UR.parseXml('<p:sp ' + XMLNS() + '><p:txBody><a:bodyPr tIns="0" bIns="0"/>' + paras + '</p:txBody></p:sp>');
+  return U.estimateText(d.documentElement, w);
+}
+const XMLNS = () => 'xmlns:a="' + NS.a + '" xmlns:p="' + NS.p + '" xmlns:r="' + NS.r + '" xmlns:m="' + NS.m + '" xmlns:a14="' + NS.a14 + '" xmlns:mc="' + NS.mc + '"';
+
+// ---------- the two tables ----------
+// st: { rows: [{ paras (with number), pics: [{w,h}] }], rtl, n0 } → { xml, h, rowsH, picAt: [{row, x, y}] }
+function tfTable(W, y, st) {
+  const CW = W - 2 * M, ws = widths(CW, [LETTER_W, LETTER_W, 1 - 2 * LETTER_W]);
+  const L = st.rtl ? ['ب', 'أ'] : ['a', 'b'];
+  let trs = '', h = 0; const rowsH = [], picAt = [];
+  st.rows.forEach((r, ri) => {
+    const fill = ri % 2 ? 'FFFFFF' : 'F1F1F1';
+    const picW = r.pics.reduce((s, p) => s + p.w + PAD, 0);
+    const rh = Math.max(ROWH, textH(r.paras, ws[2] - 144000 - picW), ...r.pics.map(p => p.h + 2 * PAD));
+    // the pictures of a statement: in its cell, on the side away from the text
+    let px = st.rtlText ? M + ws[0] + ws[1] + PAD : M + CW - PAD;
+    for (const p of r.pics) { if (!st.rtlText) px -= p.w; picAt.push({ x: px, y: y + h + (rh - p.h) / 2, p }); if (st.rtlText) px += p.w + PAD; else px -= PAD; }
+    trs += '<a:tr h="' + Math.round(rh) + '">' + tcX(ctrP(L[0], st.rtl), fill) + tcX(ctrP(L[1], st.rtl), fill) + tcX(r.paras, fill) + '</a:tr>';
+    rowsH.push(rh); h += rh;
+  });
+  return { xml: frameX('UULA True False Table', M, y, ws, trs, h, false), h, rowsH, picAt, circles: [] };
+}
+// st: { stem (paras with number), choices: [paras], stemPics, choicePics, rtl }
+function mcqTable(W, y, st) {
+  const CW = W - 2 * M, n = Math.max(2, st.choices.length);
+  const ws = widths(CW, Array(n).fill(1 / n)), cw = ws[0];
+  const picW = st.stemPics.reduce((s, p) => s + p.w + PAD, 0);
+  const h0 = Math.max(ROWH, textH(st.stem, CW - 144000 - picW), ...st.stemPics.map(p => p.h + 2 * PAD));
+  const h1 = Math.max(CHOICE_H, ...st.choices.map(p => textH(p, cw - 144000 - (st.rtl ? 180000 : 171450))), ...st.choicePics.map(p => p ? p.h + 2 * PAD : 0));
+  const picAt = [], circles = [];
+  let px = st.rtlText ? M + PAD : M + CW - PAD;
+  for (const p of st.stemPics) { if (!st.rtlText) px -= p.w; picAt.push({ x: px, y: y + (h0 - p.h) / 2, p }); if (st.rtlText) px += p.w + PAD; else px -= PAD; }
+  // cell k from the right (rtl) or from the left (ltr)
+  const cellX = k => st.rtl ? M + CW - ws.slice(0, k + 1).reduce((a, b) => a + b, 0) : M + ws.slice(0, k).reduce((a, b) => a + b, 0);   // equal widths: the same from either side
+  st.choicePics.forEach((p, k) => { if (!p) return; const cx = cellX(k), w = ws[k]; picAt.push({ x: st.rtl ? cx + (w - 252000 - p.w) / 2 : cx + 252000 + (w - 252000 - p.w) / 2, y: y + h0 + (h1 - p.h) / 2, p }); });
+  if (st.rtl) for (let k = 0; k < n; k++) circles.push({ letter: ARL[k], x: cellX(k) + ws[k] - 72000 - CIRC_D, y: y + h0 + (h1 - CIRC_D) / 2 });
+  const merged = Array.from({ length: n - 1 }, () => tcX('<a:p>' + endX(st.rtlText) + '</a:p>', 'F1F1F1', { hMerge: 1 })).join('');
+  const trs = '<a:tr h="' + Math.round(h0) + '">' + tcX(st.stem, 'F1F1F1', { span: n }) + merged + '</a:tr>'
+    // the cells are written left to right (no right-to-left table: every reader shows it the same way), so in the Arabic look
+    // the first choice is the last cell
+    + '<a:tr h="' + Math.round(h1) + '">' + Array.from({ length: n }, (_, i) => { const k = st.rtl ? n - 1 - i : i; return tcX(st.choices[k] || ('<a:p>' + choicePPr(k, st.rtl) + endX(st.rtl) + '</a:p>'), 'FFFFFF'); }).join('') + '</a:tr>';
+  return { xml: frameX('UULA Choice Table', M, y, ws, trs, h0 + h1, false), h: h0 + h1, rowsH: [h0, h1], picAt, circles };
+}
+
+// ---------- which look: Latin letters (ltr) or Arabic letters (rtl) ----------
+// the options-direction switch decides; «auto»: the answer letters already on the slide (cells / circles «a» «b» against
+// «أ» «ب»), otherwise the text itself: math booklets are full of Latin letters (x, y, f …), Arabic booklets have almost none
+function styleOf(xml, dirOpt) {
+  if (dirOpt === 'rtl' || dirOpt === 'ltr') return dirOpt;
+  const body = xml.replace(/<mc:Fallback>[\s\S]*?<\/mc:Fallback>/g, '');
+  const t = [...body.matchAll(/<(?:a|m):t>([^<]*)<\/(?:a|m):t>/g)].map(m => m[1]);
+  const one = t.map(s => s.trim());
+  const lat = one.filter(s => /^[a-dA-D]$/.test(s)).length, ar = one.filter(s => /^(أ|ب|ج|د|جـ)$/.test(s)).length;
+  if (lat + ar >= 2) return ar > lat ? 'rtl' : 'ltr';
+  const all = t.join('');
+  const nl = (all.match(/[A-Za-z]|[\u{1D400}-\u{1D7FF}]/gu) || []).length, na = (all.match(/[\u0600-\u06FF]/g) || []).length;
+  return na && nl < na * 0.1 ? 'rtl' : 'ltr';
+}
+// the last question number on a slide (numbered cells / paragraphs of the objective questions); 0 = none
+function lastNum(xml) {
+  const doc = UR.parseXml(xml);
+  let mx = 0;
+  for (const txb of [...desc(doc, 'a', 'txBody'), ...desc(doc, 'p', 'txBody')]) {
+    let k = 0;
+    for (const p of kids(txb, 'p', 'a')) {
+      const pPr = kid(p, 'pPr', 'a'), an = pPr && kid(pPr, 'buAutoNum', 'a');
+      if (!an || !/arabicPeriod|arabicParenR/.test(an.getAttribute('type') || '')) continue;
+      if (!paraTxt(p).trim() && !desc(p, 'm', 'oMath').length) continue;
+      mx = Math.max(mx, (+an.getAttribute('startAt') || 1) + k); k++;
+    }
+  }
+  return mx;
+}
+const paraTxt = p => [...desc(p, 'a', 't'), ...desc(p, 'm', 't')].map(t => t.textContent).join('');
+
+// ---------- new tables (nothing selected) ----------
+// placeholders as the booklet; numbers continue the slide's (or the previous slide's) last number
+function insert(pkg, kind, o) {
+  const W = pkg.slideW, doc = UR.parseXml(pkg.files.slide);
+  NID = U.maxId(doc) + 700;
+  const rtl = styleOf(pkg.files.slide + (o.prevXml || ''), o.dir) === 'rtl';
+  let n0 = lastNum(pkg.files.slide) || o.prevNum || 0;
+  const ft = URT.freeTop(pkg, 1, false);
+  const top = ft.empty ? ft.top : U.snapUp(ft.top);
+  let t;
+  if (kind === 'tf') {
+    t = tfTable(W, top, { rtl, rtlText: true, rows: [0, 1, 2].map(k => ({ pics: [], paras: '<a:p>' + numPPr(n0 + k + 1, true) + runX('اكتب العبارة هنا.', true) + endX(true) + '</a:p>' })) });
+  } else {
+    const ph = rtl ? 'خيار' : 'Option';
+    t = mcqTable(W, top, { rtl, rtlText: true, stemPics: [], choicePics: [],
+      stem: '<a:p>' + numPPr(n0 + 1, true) + runX('اكتب نص السؤال هنا؟', true) + endX(true) + '</a:p>',
+      choices: [0, 1, 2, 3].map(k => '<a:p>' + choicePPr(k, rtl) + runX(ph, rtl) + endX(rtl) + '</a:p>') });
+  }
+  return finish(pkg, doc, t, [], { top, rtl });
+}
+
+// ---------- the selection into a table ----------
+// a leading number written as text («6.» «6 -» «(6)» «٦-»); a leading answer letter («ⓐ» «a)» «(أ)» «ب-» …)
+const NUM_RE = /^[\s‏‎]*(?:\(?([0-9٠-٩]{1,3})\s*[\.\-\)–]|\(([0-9٠-٩]{1,3})\))[\s‏‎]*/;
+const LET_RE = /^[\s‏‎]*(?:[ⓐ-ⓩ]|\(?(?:[a-fA-F]|أ|ب|جـ|ج|د|هـ)\s*[\)\-–\.]|\((?:[a-fA-F]|أ|ب|جـ|ج|د|هـ)\))[\s‏‎]*/;
+const digits = s => +String(s).replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+// cut a pattern from the start of the paragraph's first text run(s); returns the match or null
+function cutLead(p, re) {
+  const ts = desc(p, 'a', 't').filter(t => !inMath(t));
+  if (!ts.length) return null;
+  let full = '', k = 0;
+  for (const t of ts) full += t.textContent;
+  const m = re.exec(full); if (!m || !m[0]) return null;
+  let left = m[0].length;
+  for (const t of ts) { if (!left) break; const s = t.textContent, c = Math.min(left, s.length); t.textContent = s.slice(c); left -= c; k++; }
+  return m;
+}
+function inMath(el) { for (let e = el.parentNode; e; e = e.parentNode) if (e.namespaceURI === NS.m || (e.localName === 'm' && e.namespaceURI === NS.a14)) return true; return false; }
+const isLetterOnly = s => /^[\s‏‎]*(?:[ⓐ-ⓩ]|\(?(?:[a-fA-F]|أ|ب|جـ|ج|د|هـ)\)?)[\s‏‎\.\-\)]*$/.test(s);
+// a paragraph's own number (its auto number or a number written before it), or 0
+function numOf(p, idx) {
+  const pPr = kid(p, 'pPr', 'a'), an = pPr && kid(pPr, 'buAutoNum', 'a');
+  if (an && /arabic/.test(an.getAttribute('type') || '')) return (+an.getAttribute('startAt') || 1) + idx;
+  return 0;
+}
+const ser = n => new XMLSerializer().serializeToString(n);
+// the paragraph with new properties (runs, equations and all kept); the text itself turns black UULA Sans 11
+function reP(p, pPrXml) {
+  const c = p.cloneNode(true);
+  const old = kid(c, 'pPr', 'a'); if (old) c.removeChild(old);
+  const np = UR.parseXml('<w ' + XMLNS() + '>' + pPrXml + '</w>').documentElement.firstElementChild;
+  c.insertBefore(c.ownerDocument.importNode(np, true), c.firstChild);
+  const mkEl = x => c.ownerDocument.importNode(UR.parseXml('<w ' + XMLNS() + '>' + x + '</w>').documentElement.firstElementChild, true);
+  for (const r of [...desc(c, 'a', 'rPr'), ...desc(c, 'a', 'endParaRPr')]) {
+    if (inMath(r)) continue;
+    r.setAttribute('sz', '1100'); r.removeAttribute('b'); r.removeAttribute('i');
+    for (const f of [...r.children]) if (/^(solidFill|gradFill|noFill|pattFill|highlight)$/.test(f.localName)) r.removeChild(f);
+    r.appendChild(mkEl('<a:solidFill><a:srgbClr val="000000"/></a:solidFill>'));
+    if (!kid(r, 'latin', 'a')) r.appendChild(mkEl('<a:latin typeface="UULA Sans"/>'));
+    if (!kid(r, 'cs', 'a')) r.appendChild(mkEl('<a:cs typeface="UULA Sans"/>'));
+    sortRPr(r);
+  }
+  return ser(c);
+}
+const RPR_ORDER = ['ln', 'noFill', 'solidFill', 'gradFill', 'blipFill', 'pattFill', 'grpFill', 'effectLst', 'effectDag', 'highlight', 'uLnTx', 'uLn', 'uFillTx', 'uFill', 'latin', 'ea', 'cs', 'sym', 'hlinkClick', 'hlinkMouseOver', 'rtl', 'extLst'];
+function sortRPr(r) { const ch = [...r.children].sort((a, b) => RPR_ORDER.indexOf(a.localName) - RPR_ORDER.indexOf(b.localName)); ch.forEach(x => r.appendChild(x)); }
+
+// kind: 'tf' | 'mcq'; o: { dir, prevNum }
+function convert(pkg, kind, o) {
+  const W = pkg.slideW, doc = UR.parseXml(pkg.files.slide);
+  NID = U.maxId(doc) + 700;
+  const items = U.topItems(doc).map(el => {
+    const c = U.core(el), n = U.cnvOf(c), name = n ? n.getAttribute('name') || '' : '';
+    const tb = c.localName === 'sp' ? kid(c, 'txBody', 'p') : null;
+    const geo = (kid(c, 'spPr', 'p') && desc(kid(c, 'spPr', 'p'), 'a', 'prstGeom')[0]) || null;
+    return { el, c, name, tb, g: U.geomOf(el, pkg) || { x: 0, y: 0, w: 0, h: 0 }, prst: geo ? geo.getAttribute('prst') : '', text: tb ? paraTxtAll(tb) : '' };
+  });
+  const sel = items.filter(t => / #ursel$/.test(t.name));
+  if (!sel.length) return { count: 0 };
+  if (sel.some(t => t.c.localName === 'graphicFrame' && desc(t.c, 'a', 'tbl').length)) return { count: 0, why: 'table' };
+  const rtl = styleOf(pkg.files.slide, o.dir) === 'rtl';
+  // drawn letter circles and boxes holding only a letter: dropped (the table brings its own letters)
+  const drop = sel.filter(t => (t.tb && isLetterOnly(t.text)) || (t.prst === 'ellipse' && t.text.trim().length <= 2));
+  const texts = sel.filter(t => !drop.includes(t) && t.tb && t.text.trim());
+  const pics = sel.filter(t => !drop.includes(t) && !texts.includes(t) && !(t.tb && !t.text.trim() && t.c.localName === 'sp' && !kid(t.c, 'blipFill', 'p')));
+  const empties = sel.filter(t => !drop.includes(t) && !texts.includes(t) && !pics.includes(t));
+  if (!texts.length) return { count: 0, why: 'text' };
+  // reading order: boxes overlapping in height are one line; lines top-down; in a line from the right (Arabic) or the left
+  const lines = [];
+  for (const t of [...texts].sort((a, b) => (a.g.y + a.g.h / 2) - (b.g.y + b.g.h / 2))) {
+    const ln = lines.find(l => l.some(q => Math.min(q.g.y + q.g.h, t.g.y + t.g.h) - Math.max(q.g.y, t.g.y) > Math.min(q.g.h, t.g.h) * 0.3));
+    if (ln) ln.push(t); else lines.push([t]);
+  }
+  const order = lines.flatMap(l => l.sort((a, b) => rtl || AR.test(l.map(x => x.text).join('')) && !/^[\s]*[ⓐ-ⓩa-dA-D]/.test(l[0].text) ? b.g.x - a.g.x : a.g.x - b.g.x));
+  // paragraphs (from the equation copy when a box has one: its mc:Choice)
+  const units = [];
+  order.forEach(t => {
+    const ps = kids(t.tb, 'p', 'a'); let k = 0;
+    ps.forEach(p => { if (!paraTxt(p).trim() && !desc(p, 'm', 'oMath').length) return; units.push({ t, p: p.cloneNode(true), n: numOf(p, k), math: desc(p, 'a14', 'm').length > 0 }); k++; });
+  });
+  const ar = u => AR.test(paraTxt(u.p));
+  let n0 = lastNumBefore(doc, sel) || o.prevNum || 0;
+  const minY = Math.min(...sel.map(t => t.g.y)), top = Math.round(minY);
+  const picOf = t => ({ t, w: t.g.w, h: t.g.h });
+  let tbl, taken = [];
+  if (kind === 'tf') {
+    const rows = [];
+    for (const u of units) {
+      const m = cutLead(u.p, NUM_RE);
+      const num = u.n || (m ? digits(m[1] || m[2]) : 0) || (rows.length ? rows[rows.length - 1].num + 1 : n0 + 1);
+      const isAr = ar(u) || !paraTxt(u.p).trim();
+      rows.push({ num, u, paras: reP(u.p, numPPr(num, isAr)), pics: [], math: u.math });
+    }
+    // each picture beside the statement whose box is nearest in height
+    for (const p of pics) {
+      const cy = p.g.y + p.g.h / 2;
+      let best = null, bd = Infinity;
+      for (const r of rows) { const g = r.u.t.g, d = cy < g.y ? g.y - cy : cy > g.y + g.h ? cy - g.y - g.h : 0; if (d < bd) { bd = d; best = r; } }
+      if (best) { best.pics.push(picOf(p)); taken.push(p); }
+    }
+    tbl = tfTable(W, top, { rtl, rtlText: !rows.length || rows.some(r => ar(r.u)), rows });
+    tbl.math = rows.some(r => r.math);
+    tbl.count = rows.length;
+  } else {
+    // the question: the paragraphs before the first choice; the choices: paragraphs that start with a letter, or
+    // (no letters) every paragraph after the first box's
+    let first = units.findIndex(u => LET_RE.test(paraTxt(u.p)));
+    if (first < 0) { const b0 = units[0].t; first = units.findIndex(u => u.t !== b0); if (first < 0) first = units.length > 1 ? 1 : units.length; }
+    if (first === 0) first = units.length > 1 && !LET_RE.test(paraTxt(units[0].p)) ? 1 : 0;
+    const stemU = units.slice(0, first), choiceU = units.slice(first);
+    const stemAr = stemU.some(ar) || !stemU.length;
+    let num = 0;
+    const stem = stemU.map((u, k) => {
+      if (k === 0) { const m = cutLead(u.p, NUM_RE); num = u.n || (m ? digits(m[1] || m[2]) : 0) || n0 + 1; return reP(u.p, numPPr(num, stemAr)); }
+      return reP(u.p, contPPr(stemAr));
+    }).join('') || '<a:p>' + numPPr(n0 + 1, true) + endX(true) + '</a:p>';
+    const choices = choiceU.map((u, k) => { cutLead(u.p, LET_RE); return reP(u.p, choicePPr(k, rtl)); });
+    // pictures: under the question's text, side by side, with no written choices → the choices; otherwise beside the question
+    const stemBottom = stemU.length ? Math.max(...stemU.map(u => u.t.g.y + u.t.g.h)) : minY;
+    const low = pics.filter(p => p.g.y + p.g.h / 2 > stemBottom);
+    let choicePics = [], stemPics = pics.map(picOf);
+    if (!choiceU.length && low.length >= 2) {
+      const lp = [...low].sort((a, b) => rtl ? b.g.x - a.g.x : a.g.x - b.g.x);
+      choicePics = lp.map(picOf); stemPics = pics.filter(p => !low.includes(p)).map(picOf);
+      while (choices.length < lp.length) choices.push('<a:p>' + choicePPr(choices.length, rtl) + endX(rtl) + '</a:p>');
+    }
+    taken = pics.slice();
+    tbl = mcqTable(W, top, { rtl, rtlText: stemAr, stem, choices, stemPics, choicePics });
+    tbl.math = units.some(u => u.math);
+    tbl.count = 1;
+  }
+  // the old objects go; the pictures move into their cells
+  const gone = [...drop, ...texts, ...empties];
+  for (const t of gone) t.el.parentNode.removeChild(t.el);
+  for (const pa of tbl.picAt) setXY(pa.p.t.el, pa.x, pa.y);
+  return Object.assign(finish(pkg, doc, tbl, taken.map(p => p.el), { top, rtl }), { count: tbl.count, kind });
+}
+const paraTxtAll = tb => kids(tb, 'p', 'a').map(paraTxt).join('\n');
+function setXY(el, x, y) {
+  const cores = el.localName === 'AlternateContent' ? [...kids(el, 'Choice', 'mc'), ...kids(el, 'Fallback', 'mc')].map(c => c.firstElementChild).filter(Boolean) : [el];
+  for (const c of cores) { const xf = U.xfrmOf(c); if (!xf) continue; const off = kid(xf, 'off', 'a'); off.setAttribute('x', Math.round(x)); off.setAttribute('y', Math.round(y)); }
+}
+// the last number above the selection on this slide
+function lastNumBefore(doc, sel) {
+  const tmp = doc.cloneNode(true);
+  const top = Math.min(...sel.map(t => t.g.y));
+  for (const el of U.topItems(tmp)) {
+    const c = U.core(el), n = U.cnvOf(c), g = U.geomOf(el, { layouts: [] });
+    if ((n && / #ursel$/.test(n.getAttribute('name') || '')) || (g && g.y >= top)) el.parentNode.removeChild(el);
+  }
+  return lastNum(UR.serialize(tmp));
+}
+
+// the table (with its plain-text copy when it holds equations) and the circles go on the slide
+function finish(pkg, doc, t, keep, o) {
+  let xml = t.xml;
+  if (t.math) {
+    // PowerPoint shows the equations from mc:Choice; older readers get the same table with the equations as plain text
+    const fb = UR.parseXml('<w ' + XMLNS() + '>' + t.xml + '</w>').documentElement;
+    for (const m of desc(fb, 'a14', 'm')) {
+      const r = UR.parseXml('<w ' + XMLNS() + '>' + runX(desc(m, 'm', 't').map(x => x.textContent).join(''), false) + '</w>').documentElement.firstElementChild;
+      m.parentNode.replaceChild(fb.ownerDocument.importNode(r, true), m);
+    }
+    const fx = ser(fb.firstElementChild).replace(/ id="(\d+)"/, () => ' id="' + nid() + '"');
+    xml = '<mc:AlternateContent xmlns:mc="' + NS.mc + '" xmlns:a14="' + NS.a14 + '"><mc:Choice Requires="a14">' + t.xml + '</mc:Choice><mc:Fallback>' + fx + '</mc:Fallback></mc:AlternateContent>';
+  }
+  const tree = U.spTreeOf(doc);
+  const add = x => { const el = doc.importNode(UR.parseXml('<w ' + XMLNS() + '>' + x + '</w>').documentElement.firstElementChild, true); tree.appendChild(el); return el; };
+  const tEl = add(xml);
+  const cEls = t.circles.map(c => add(circleX(c.letter, c.x, c.y)));
+  // the pictures above the table (drawn after it)
+  for (const el of keep) tree.appendChild(el);
+  const all = U.topItems(doc);
+  const idx = el => all.indexOf(el);
+  UR.markNames(doc);
+  return { xml: UR.serialize(doc), table: idx(tEl), circles: cEls.map(idx), pics: keep.map(idx), rowsH: t.rowsH, h: t.h, top: o.top, rtl: o.rtl,
+    fits: o.top + t.h <= pkg.slideH - UR.FOOT };
+}
+
+return { insert, convert, lastNum, styleOf, CIRC_D, CHOICE_H };
+})();
+if (typeof module !== 'undefined') module.exports = UOBJ;

@@ -364,6 +364,8 @@ function iconHtml(id, col) {
     case 'tableMain': return tbl('CAD0D8', 'DAE0E9');
     case 'tablePlain': return tbl(null);
     case 'solTable': return tbl('CAD0D8', null);
+    case 'tfTable': return '<i class="ic"><svg viewBox="0 0 14 12" width="14" height="12"><rect x=".5" y=".5" width="13" height="11" fill="#fff" stroke="#9aa3ad"/><rect x=".5" y=".5" width="13" height="3.7" fill="#F1F1F1"/><rect x=".5" y="7.8" width="13" height="3.7" fill="#F1F1F1"/><path d="M.5 4.2h13M.5 7.8h13M3 .5v11M5.5 .5v11" stroke="#9aa3ad" stroke-width=".6"/><path d="M12.4 2.3h-5M12.4 6h-5M12.4 9.7h-5" stroke="#FF0000" stroke-width=".9"/></svg></i>';
+    case 'mcqTable': return '<i class="ic"><svg viewBox="0 0 14 12" width="14" height="12"><rect x=".5" y=".5" width="13" height="11" fill="#fff" stroke="#9aa3ad"/><rect x=".5" y=".5" width="13" height="5.5" fill="#F1F1F1"/><path d="M.5 6h13M3.75 6v5.5M7 6v5.5M10.25 6v5.5" stroke="#9aa3ad" stroke-width=".6"/><path d="M12.4 3.2h-9" stroke="#FF0000" stroke-width=".9"/><circle cx="12" cy="8.8" r="1" fill="none" stroke="#595959" stroke-width=".6"/><circle cx="8.7" cy="8.8" r="1" fill="none" stroke="#595959" stroke-width=".6"/><circle cx="5.5" cy="8.8" r="1" fill="none" stroke="#595959" stroke-width=".6"/><circle cx="2.2" cy="8.8" r="1" fill="none" stroke="#595959" stroke-width=".6"/></svg></i>';
     case 'ab': return '';   // the name itself is the sign: «ⓐ ⓑ»
     case 'qrlink': return '<i class="ic"><svg viewBox="0 0 14 14" width="14" height="14"><rect x=".5" y=".5" width="13" height="13" rx="2.5" fill="#1F71DE"/><rect x="2.5" y="2.5" width="9" height="7.5" rx="1" fill="#fff"/><path d="M3.5 3.5h2v2h-2zM8.5 3.5h2v2h-2zM3.5 7h2v2h-2zM7 6.8h1v1h-1zM9 8h1.5v1H9z" fill="#222"/><path d="M3 11.6h8" stroke="#fff" stroke-width=".9"/></svg></i>';
     case 'graph': return '<i class="ic"><svg viewBox="0 0 14 12" width="14" height="12"><path d="M1 0v12M4.5 0v12M8 0v12M11.5 0v12M0 1.5h14M0 5h14M0 8.5h14M0 11.5h14" stroke="#c5ccd6" stroke-width=".6"/><path d="M1 10.5C4 10 5 2 8 2s3.5 5 5 6" fill="none" stroke="#1F71DE" stroke-width="1.4" stroke-linecap="round"/></svg></i>';
@@ -739,6 +741,77 @@ async function qrPress() {
   } catch (e) { prog(null); say(L('تعذّر: ', 'Could not: ') + errText(e)); }
   finally { busy = false; lock(); }
 }
+// objective questions in a table (UOBJ): nothing selected → a new table under the last object; a selection → its
+// statements (true / false) or its question and options (choices) move into the table, in their place
+async function lastNumPrev(id) {
+  try {
+    const prev = await run(async ctx => { const sl = ctx.presentation.slides; sl.load('items/id'); await ctx.sync(); const k = sl.items.findIndex(x => x.id === id); return k > 0 ? sl.items[k - 1].id : null; });
+    if (!prev) return { n: 0, xml: '' };
+    const pk = await UR.openPackage(await exportSlide(prev));
+    return { n: UOBJ.lastNum(pk.files.slide), xml: pk.files.slide };
+  } catch (e) { return { n: 0, xml: '' }; }
+}
+async function objPress(kind) {
+  if (busy || !supported) return;
+  busy = true; lock();
+  const nm = kind === 'tf' ? L('جدول صح وخطأ', 'true/false table') : L('جدول الاختيار', 'choice table');
+  let slideId = null, marked = false;
+  try {
+    slideId = await currentId();
+    if (!slideId) { say(L('حدّد شريحة أولًا.', 'Select a slide first.')); return; }
+    await snapOp([slideId]);
+    if (selNow) {
+      marked = await run(async ctx => {
+        const shapes = ctx.presentation.getSelectedShapes(); shapes.load('items/name'); await ctx.sync();
+        shapes.items.forEach(x => { x.name = (x.name || '').replace(/ #ursel$/, '') + ' #ursel'; });
+        await ctx.sync(); return shapes.items.length > 0;
+      }).catch(() => false);
+    }
+    const pkg = await UR.openPackage(await exportSlide(slideId));
+    const needPrev = !UOBJ.lastNum(pkg.files.slide);
+    const pv = needPrev ? await lastNumPrev(slideId) : { n: 0, xml: '' };
+    let r;
+    if (marked) {
+      r = UOBJ.convert(pkg, kind, { dir: mcqDir, prevNum: pv.n, prevXml: pv.xml });
+      if (!r.count) {
+        await clearSel(slideId); slideId = null;
+        say(r.why === 'table' ? L('هذا جدول بالفعل: حدّد مربعات النص (السؤال والخيارات أو العبارات).', 'That is a table already: select the text boxes (question and options, or statements).')
+          : L('حدّد ' + (kind === 'tf' ? 'العبارات' : 'السؤال وخياراته') + ' أولًا', 'Select the ' + (kind === 'tf' ? 'statements' : 'question and its options') + ' first') + ' !');
+        return;
+      }
+    } else r = UOBJ.insert(pkg, kind, { dir: mcqDir, prevNum: pv.n, prevXml: pv.xml });
+    const newId = await insertAfter(await UR.buildPackage(pkg, r.xml, null), slideId);
+    await deleteSlide(slideId); slideId = null;
+    let over = false;
+    await run(async ctx => {
+      const sh = ctx.presentation.slides.getItem(newId).shapes;
+      sh.load('items/id,items/name,items/left,items/top,items/width,items/height'); await ctx.sync();
+      const byIdx = {}; sh.items.forEach((s, k) => { const m = / #ur(\d+)$/.exec(s.name || ''); if (m) byIdx[+m[1]] = k; });
+      const tk = byIdx[r.table]; if (tk == null) return;
+      const t = sh.items[tk];
+      // the real height of the table (PowerPoint grows a row that needs more room): the circles stay in the middle of the options row
+      const h1 = r.rowsH[r.rowsH.length - 1] / PT, d = UOBJ.CIRC_D / PT;
+      r.circles.forEach(i => { const k = byIdx[i]; if (k != null) sh.items[k].top = t.top + t.height - h1 / 2 - d / 2; });
+      await ctx.sync();
+      // what is under it moves down to make room (the table itself stays in its place)
+      const H = pkg.slideH / PT, W = pkg.slideW / PT;
+      const rects = sh.items.map((s, k) => ({ key: k, x: s.left * PT, y: s.top * PT, w: s.width * PT, h: s.height * PT,
+        fixed: /^UULA (Footer|Watermark)|^CustomPageNumber_/.test((s.name || '').replace(/ #ur\d+$/, '')) || s.top > H - 54 || s.left + s.width <= 0 || s.left >= W }));
+      const group = [tk, ...r.circles.map(i => byIdx[i]), ...r.pics.map(i => byIdx[i])].filter(k => k != null);
+      const mv = UR.reflow(rects, group, { keepX: true, keepY: true, push: true });
+      for (const [k, m] of Object.entries(mv)) if (m.y != null) sh.items[+k].top = m.y / PT;
+      await ctx.sync();
+      over = t.top + t.height > H - 54 + 1;
+      ctx.presentation.setSelectedSlides([newId]); await ctx.sync();
+      try { ctx.presentation.slides.getItem(newId).setSelectedShapes([t.id]); await ctx.sync(); } catch (e) {}
+    });
+    await unmark(newId);
+    const look = r.rtl ? L(' (حروف أ ب)', ' (letters أ ب)') : L(' (حروف a b)', ' (letters a b)');
+    say((marked ? L('حُوِّل المحدد إلى ' + nm, 'The selection became a ' + nm) : L('تمت إضافة ' + nm + ' في الأسفل', 'A ' + nm + ' was added at the bottom')) + look
+      + (over ? L('، لكنه تجاوز أسفل الصفحة.', ', but it goes past the bottom of the page.') : '.'));
+  } catch (e) { if (slideId && marked) await clearSel(slideId); say(L('تعذّر: ', 'Could not: ') + errText(e)); }
+  finally { busy = false; lock(); }
+}
 // how many text boxes are selected now (for the options buttons)
 async function selCount() {
   // an equation box can be reported as another type: every selected object counts except pictures, tables, lines and groups
@@ -885,7 +958,10 @@ const MERGED = [
       { id: 'mcq', ar: 'خيارات أفقية', en: 'Options in a row', col: 'FF0000', role: 'choice', tpl: 'mcq' },
       { id: 'mcqV', ar: 'خيارات عمودية', en: 'Options in a column', col: 'FF0000', tpl: 'mcqV' },
       { id: 'correct', ar: 'الخيار الصحيح', en: 'Correct choice', col: '2070DF', role: 'correct' },
-      { id: 'ab', ar: 'ⓐ ⓑ', en: 'ⓐ ⓑ circles', col: 'FFFFFF' }] }] },
+      { id: 'ab', ar: 'ⓐ ⓑ', en: 'ⓐ ⓑ circles', col: 'FFFFFF' }] },
+    { label: 'موضوعي', le: 'Objective', items: [
+      { id: 'tfTable', ar: 'صح وخطأ', en: 'True / false', col: 'FF0000' },
+      { id: 'mcqTable', ar: 'اختيار بجدول', en: 'Choice table', col: 'FF0000' }] }] },
   { g: 'إطارات', ge: 'Frames', items: [
     { id: 'note', ar: 'ملاحظة', en: 'Note', role: 'note', tpl: 'note' },
     { id: 'quote', ar: 'نص مقتطف', en: 'Quote', role: 'quote', tpl: 'quote' },
@@ -911,6 +987,8 @@ function tplName(tid) { const it = ALL_ITEMS.find(x => x.tpl === tid); return it
 // the tip of a button: one short line (● = something selected, ○ = nothing selected)
 const SHORT_TIP = {
   qrlink: ['QR ← 1.42×1.65 سم عند الهامش الأيسر + رابط بالضغط · يُحذف النص', 'QR → 1.42×1.65 cm at the left margin + click link · text removed'],
+  tfTable: ['● عبارات ← جدول صح وخطأ مرقّم · ○ ← جدول جديد', '● statements → numbered true/false table · ○ → new table'],
+  mcqTable: ['● سؤال وخياراته ← جدول (السؤال فوق، الخيارات تحته) · ○ ← جدول جديد', '● question + options → table (question on top, options under it) · ○ → new table'],
   ab: ['○ ← مربعا ⓐ ⓑ · ● دوائر مرسومة ← تُستبدل في مكانها', '○ → ⓐ ⓑ boxes · ● drawn circles → replaced in place'],
   mcq: ['● مربعات ← خيارات في صف (حسب الاتجاه) · ○ ← قالب جديد', '● boxes → options in a row (by direction) · ○ → new block'],
   mcqV: ['● مربعات ← خيارات عمودية (حسب الاتجاه) · ○ ← قالب جديد', '● boxes → options in a column (by direction) · ○ → new block'],
@@ -945,6 +1023,7 @@ async function mergedPress(id) {
   await selCheck();
   if (id === 'ab') return abPress();
   if (id === 'qrlink') return qrPress();
+  if (id === 'tfTable' || id === 'mcqTable') return objPress(id === 'tfTable' ? 'tf' : 'mcq');
   if ((id === 'mcq' || id === 'mcqV') && (await selCount()) > 1) return arrangeSelected(id === 'mcq' ? 'row' : 'column');
   if (id === 'mcqV' && selNow === 1) return pinRole('choice');
   if (id === 'cancelled') {

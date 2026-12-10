@@ -3048,7 +3048,7 @@ const contPPr = ar => '<a:pPr marL="183600" indent="0" algn="' + (ar ? 'r' : 'l'
 // (the paragraph reads from the side of the layout: right-to-left or left-to-right)
 const choicePPr = (k, rtl, ar) => ar
   ? '<a:pPr marL="180000" indent="0" algn="' + (rtl ? 'r' : 'l') + '" rtl="' + (rtl ? 1 : 0) + '">' + SPC + '<a:buNone/></a:pPr>'
-  : '<a:pPr marL="171450" marR="0" indent="-171450" algn="' + (rtl ? 'r' : 'l') + '" rtl="' + (rtl ? 1 : 0) + '">' + SPC + '<a:buClrTx/><a:buSzTx/><a:buFont typeface="MS Gothic" panose="020B0609070205080204" pitchFamily="49" charset="-128"/><a:buChar char="' + CIRL[k] + '"/></a:pPr>';
+  : '<a:pPr marL="171450" marR="0" indent="-171450" algn="' + (rtl ? 'r' : 'l') + '" rtl="' + (rtl ? 1 : 0) + '">' + SPC + '<a:buClrTx/><a:buSzTx/><a:buFont typeface="MS Gothic" panose="020B0609070205080204" pitchFamily="49" charset="-128"/><a:buChar char="' + (CIRL[k] || String.fromCharCode(0x24D0 + k)) + '"/></a:pPr>';
 const ctrP = (t, ar) => '<a:p><a:pPr marL="0" indent="0" algn="ctr" rtl="' + (ar ? 1 : 0) + '">' + SPC + '<a:buNone/></a:pPr>' + runX(t, ar) + endX(ar) + '</a:p>';
 
 function tcX(paras, fill, o) {
@@ -3263,7 +3263,15 @@ function inMath(el) { for (let e = el.parentNode; e; e = e.parentNode) if (e.nam
 const isLetterOnly = s => /^[\s‏‎]*(?:[ⓐ-ⓩ]|\(?(?:[a-fA-F]|أ|ب|جـ|ج|د|هـ)\)?)[\s‏‎\.\-\)]*$/.test(s);
 // a paragraph's own number (its auto number or a number written before it), or 0
 function numOf(p, idx) {
-  const pPr = kid(p, 'pPr', 'a'), an = pPr && kid(pPr, 'buAutoNum', 'a');
+  const pPr = kid(p, 'pPr', 'a');
+  let an = pPr && kid(pPr, 'buAutoNum', 'a');
+  // or the number of the box's list style (Zaher's boxes keep «8.» there: lstStyle lvl1pPr buAutoNum startAt=8), unless
+  // the paragraph turns bullets off
+  if (!an && !(pPr && (kid(pPr, 'buNone', 'a') || kid(pPr, 'buChar', 'a') || kid(pPr, 'buBlip', 'a')))) {
+    const tb = p.parentNode, ls = tb && kid(tb, 'lstStyle', 'a');
+    const lp = ls && kid(ls, 'lvl' + ((pPr && +pPr.getAttribute('lvl') || 0) + 1) + 'pPr', 'a');
+    an = lp && kid(lp, 'buAutoNum', 'a');
+  }
   if (an && /arabic/.test(an.getAttribute('type') || '')) return (+an.getAttribute('startAt') || 1) + idx;
   return 0;
 }

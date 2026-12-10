@@ -862,7 +862,9 @@ async function objPress(kind) {
       let y = null;
       for (const { q, tk: k } of parts) {
         const tb = sh.items[k];
-        if (y != null && Math.abs(tb.top - y) > 0.1) { const dy = y - tb.top; tb.top = y; q.pics.forEach(i => { const j = byIdx[i]; if (j != null) sh.items[j].top += dy; }); }
+        // only pushed down when it would overlap the one above; a picture beside a table never moves (Zaher), only the
+        // pictures inside its cells go with it
+        if (y != null && tb.top < y - 0.1) { const dy = y - tb.top; tb.top = y; q.pics.forEach(i => { const j = byIdx[i]; if (j == null) return; const pc = sh.items[j]; if (pc.left >= tb.left - 1 && pc.left + pc.width <= tb.left + tb.width + 1) pc.top += dy; }); }
         q.circles.forEach((i, j) => { const c = byIdx[i]; if (c != null) sh.items[c].top = tb.top + tb.height - (q.circlesFB[j] || 0) / PT - d / 2; });
         // the next table under this one, or under its picture when the picture beside it reaches lower
         const bottoms = [tb.top + tb.height, ...q.pics.map(i => byIdx[i]).filter(j => j != null).map(j => sh.items[j].top + sh.items[j].height)];

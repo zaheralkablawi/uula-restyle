@@ -390,17 +390,17 @@ function convert(pkg, kind, o) {
       // pictures: under the question's text, side by side, with no written choices → the choices; otherwise beside the question
       const stemBottom = stemU.length ? Math.max(...stemU.map(u => u.t.g.y + u.t.g.h)) : minY;
       const low = pics.filter(p => p.g.y + p.g.h / 2 > stemBottom);
-      // a picture beside the question (reaching down beside the choices, all on one side of the text): it stays where it is,
-    // and the table takes the room next to it (Zaher 2026-12-10)
-    const txL = Math.min(...units.map(u => u.t.g.x)), txR = Math.max(...units.map(u => u.t.g.x + u.t.g.w));
-    const chTop = choiceU.length ? Math.min(...choiceU.map(u => u.t.g.y)) : Infinity;
-    const side = pics.filter(p => p.g.y + p.g.h > chTop + 1 && (p.g.x + p.g.w <= txL + 2 * PT || p.g.x >= txR - 2 * PT));
-    let x0 = null, cwS = 0;
-    if (side.length) {
-      const CW0 = W - 2 * M, left = side.filter(p => p.g.x + p.g.w <= txL + 2 * PT), right = side.filter(p => !left.includes(p));
-      const a0 = left.length ? Math.max(...left.map(p => p.g.x + p.g.w)) + QGAP : M, a1 = right.length ? Math.min(...right.map(p => p.g.x)) - QGAP : M + CW0;
-      if (a1 - a0 > CW0 * 0.35) { x0 = Math.round(a0); cwS = Math.round(a1 - a0); } else side.length = 0;
-    }
+      // pictures never move nor change (Zaher 2026-12-10): with written choices, every selected picture stays where it is,
+      // and the table takes the room beside it (the side = the page half the picture is on, since a text box may span the
+      // whole width); no room beside it → the table under the pictures
+      const CW0 = W - 2 * M, mid = M + CW0 / 2;
+      const side = choiceU.length ? pics.slice() : [];
+      let x0 = null, cwS = 0, under = false;
+      if (side.length) {
+        const left = side.filter(p => p.g.x + p.g.w / 2 < mid), right = side.filter(p => !left.includes(p));
+        const a0 = left.length ? Math.max(...left.map(p => p.g.x + p.g.w)) + QGAP : M, a1 = right.length ? Math.min(...right.map(p => p.g.x)) - QGAP : M + CW0;
+        if (a1 - a0 > CW0 * 0.3) { x0 = Math.round(a0); cwS = Math.round(a1 - a0); } else under = true;
+      }
     pics = pics.filter(p => !side.includes(p));
     let choicePics = [], stemPics = pics.map(picOf);
       if (!choiceU.length && low.length >= 2) {
@@ -412,10 +412,10 @@ function convert(pkg, kind, o) {
       const byK = []; choices.forEach((c, i) => { byK[ck[i] != null ? ck[i] : i] = c; });
       for (let k = 0; k < byK.length; k++) if (!byK[k]) byK[k] = { rtl, paras: '<a:p>' + choicePPr(k, rtl, ar) + endX(rtl) + '</a:p>' };
       // beside a picture: the table at the question's own top (not the picture's)
-    const yT = side.length ? Math.max(top, Math.min(...units.map(u => u.t.g.y))) : top;
+    const yT = under ? Math.max(...side.map(p => p.g.y + p.g.h)) + QGAP : side.length ? Math.max(top, Math.min(...units.map(u => u.t.g.y))) : top;
     tbl = mcqTable(W, yT, { rtl, ar, stem, choices: byK, stemPics, choicePics, grid, x0, cw: cwS });
     tbl.y0 = yT;
-    tbl.sideBottom = side.length ? Math.max(...side.map(p => p.g.y + p.g.h)) : 0;
+    tbl.sideBottom = side.length && !under ? Math.max(...side.map(p => p.g.y + p.g.h)) : 0;
       tbl.math = units.some(u => u.math);
     tbl.count = 1;
     return { tbl, taken };

@@ -3374,13 +3374,26 @@ function convert(pkg, kind, o) {
       const letterIdx = s0 => { const m = /^[\s\u200f\u200e(]*([ⓐ-ⓩ]|[a-fA-F]|أ|ب|جـ|ج|د|هـ)/.exec(s0 || ''); if (!m) return -1; const c = m[1];
         if (/[ⓐ-ⓩ]/.test(c)) return c.charCodeAt(0) - 0x24D0; if (/[a-fA-F]/.test(c)) return c.toLowerCase().charCodeAt(0) - 97; return { 'أ': 0, 'ب': 1, 'ج': 2, 'جـ': 2, 'د': 3, 'هـ': 4 }[c]; };
       const marks = drop.map(t => ({ g: t.g, k: letterIdx(t.text) })).filter(m => m.k >= 0);
-      const cks = choiceU.map((u, k) => {
-        const own = LET_RE.test(paraTxt(u.p)) ? letterIdx(paraTxt(u.p)) : -1;
-        if (own >= 0) return own;
-        const g = u.t.g, near = marks.filter(m => Math.min(m.g.y + m.g.h, g.y + g.h) - Math.max(m.g.y, g.y) > Math.min(m.g.h, g.h) * 0.3)
-          .sort((a, b) => Math.abs(a.g.x + a.g.w / 2 - (g.x + (rtl ? g.w : 0))) - Math.abs(b.g.x + b.g.w / 2 - (g.x + (rtl ? g.w : 0))))[0];
-        return near ? near.k : -1;
+      // the letter of each choice: written before it; otherwise the drawn circle / letter box on its line nearest to the
+      // start of the choice (the left for an equation or Latin text, the right for Arabic text alone), each mark used once
+      // (Zaher 2026-12-10: a circle between two choices went to the wrong one, and a letter was lost)
+      const cks = choiceU.map(u => LET_RE.test(paraTxt(u.p)) ? letterIdx(paraTxt(u.p)) : -1);
+      const pairs = [];
+      choiceU.forEach((u, k) => {
+        if (cks[k] >= 0) return;
+        const g = u.t.g, tx = paraTxt(u.p);
+        const arOnly = AR.test(tx) && !/[A-Za-z]|[\u{1D400}-\u{1D7FF}]/u.test(tx) && !desc(u.p, 'm', 'oMath').length;
+        const edge = arOnly ? g.x + g.w : g.x;
+        marks.forEach((m, j) => {
+          if (Math.min(m.g.y + m.g.h, g.y + g.h) - Math.max(m.g.y, g.y) <= Math.min(m.g.h, g.h) * 0.3) return;
+          pairs.push({ k, j, d: Math.abs(m.g.x + m.g.w / 2 - edge) });
+        });
       });
+      const usedM = new Set(), usedL = new Set(cks.filter(k => k >= 0));
+      for (const pr of pairs.sort((a, b) => a.d - b.d)) {
+        if (cks[pr.k] >= 0 || usedM.has(pr.j) || usedL.has(marks[pr.j].k)) continue;
+        cks[pr.k] = marks[pr.j].k; usedM.add(pr.j); usedL.add(marks[pr.j].k);
+      }
       const used = new Set(cks.filter(k => k >= 0));
       let nextK = 0; const ck = cks.map(k => { if (k >= 0) return k; while (used.has(nextK)) nextK++; used.add(nextK); return nextK; });
       const choices = choiceU.map((u, k) => { cutLead(u.p, LET_RE); const cr = paraTxt(u.p).trim() ? AR.test(paraTxt(u.p)) : rtl; return { rtl: cr, paras: reP(u.p, choicePPr(ck[k], cr, ar)) }; });

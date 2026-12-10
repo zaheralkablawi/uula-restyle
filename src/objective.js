@@ -132,6 +132,13 @@ function mcqTable(W, y, st) {
   return { xml: frameX('UULA Choice Table', M, y, ws, trs, total, false), h: total, rowsH: [h0, ...hs], picAt, circles };
 }
 
+// a suspended question («n. معلق», no choices): a table of one gray row, as the booklet
+function pendTable(W, y, paras) {
+  const CW = W - 2 * M;
+  const trs = '<a:tr h="' + ROWH + '">' + tcX(paras, 'F1F1F1', { dm: 1 }) + '</a:tr>';
+  return { xml: frameX('UULA Pending Question', M, y, [CW], trs, ROWH, false), h: ROWH, rowsH: [ROWH], picAt: [], circles: [] };
+}
+
 // ---------- which look: Latin letters (ltr) or Arabic letters (rtl) ----------
 // the options-direction switch decides; «auto»: the answer letters already on the slide (cells / circles «a» «b» against
 // «أ» «ب»), otherwise the text itself: math booklets are full of Latin letters (x, y, f …), Arabic booklets have almost none
@@ -318,78 +325,119 @@ function convert(pkg, kind, o) {
     tbl = tfTable(W, top, { rtl, ar, rows });
     tbl.math = rows.some(r => r.math);
     tbl.count = rows.length;
+
   } else {
-    // the question: the paragraphs before the first choice; the choices: paragraphs that start with a letter, or
-    // (no letters) every paragraph after the first box's
-    let first = units.findIndex(u => LET_RE.test(paraTxt(u.p)));
-    if (first < 0) { const b0 = units[0].t; first = units.findIndex(u => u.t !== b0); if (first < 0) first = units.length > 1 ? 1 : units.length; }
-    if (first === 0) first = units.length > 1 && !LET_RE.test(paraTxt(units[0].p)) ? 1 : 0;
-    const stemU = units.slice(0, first), choiceU = units.slice(first);
-    const stemAr = rtl;
-    let num = 0;
-    const stem = stemU.map((u, k) => {
-      if (k === 0) { const m = cutLead(u.p, NUM_RE); num = u.n || (m ? digits(m[1] || m[2]) : 0) || n0 + 1; return reP(u.p, numPPr(num, stemAr)); }
-      return reP(u.p, contPPr(stemAr));
-    }).join('') || '<a:p>' + numPPr(n0 + 1, true) + endX(true) + '</a:p>';
-    // the letter of each choice: written before it, or a drawn circle / letter box beside it on the same line, or its place in the order
-    const letterIdx = s0 => { const m = /^[\s\u200f\u200e(]*([ⓐ-ⓩ]|[a-fA-F]|أ|ب|جـ|ج|د|هـ)/.exec(s0 || ''); if (!m) return -1; const c = m[1];
-      if (/[ⓐ-ⓩ]/.test(c)) return c.charCodeAt(0) - 0x24D0; if (/[a-fA-F]/.test(c)) return c.toLowerCase().charCodeAt(0) - 97; return { 'أ': 0, 'ب': 1, 'ج': 2, 'جـ': 2, 'د': 3, 'هـ': 4 }[c]; };
-    const marks = drop.map(t => ({ g: t.g, k: letterIdx(t.text) })).filter(m => m.k >= 0);
-    const cks = choiceU.map((u, k) => {
-      const own = LET_RE.test(paraTxt(u.p)) ? letterIdx(paraTxt(u.p)) : -1;
-      if (own >= 0) return own;
-      const g = u.t.g, near = marks.filter(m => Math.min(m.g.y + m.g.h, g.y + g.h) - Math.max(m.g.y, g.y) > Math.min(m.g.h, g.h) * 0.3)
-        .sort((a, b) => Math.abs(a.g.x + a.g.w / 2 - (g.x + (rtl ? g.w : 0))) - Math.abs(b.g.x + b.g.w / 2 - (g.x + (rtl ? g.w : 0))))[0];
-      return near ? near.k : -1;
-    });
-    const used = new Set(cks.filter(k => k >= 0));
-    let nextK = 0; const ck = cks.map(k => { if (k >= 0) return k; while (used.has(nextK)) nextK++; used.add(nextK); return nextK; });
-    const choices = choiceU.map((u, k) => { cutLead(u.p, LET_RE); const cr = paraTxt(u.p).trim() ? AR.test(paraTxt(u.p)) : rtl; return { rtl: cr, paras: reP(u.p, choicePPr(ck[k], cr, ar)) }; });
-    // choices in several lines of boxes (2 × 2 …): the table keeps them exactly as they lie on the slide
-    let grid = null;
-    const boxes = [...new Set(choiceU.map(u => u.t))];
-    if (boxes.length === choiceU.length && boxes.length >= 3) {
-      const ls = [];
-      for (const t of [...boxes].sort((a, b) => (a.g.y + a.g.h / 2) - (b.g.y + b.g.h / 2))) {
-        const ln = ls.find(l => l.some(q => Math.min(q.g.y + q.g.h, t.g.y + t.g.h) - Math.max(q.g.y, t.g.y) > Math.min(q.g.h, t.g.h) * 0.3));
-        if (ln) ln.push(t); else ls.push([t]);
+  // one choice question (its units, pictures and dropped letter marks) → { tbl, taken }
+  const one = (units, pics, drop, top, n0) => {
+    const minY = top; let tbl, taken;
+      // the question: the paragraphs before the first choice; the choices: paragraphs that start with a letter, or
+      // (no letters) every paragraph after the first box's
+      let first = units.findIndex(u => LET_RE.test(paraTxt(u.p)));
+      if (first < 0) { const b0 = units[0].t; first = units.findIndex(u => u.t !== b0); if (first < 0) first = units.length > 1 ? 1 : units.length; }
+      if (first === 0) first = units.length > 1 && !LET_RE.test(paraTxt(units[0].p)) ? 1 : 0;
+      const stemU = units.slice(0, first), choiceU = units.slice(first);
+      const stemAr = rtl;
+      let num = 0;
+      const stem = stemU.map((u, k) => {
+        if (k === 0) { const m = cutLead(u.p, NUM_RE); num = u.n || (m ? digits(m[1] || m[2]) : 0) || n0 + 1; return reP(u.p, numPPr(num, stemAr)); }
+        return reP(u.p, contPPr(stemAr));
+      }).join('') || '<a:p>' + numPPr(n0 + 1, true) + endX(true) + '</a:p>';
+      // the letter of each choice: written before it, or a drawn circle / letter box beside it on the same line, or its place in the order
+      const letterIdx = s0 => { const m = /^[\s\u200f\u200e(]*([ⓐ-ⓩ]|[a-fA-F]|أ|ب|جـ|ج|د|هـ)/.exec(s0 || ''); if (!m) return -1; const c = m[1];
+        if (/[ⓐ-ⓩ]/.test(c)) return c.charCodeAt(0) - 0x24D0; if (/[a-fA-F]/.test(c)) return c.toLowerCase().charCodeAt(0) - 97; return { 'أ': 0, 'ب': 1, 'ج': 2, 'جـ': 2, 'د': 3, 'هـ': 4 }[c]; };
+      const marks = drop.map(t => ({ g: t.g, k: letterIdx(t.text) })).filter(m => m.k >= 0);
+      const cks = choiceU.map((u, k) => {
+        const own = LET_RE.test(paraTxt(u.p)) ? letterIdx(paraTxt(u.p)) : -1;
+        if (own >= 0) return own;
+        const g = u.t.g, near = marks.filter(m => Math.min(m.g.y + m.g.h, g.y + g.h) - Math.max(m.g.y, g.y) > Math.min(m.g.h, g.h) * 0.3)
+          .sort((a, b) => Math.abs(a.g.x + a.g.w / 2 - (g.x + (rtl ? g.w : 0))) - Math.abs(b.g.x + b.g.w / 2 - (g.x + (rtl ? g.w : 0))))[0];
+        return near ? near.k : -1;
+      });
+      const used = new Set(cks.filter(k => k >= 0));
+      let nextK = 0; const ck = cks.map(k => { if (k >= 0) return k; while (used.has(nextK)) nextK++; used.add(nextK); return nextK; });
+      const choices = choiceU.map((u, k) => { cutLead(u.p, LET_RE); const cr = paraTxt(u.p).trim() ? AR.test(paraTxt(u.p)) : rtl; return { rtl: cr, paras: reP(u.p, choicePPr(ck[k], cr, ar)) }; });
+      // choices in several lines of boxes (2 × 2 …): the table keeps them exactly as they lie on the slide
+      let grid = null;
+      const boxes = [...new Set(choiceU.map(u => u.t))];
+      if (boxes.length === choiceU.length && boxes.length >= 3) {
+        const ls = [];
+        for (const t of [...boxes].sort((a, b) => (a.g.y + a.g.h / 2) - (b.g.y + b.g.h / 2))) {
+          const ln = ls.find(l => l.some(q => Math.min(q.g.y + q.g.h, t.g.y + t.g.h) - Math.max(q.g.y, t.g.y) > Math.min(q.g.h, t.g.h) * 0.3));
+          if (ln) ln.push(t); else ls.push([t]);
+        }
+        if (ls.length >= 2 && ls.some(l => l.length >= 2)) {
+          const at = t => choiceU.findIndex(u => u.t === t);
+          grid = ls.map(l => l.sort((a, b) => a.g.x - b.g.x).map(t => ({ k: ck[at(t)], paras: choices[at(t)].paras, rtl: choices[at(t)].rtl })));
+          // a shorter line: its cells under the columns they are nearest to
+          const C = Math.max(...grid.map(r => r.length)), wide = ls.find(l => l.length === C);
+          grid = grid.map((r, ri) => {
+            if (r.length === C) return r;
+            const out = Array(C).fill(null);
+            ls[ri].forEach((t, j) => { let best = 0, bd = Infinity; wide.forEach((q, c) => { const d = Math.abs((q.g.x + q.g.w / 2) - (t.g.x + t.g.w / 2)); if (d < bd && !out[c]) { bd = d; best = c; } }); out[best] = r[j]; });
+            return out;
+          });
+        }
       }
-      if (ls.length >= 2 && ls.some(l => l.length >= 2)) {
-        const at = t => choiceU.findIndex(u => u.t === t);
-        grid = ls.map(l => l.sort((a, b) => a.g.x - b.g.x).map(t => ({ k: ck[at(t)], paras: choices[at(t)].paras, rtl: choices[at(t)].rtl })));
-        // a shorter line: its cells under the columns they are nearest to
-        const C = Math.max(...grid.map(r => r.length)), wide = ls.find(l => l.length === C);
-        grid = grid.map((r, ri) => {
-          if (r.length === C) return r;
-          const out = Array(C).fill(null);
-          ls[ri].forEach((t, j) => { let best = 0, bd = Infinity; wide.forEach((q, c) => { const d = Math.abs((q.g.x + q.g.w / 2) - (t.g.x + t.g.w / 2)); if (d < bd && !out[c]) { bd = d; best = c; } }); out[best] = r[j]; });
-          return out;
-        });
+      // choices one under another (one box of lines, or boxes each on its own line): one choice per row, as on the slide
+      // (Zaher 2026-12-10: the rows alternate gray question, white, gray, white …)
+      if (!grid && choiceU.length >= 2) {
+        const sorted = [...boxes].sort((a, b) => a.g.y - b.g.y);
+        const stacked = boxes.length === 1 || (boxes.length === choiceU.length && sorted.every((t, i) => !i || t.g.y >= sorted[i - 1].g.y + sorted[i - 1].g.h * 0.7));
+        if (stacked) grid = choiceU.map((u, i) => i).sort((i, j) => boxes.length === 1 ? i - j : choiceU[i].t.g.y - choiceU[j].t.g.y)
+          .map(i => [{ k: ck[i], paras: choices[i].paras, rtl: choices[i].rtl }]);
       }
-    }
-    // choices one under another (one box of lines, or boxes each on its own line): one choice per row, as on the slide
-    // (Zaher 2026-12-10: the rows alternate gray question, white, gray, white …)
-    if (!grid && choiceU.length >= 2) {
-      const sorted = [...boxes].sort((a, b) => a.g.y - b.g.y);
-      const stacked = boxes.length === 1 || (boxes.length === choiceU.length && sorted.every((t, i) => !i || t.g.y >= sorted[i - 1].g.y + sorted[i - 1].g.h * 0.7));
-      if (stacked) grid = choiceU.map((u, i) => i).sort((i, j) => boxes.length === 1 ? i - j : choiceU[i].t.g.y - choiceU[j].t.g.y)
-        .map(i => [{ k: ck[i], paras: choices[i].paras, rtl: choices[i].rtl }]);
-    }
-    // pictures: under the question's text, side by side, with no written choices → the choices; otherwise beside the question
-    const stemBottom = stemU.length ? Math.max(...stemU.map(u => u.t.g.y + u.t.g.h)) : minY;
-    const low = pics.filter(p => p.g.y + p.g.h / 2 > stemBottom);
-    let choicePics = [], stemPics = pics.map(picOf);
-    if (!choiceU.length && low.length >= 2) {
-      const lp = [...low].sort((a, b) => rtl ? b.g.x - a.g.x : a.g.x - b.g.x);
-      choicePics = lp.map(picOf); stemPics = pics.filter(p => !low.includes(p)).map(picOf);
-      while (choices.length < lp.length) choices.push({ rtl, paras: '<a:p>' + choicePPr(choices.length, rtl, ar) + endX(rtl) + '</a:p>' });
-    }
-    taken = pics.slice();
-    const byK = []; choices.forEach((c, i) => { byK[ck[i] != null ? ck[i] : i] = c; });
-    for (let k = 0; k < byK.length; k++) if (!byK[k]) byK[k] = { rtl, paras: '<a:p>' + choicePPr(k, rtl, ar) + endX(rtl) + '</a:p>' };
-    tbl = mcqTable(W, top, { rtl, ar, stem, choices: byK, stemPics, choicePics, grid });
-    tbl.math = units.some(u => u.math);
+      // pictures: under the question's text, side by side, with no written choices → the choices; otherwise beside the question
+      const stemBottom = stemU.length ? Math.max(...stemU.map(u => u.t.g.y + u.t.g.h)) : minY;
+      const low = pics.filter(p => p.g.y + p.g.h / 2 > stemBottom);
+      let choicePics = [], stemPics = pics.map(picOf);
+      if (!choiceU.length && low.length >= 2) {
+        const lp = [...low].sort((a, b) => rtl ? b.g.x - a.g.x : a.g.x - b.g.x);
+        choicePics = lp.map(picOf); stemPics = pics.filter(p => !low.includes(p)).map(picOf);
+        while (choices.length < lp.length) choices.push({ rtl, paras: '<a:p>' + choicePPr(choices.length, rtl, ar) + endX(rtl) + '</a:p>' });
+      }
+      taken = pics.slice();
+      const byK = []; choices.forEach((c, i) => { byK[ck[i] != null ? ck[i] : i] = c; });
+      for (let k = 0; k < byK.length; k++) if (!byK[k]) byK[k] = { rtl, paras: '<a:p>' + choicePPr(k, rtl, ar) + endX(rtl) + '</a:p>' };
+      tbl = mcqTable(W, top, { rtl, ar, stem, choices: byK, stemPics, choicePics, grid });
+      tbl.math = units.some(u => u.math);
     tbl.count = 1;
+    return { tbl, taken };
+  };    // several questions selected together: each numbered question (after the choices of the one before) its own table,
+    // the tables one under another, half a line apart (as the booklet: 85039) — Zaher 2026-12-10
+    const qn = u => u.n || (() => { const m = NUM_RE.exec(paraTxt(u.p)); return m ? digits(m[1] || m[2]) : 0; })();
+    const starts = [0];
+    for (let i = 1; i < units.length; i++) {
+      const u = units[i], pv = units[i - 1];
+      if (LET_RE.test(paraTxt(u.p)) || !qn(u)) continue;
+      if (pv.t === u.t && !LET_RE.test(paraTxt(pv.p))) continue;     // a line of the same question box
+      const q0 = qn(units[starts[starts.length - 1]]);
+      if (q0 && qn(u) !== q0 + 1) continue;
+      starts.push(i);
+    }
+    const groups = starts.map((s0, k) => units.slice(s0, k + 1 < starts.length ? starts[k + 1] : units.length));
+    const isPend = g => g.length === 1 && /^\s*معل[ّ]?ق\s*[.:]?\s*$/.test(paraTxt(g[0].p).replace(NUM_RE, ''));
+    const pend = (g, y, n) => { const u = g[0]; const m = cutLead(u.p, NUM_RE); const num = u.n || (m ? digits(m[1] || m[2]) : 0) || n + 1;
+      return { tbl: pendTable(W, y, reP(u.p, numPPr(num, true))), taken: [] }; };
+    if (groups.length === 1 && isPend(groups[0])) {
+      const r = pend(groups[0], top, n0);
+      for (const t of [...drop, ...texts, ...empties]) t.el.parentNode.removeChild(t.el);
+      return Object.assign(finish(pkg, doc, r.tbl, [], { top, rtl, ar }), { count: 1, kind });
+    }
+    if (groups.length > 1 && groups.every(g => g.length >= 2 || isPend(g))) {
+      const tops = groups.map(g => Math.min(...g.map(u => u.t.g.y)));
+      const inG = (t, k) => { const cy = t.g.y + t.g.h / 2; return (k === 0 || cy >= tops[k]) && (k === groups.length - 1 || cy < tops[k + 1]); };
+      const parts = []; let y = top, n = n0;
+      groups.forEach((g, k) => {
+        const r = isPend(g) ? pend(g, y, n) : one(g, pics.filter(t => inG(t, k)), drop.filter(t => inG(t, k)), y, n);
+        r.tbl.math = g.some(u => u.math);
+        parts.push(r); n = qn(g[0]) || n + 1; y += r.tbl.h + QGAP;
+      });
+      const gone = [...drop, ...texts, ...empties];
+      for (const t of gone) t.el.parentNode.removeChild(t.el);
+      for (const r of parts) for (const pa of r.tbl.picAt) setXY(pa.p.t.el, pa.x, pa.y);
+      return Object.assign(finishMany(pkg, doc, parts.map(r => ({ t: r.tbl, keep: r.taken.map(p => p.el) })), { top, rtl, ar }), { count: parts.length, kind });
+    }
+    const r1 = one(units, pics, drop, top, n0); tbl = r1.tbl; taken = r1.taken;
   }
   // the old objects go; the pictures move into their cells
   const gone = [...drop, ...texts, ...empties];
@@ -414,7 +462,14 @@ function lastNumBefore(doc, sel) {
 }
 
 // the table (with its plain-text copy when it holds equations) and the circles go on the slide
-function finish(pkg, doc, t, keep, o) {
+function finish(pkg, doc, t, keep, o) { return finishMany(pkg, doc, [{ t, keep }], o); }
+const QGAP = 85039;                       // between two question tables (the booklet)
+function finishMany(pkg, doc, list, o) {
+  const tree = U.spTreeOf(doc);
+  const add = x => { const el = doc.importNode(UR.parseXml('<w ' + XMLNS() + '>' + x + '</w>').documentElement.firstElementChild, true); tree.appendChild(el); return el; };
+  const hEls = [];
+  if (o.head) { const w = UR.parseXml('<w ' + XMLNS() + '>' + o.head + '</w>').documentElement; for (const c of [...w.children]) { const el = doc.importNode(c, true); tree.appendChild(el); hEls.push(el); } }
+  const made = list.map(({ t, keep }) => {
   let xml = t.xml;
   if (t.math) {
     // PowerPoint shows the equations from mc:Choice; older readers get the same table with the equations as plain text
@@ -426,19 +481,19 @@ function finish(pkg, doc, t, keep, o) {
     const fx = ser(fb.firstElementChild).replace(/ id="(\d+)"/, () => ' id="' + nid() + '"');
     xml = '<mc:AlternateContent xmlns:mc="' + NS.mc + '" xmlns:a14="' + NS.a14 + '"><mc:Choice Requires="a14">' + t.xml + '</mc:Choice><mc:Fallback>' + fx + '</mc:Fallback></mc:AlternateContent>';
   }
-  const tree = U.spTreeOf(doc);
-  const add = x => { const el = doc.importNode(UR.parseXml('<w ' + XMLNS() + '>' + x + '</w>').documentElement.firstElementChild, true); tree.appendChild(el); return el; };
-  const hEls = [];
-  if (o.head) { const w = UR.parseXml('<w ' + XMLNS() + '>' + o.head + '</w>').documentElement; for (const c of [...w.children]) { const el = doc.importNode(c, true); tree.appendChild(el); hEls.push(el); } }
   const tEl = add(xml);
   const cEls = t.circles.map(c => add(circleX(c.letter, c.x, c.y)));
   // the pictures above the table (drawn after it)
   for (const el of keep) tree.appendChild(el);
+  return { t, tEl, cEls, keep };
+  });
   const all = U.topItems(doc);
   const idx = el => all.indexOf(el);
   UR.markNames(doc);
-  return { xml: UR.serialize(doc), table: idx(tEl), circles: cEls.map(idx), circlesFB: t.circles.map(c => c.fromBottom), pics: keep.map(idx), head: hEls.map(idx), rowsH: t.rowsH, h: t.h, top: o.top, rtl: o.rtl, ar: o.ar,
-    fits: o.top + t.h <= pkg.slideH - UR.FOOT };
+  const parts = made.map(m => ({ table: idx(m.tEl), circles: m.cEls.map(idx), circlesFB: m.t.circles.map(c => c.fromBottom), pics: m.keep.map(idx), h: m.t.h }));
+  const h = made.reduce((a, m) => a + m.t.h, 0) + QGAP * (made.length - 1);
+  return Object.assign({ xml: UR.serialize(doc), parts, head: hEls.map(idx), rowsH: made[0].t.rowsH, h, top: o.top, rtl: o.rtl, ar: o.ar, gap: QGAP,
+    fits: o.top + h <= pkg.slideH - UR.FOOT }, parts[0], { h });
 }
 
 // ---------- flip an objective table: right-to-left ⇄ left-to-right ----------

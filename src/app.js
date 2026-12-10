@@ -820,7 +820,7 @@ async function lastNumPrev(id) {
 async function objPress(kind) {
   if (busy || !supported) return;
   busy = true; lock();
-  const nm = kind === 'tf' ? L('جدول صح وخطأ', 'true/false table') : L('جدول الاختيار', 'choice table');
+  const nm = kind === 'tf' ? L('جدول صح وخطأ', 'true/false table') : L('جدول اختيارات', 'choice table');
   let slideId = null, marked = false;
   try {
     slideId = await currentId();
@@ -853,27 +853,36 @@ async function objPress(kind) {
       const sh = ctx.presentation.slides.getItem(newId).shapes;
       sh.load('items/id,items/name,items/left,items/top,items/width,items/height'); await ctx.sync();
       const byIdx = {}; sh.items.forEach((s, k) => { const m = / #ur(\d+)$/.exec(s.name || ''); if (m) byIdx[+m[1]] = k; });
-      const tk = byIdx[r.table]; if (tk == null) return;
-      const t = sh.items[tk];
-      // the real height of the table (PowerPoint grows a row that needs more room): the circles stay in the middle of the options row
+      const parts = (r.parts || [r]).map(q => ({ q, tk: byIdx[q.table] })).filter(x => x.tk != null);
+      if (!parts.length) return;
+      const tk = parts[0].tk, t = sh.items[tk];
+      // several question tables: one under another, half a line apart, by their real heights (PowerPoint grows a row that
+      // needs more room); each table's pictures go with it; the circles stay in the middle of their options row
       const d = UOBJ.CIRC_D / PT;
-      r.circles.forEach((i, j) => { const k = byIdx[i]; if (k != null) sh.items[k].top = t.top + t.height - (r.circlesFB[j] || 0) / PT - d / 2; });
+      let y = null;
+      for (const { q, tk: k } of parts) {
+        const tb = sh.items[k];
+        if (y != null && Math.abs(tb.top - y) > 0.1) { const dy = y - tb.top; tb.top = y; q.pics.forEach(i => { const j = byIdx[i]; if (j != null) sh.items[j].top += dy; }); }
+        q.circles.forEach((i, j) => { const c = byIdx[i]; if (c != null) sh.items[c].top = tb.top + tb.height - (q.circlesFB[j] || 0) / PT - d / 2; });
+        y = tb.top + tb.height + (r.gap || 0) / PT;
+      }
       await ctx.sync();
       // what is under it moves down to make room (the table itself stays in its place)
       const H = pkg.slideH / PT, W = pkg.slideW / PT;
       const rects = sh.items.map((s, k) => ({ key: k, x: s.left * PT, y: s.top * PT, w: s.width * PT, h: s.height * PT,
         fixed: /^UULA (Footer|Watermark)|^CustomPageNumber_/.test((s.name || '').replace(/ #ur\d+$/, '')) || s.top > H - 54 || s.left + s.width <= 0 || s.left >= W }));
-      const group = [tk, ...r.circles.map(i => byIdx[i]), ...r.pics.map(i => byIdx[i]), ...(r.head || []).map(i => byIdx[i])].filter(k => k != null);
+      const group = [...parts.flatMap(({ q, tk: k }) => [k, ...q.circles.map(i => byIdx[i]), ...q.pics.map(i => byIdx[i])]), ...(r.head || []).map(i => byIdx[i])].filter(k => k != null);
       const mv = UR.reflow(rects, group, { keepX: true, keepY: true, push: true });
       for (const [k, m] of Object.entries(mv)) if (m.y != null) sh.items[+k].top = m.y / PT;
       await ctx.sync();
-      over = t.top + t.height > H - 54 + 1;
+      const lt = sh.items[parts[parts.length - 1].tk]; over = lt.top + lt.height > H - 54 + 1;
       ctx.presentation.setSelectedSlides([newId]); await ctx.sync();
-      try { ctx.presentation.slides.getItem(newId).setSelectedShapes([t.id]); await ctx.sync(); } catch (e) {}
+      try { ctx.presentation.slides.getItem(newId).setSelectedShapes(parts.map(x => sh.items[x.tk].id)); await ctx.sync(); } catch (e) {}
     });
     await unmark(newId);
     const look = (r.ar ? L(' (حروف أ ب', ' (letters أ ب') : L(' (حروف a b', ' (letters a b')) + (r.rtl ? L('، من اليمين)', ', from the right)') : L('، من اليسار)', ', from the left)'));
-    say((marked ? L('حُوِّل المحدد إلى ' + nm, 'The selection became a ' + nm) : L('تمت إضافة ' + nm + ' في الأسفل', 'A ' + nm + ' was added at the bottom')) + look
+    const many = (r.parts || []).length > 1;
+    say((marked ? (many ? L('حُوِّل المحدد إلى ' + r.parts.length + ' جداول اختيارات', 'The selection became ' + r.parts.length + ' choice tables') : L('حُوِّل المحدد إلى ' + nm, 'The selection became a ' + nm)) : L('تمت إضافة ' + nm + ' في الأسفل', 'A ' + nm + ' was added at the bottom')) + look
       + (over ? L('، لكنه تجاوز أسفل الصفحة.', ', but it goes past the bottom of the page.') : '.'));
   } catch (e) { if (slideId && marked) await clearSel(slideId); say(L('تعذّر: ', 'Could not: ') + errText(e)); }
   finally { busy = false; lock(); }
@@ -1025,7 +1034,7 @@ const MERGED = [
     // «الخيار الصحيح» stays in the Solutions tab)
     { label: 'موضوعي', le: 'Objective', dir: true, letters: true, items: [
       { id: 'tfTable', ar: 'صح وخطأ', en: 'True / false', col: 'FF0000' },
-      { id: 'mcqTable', ar: 'اختيار بجدول', en: 'Choice table', col: 'FF0000' }] }] },
+      { id: 'mcqTable', ar: 'جدول اختيارات', en: 'Choice table', col: 'FF0000' }] }] },
   { g: 'إطارات', ge: 'Frames', items: [
     { id: 'note', ar: 'ملاحظة', en: 'Note', role: 'note', tpl: 'note' },
     { id: 'quote', ar: 'نص مقتطف', en: 'Quote', role: 'quote', tpl: 'quote' },
@@ -1052,7 +1061,7 @@ function tplName(tid) { const it = ALL_ITEMS.find(x => x.tpl === tid); return it
 const SHORT_TIP = {
   qrlink: ['QR ← 1.42×1.65 سم عند الهامش الأيسر + رابط بالضغط · يُحذف النص', 'QR → 1.42×1.65 cm at the left margin + click link · text removed'],
   tfTable: ['● عبارات ← جدول صح وخطأ مرقّم · ○ ← جدول جديد', '● statements → numbered true/false table · ○ → new table'],
-  mcqTable: ['● سؤال وخياراته ← جدول (السؤال فوق، الخيارات تحته) · ○ ← جدول جديد', '● question + options → table (question on top, options under it) · ○ → new table'],
+  mcqTable: ['● سؤال أو عدة أسئلة ← جدول لكل سؤال (و«معلق» صف رمادي) · ○ ← جدول جديد', '● one or more questions → a table each («suspended»: one gray row) · ○ → new table'],
   ab: ['○ ← مربعا ⓐ ⓑ · ● دوائر مرسومة ← تُستبدل في مكانها', '○ → ⓐ ⓑ boxes · ● drawn circles → replaced in place'],
   mcq: ['● مربعات ← خيارات في صف (حسب الاتجاه) · ○ ← قالب جديد', '● boxes → options in a row (by direction) · ○ → new block'],
   mcqV: ['● مربعات ← خيارات عمودية (حسب الاتجاه) · ○ ← قالب جديد', '● boxes → options in a column (by direction) · ○ → new block'],

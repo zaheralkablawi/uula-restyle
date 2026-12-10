@@ -543,12 +543,18 @@ function finishMany(pkg, doc, list, o) {
 // the tables marked " #ursel" (selected), or the table holding the cursor mark MARKC (a row of it, when the mark is in a
 // choice row or the question row of a choice table); dir: 'rtl' | 'ltr'. The cursor mark is removed everywhere.
 const MARKC = '⁣';
-function flip(pkg, dir) {
+function flip(pkg, dir, opt) {
+  opt = opt || {};
+  // the selected text (read only, never written: writing into the selection emptied cells on real PowerPoint) tells which
+  // row to flip: the one row whose text holds it
+  const selT = String(opt.selText || '').replace(/[\s\u200e\u200f\u2063]+/g, ' ').trim();
+  const rowTxt = tr => U.desc(tr, 'a', 't').map(t => t.textContent).join(' ').replace(/[\s\u200e\u200f\u2063]+/g, ' ');
+  const selRow = tbl => { if (!selT || !tbl) return -1; const rs = kids(tbl, 'tr', 'a'); const hit = rs.map((tr, i) => rowTxt(tr).includes(selT) ? i : -1).filter(i => i >= 0); return hit.length === 1 ? hit[0] : -1; };
   const doc = UR.parseXml(pkg.files.slide), rtl = dir === 'rtl';
   const items = U.topItems(doc);
   let done = 0, rowOnly = false, tblKind = '';
   const tSel = items.filter(el => { const c = U.core(el), n = U.cnvOf(c); return c.localName === 'graphicFrame' && desc(c, 'a', 'tbl').length && n && / #ursel$/.test(n.getAttribute('name') || ''); });
-  const hasMark = el => U.desc(el, 'a', 't').some(t => t.textContent.includes(MARKC));
+  const hasMark = el => U.desc(el, 'a', 't').some(t => t.textContent.includes(MARKC)) || (selT && desc(U.core(el), 'a', 'tbl').some(t => selRow(t) >= 0));
   const tMark = items.filter(el => U.core(el).localName === 'graphicFrame' && hasMark(el));
   const targets = [...new Set([...tMark, ...tSel])];
   for (const el of targets) {
@@ -557,12 +563,13 @@ function flip(pkg, dir) {
     // which row holds the cursor (from the equation copy, the one PowerPoint shows)
     const tbl0 = desc(cores[0], 'a', 'tbl')[0];
     const rows0 = kids(tbl0, 'tr', 'a');
-    const markRow = rows0.findIndex(tr => U.desc(tr, 'a', 't').some(t => t.textContent.includes(MARKC)));
+    let markRow = rows0.findIndex(tr => U.desc(tr, 'a', 't').some(t => t.textContent.includes(MARKC)));
+    const sRow = selRow(tbl0); if (markRow < 0 && sRow >= 0) markRow = sRow;
     const isChoice = rows0.length >= 2 && !!kids(rows0[0], 'tc', 'a')[0] && !!kids(rows0[0], 'tc', 'a')[0].getAttribute('gridSpan');
     const isTF = !isChoice && kids(kid(tbl0, 'tblGrid', 'a'), 'gridCol', 'a').length === 3;
     if (!isChoice && !isTF) continue;
     tblKind = isChoice ? 'mcq' : 'tf';
-    const only = isChoice && markRow >= 0 && !tSel.includes(el) ? markRow : -1;
+    const only = isChoice && markRow >= 0 && (sRow >= 0 || !tSel.includes(el)) ? markRow : -1;
     if (only >= 0) rowOnly = true;
     // the drawn letter circles over the choice rows, in bands (one band per choice row, top-down)
     const nCol = kids(kid(tbl0, 'tblGrid', 'a'), 'gridCol', 'a').length, cw = g.w / nCol;

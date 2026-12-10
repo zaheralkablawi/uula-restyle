@@ -646,29 +646,26 @@ async function flipTablePress(dir) {
       const shapes = ctx.presentation.getSelectedShapes(); shapes.load('items/name,items/type'); await ctx.sync();
       if (!slides.items.length) return null;
       const tables = shapes.items.filter(x => x.type === 'Table');
-      // the cursor inside a cell: a hidden mark after the selected text tells which row it is in
-      let mark = false;
+      // the row to flip: the text selected in it, only READ (never write into the selection: on real PowerPoint that
+      // emptied every cell, equations included — Zaher 2026-12-10). A bare cursor or the whole table → the whole table
+      let selText = '';
       if (!shapes.items.length || tables.length) {
-        try {
-          // only a bare cursor (nothing selected in the text): writing into a selected range would replace it — with the
-          // whole table selected that emptied every cell, equations included (Zaher 2026-12-10)
-          const tr = ctx.presentation.getSelectedTextRange(); tr.load('text,length'); await ctx.sync();
-          if (tr && !tr.isNullObject && !(tr.text || '').length) { tr.text = UOBJ.MARKC; await ctx.sync(); mark = true; }
-        } catch (e) {}
+        try { const tr = ctx.presentation.getSelectedTextRange(); tr.load('text'); await ctx.sync(); if (tr && !tr.isNullObject) selText = tr.text || ''; } catch (e) {}
       }
-      if (!tables.length && !mark) return null;
+      if (!tables.length && !selText.trim()) return null;
       tables.forEach(x => { x.name = (x.name || '').replace(/ #ursel$/, '') + ' #ursel'; });
-      // with the cursor in a row, only that row: the table itself is not «selected»
-      if (mark) tables.forEach(x => { x.name = x.name.replace(/ #ursel$/, ''); });
       await ctx.sync();
-      return { id: slides.items[0].id };
+      return { id: slides.items[0].id, selText };
     }).catch(() => null);
     if (!st) return;
     slideId = st.id;
     await snapOp([slideId]);
     const pkg = await UR.openPackage(await exportSlide(slideId));
-    const r = UOBJ.flip(pkg, dir);
+    const r = UOBJ.flip(pkg, dir, { selText: st.selText });
     if (!r.count) { await clearSel(slideId); slideId = null; return; }
+    // a guard: flipping only moves cells, so the slide keeps all its text; if any is lost, nothing changes
+    const txtLen = x => (x.match(/<(?:a|m):t(?:\s[^>]*)?>[^<]*</g) || []).join('').replace(/<[^>]*>|[\s\u200e\u200f\u2063<]/g, '').length;
+    if (txtLen(r.xml) < txtLen(pkg.files.slide)) { await clearSel(slideId); slideId = null; say(L('لم يُقلب الجدول: كان سيضيع بعض النص!', 'Not flipped: some text would be lost!')); return; }
     const newId = await insertAfter(await UR.buildPackage(pkg, r.xml, null), slideId);
     await deleteSlide(slideId); slideId = null;
     await run(async ctx => {

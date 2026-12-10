@@ -360,6 +360,10 @@ function iconHtml(id, col) {
     case 'formula': return '<i class="ic"><svg viewBox="0 0 14 14" width="15" height="15"><rect x=".3" y=".3" width="13.4" height="13.4" rx="3" fill="#2E75B6"/><path d="M10 3.4H4.2l3.2 3.6-3.2 3.6H10" fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></i>';
     case 'practice': return img('trophy') || box('EBE6FE', '7030A0');
     case 'cancelled': return '<i class="ic"><svg viewBox="0 0 16 14" width="16" height="14"><path d="M8 1.2L15 13H1z" fill="#FFC000" stroke="#E0A800" stroke-width=".8" stroke-linejoin="round"/><path d="M8 5.2v3.9" stroke="#1a1a1a" stroke-width="1.6" stroke-linecap="round"/><circle cx="8" cy="11.1" r=".95" fill="#1a1a1a"/></svg></i>';
+    case 'exHead': return '<i class="ic"><svg viewBox="0 0 16 14" width="16" height="14"><path d="M9.5 3.5H1M7 7H1" stroke="#FF0000" stroke-width="1.4" stroke-linecap="round"/><rect x="11" y="1" width="4.5" height="5.5" rx=".8" fill="#1F71DE"/><rect x="11.9" y="1.9" width="2.7" height="2.7" fill="#fff"/></svg></i>';
+    case 'cols2': return '<i class="ic"><svg viewBox="0 0 14 12" width="14" height="12"><path d="M7 .5v11" stroke="#4472C4" stroke-width="1.1"/><path d="M13 2h-4.5M13 5h-4.5M13 8h-3M5 2H1M5 5H1M5 8H2.5" stroke="#8C8C8C" stroke-width=".9"/><circle cx="13" cy="2" r=".9" fill="#FF0000"/><circle cx="5.5" cy="2" r=".9" fill="#FF0000"/></svg></i>';
+    case 'suspNote': return '<i class="ic"><svg viewBox="0 0 14 12" width="14" height="12"><path d="M13 2H3" stroke="#FF0000" stroke-width="1.4" stroke-linecap="round"/><rect x=".5" y="5" width="13" height="6.5" fill="#fff" stroke="#9aa3ad"/><rect x="10" y="5" width="3.5" height="6.5" fill="#DAE0E9"/><path d="M.5 8.2h13" stroke="#9aa3ad" stroke-width=".6"/></svg></i>';
+    case 'match': return '<i class="ic"><svg viewBox="0 0 14 12" width="14" height="12"><rect x=".5" y=".5" width="13" height="11" fill="#fff" stroke="#9aa3ad"/><rect x=".5" y=".5" width="13" height="3" fill="#CAD0D8"/><rect x="4" y="6.1" width="9.5" height="2.6" fill="#F1F1F1"/><path d="M4 .5v11M4 6.1h9.5M4 8.7h9.5" stroke="#9aa3ad" stroke-width=".6"/><path d="M12.5 4.8h-3M12.5 7.4h-3M12.5 10.1h-3" stroke="#FF0000" stroke-width=".8"/></svg></i>';
     case 'table': return tbl('CAD0D8');
     case 'tableMain': return tbl('CAD0D8', 'DAE0E9');
     case 'tablePlain': return tbl(null);
@@ -840,16 +844,60 @@ async function lastNumPrev(id) {
     return { n: UOBJ.lastNum(pk.files.slide), xml: pk.files.slide };
   } catch (e) { return { n: 0, xml: '' }; }
 }
+// a selection, one change made in place on the slide (or the slide rebuilt when that fails); fn(pkg) → { xml, count }
+async function slideEdit(fn, mark) {
+  let slideId = await currentId();
+  if (!slideId) { say(L('حدّد شريحة أولًا.', 'Select a slide first.')); return null; }
+  await snapOp([slideId]);
+  if (mark) {
+    await clearSel(slideId);
+    await run(async ctx => { const sh = ctx.presentation.getSelectedShapes(); sh.load('items/name'); await ctx.sync(); sh.items.forEach(x => { x.name = (x.name || '').replace(/ #ursel$/, '') + ' #ursel'; }); await ctx.sync(); }).catch(() => {});
+  }
+  const pkg = await UR.openPackage(await exportSlide(slideId));
+  const r = fn(pkg);
+  if (!r.count) { if (mark) await clearSel(slideId); return r; }
+  let newId = slideId;
+  if (!(await UQ.apply(slideId, pkg.files.slide, r.xml, exportSlide).catch(() => false))) {
+    newId = await insertAfter(await UR.buildPackage(pkg, r.xml, null), slideId);
+    await deleteSlide(slideId);
+  }
+  await run(async ctx => { ctx.presentation.setSelectedSlides([newId]); await ctx.sync(); }).catch(() => {});
+  return r;
+}
+// «عمودان بفاصل» with objects selected: the booklet's blue column line in the widest empty strip between them
+async function dividerPress() {
+  if (busy || !supported) return;
+  busy = true; lock();
+  try {
+    const r = await slideEdit(pkg => URT.divider(pkg), true); if (!r) return;
+    if (!r.count) { say(r.why === 'gap' ? L('لا يوجد فراغ بين العناصر المحددة لوضع الخط !', 'There is no gap between the selected objects for the line !') : L('حدّد عنصرين أو أكثر (عمودين) أولًا !', 'Select two or more objects (two columns) first !')); return; }
+    say(r.replaced ? L('نُقل الخط الفاصل إلى وسط الفراغ بين المحدد.', 'The column line moved to the middle of the gap.') : L('وُضع خط فاصل أزرق بين العناصر المحددة.', 'A blue column line was put between the selected objects.'));
+  } catch (e) { say(L('تعذّر: ', 'Could not: ') + errText(e)); }
+  finally { busy = false; lock(); }
+}
+// «ملاحظة: التمرين الموضوعي n معلق» above the answer table of the slide
+async function suspNotePress() {
+  if (busy || !supported) return;
+  busy = true; lock();
+  try {
+    const r = await slideEdit(pkg => URT.suspNote(pkg), false); if (!r) return;
+    if (!r.count) { say(L('لا يوجد جدول حل في هذه الشريحة: أضف «جدول الحل» أولًا !', 'No answer table on this slide: add the «Answer table» first !')); return; }
+    say((r.miss.length ? L('أُضيفت الملاحظة: ' + r.miss.join(' ، ') + (r.miss.length > 1 ? ' معلقة' : ' معلق'), 'Note added: ' + r.miss.join(', ') + ' suspended')
+      : L('أُضيفت الملاحظة، لكن جدول الحل بلا أرقام ناقصة: اكتب الرقم مكان n', 'Note added, but the answer table has no missing numbers: type the number for n'))
+      + (r.over ? L('، وجدول الحل تجاوز أسفل الصفحة.', ', and the answer table goes past the bottom.') : '.'));
+  } catch (e) { say(L('تعذّر: ', 'Could not: ') + errText(e)); }
+  finally { busy = false; lock(); }
+}
 async function objPress(kind) {
   if (busy || !supported) return;
   busy = true; lock();
-  const nm = kind === 'tf' ? L('جدول صح وخطأ', 'true/false table') : L('جدول اختيارات', 'choice table');
+  const nm = kind === 'tf' ? L('جدول صح وخطأ', 'true/false table') : kind === 'match' ? L('جدول توصيل', 'matching table') : L('جدول اختيارات', 'choice table');
   let slideId = null, marked = false;
   try {
     slideId = await currentId();
     if (!slideId) { say(L('حدّد شريحة أولًا.', 'Select a slide first.')); return; }
     await snapOp([slideId]);
-    if (selNow) {
+    if (selNow && kind !== 'match') {
       await clearSel(slideId);              // old selection marks (from an earlier version) must not count as selected
       marked = await run(async ctx => {
         const shapes = ctx.presentation.getSelectedShapes(); shapes.load('items/name'); await ctx.sync();
@@ -1053,7 +1101,9 @@ const MERGED = [
   { g: 'أسئلة', ge: 'Questions', rows: [
     { items: [
       { id: 'qhead', ar: 'عنوان الأسئلة', en: 'Questions heading', col: 'FF0000', role: 'qhead', tpl: 'qhead' },
-      { id: 'question', ar: 'سؤال', en: 'Question', col: 'FF0000', role: 'question', tpl: 'question' }] },
+      { id: 'question', ar: 'سؤال', en: 'Question', col: 'FF0000', role: 'question', tpl: 'question' },
+      { id: 'exHead', ar: 'عنوان مثال', en: 'Example heading', col: 'FF0000', tpl: 'exHead' },
+      { id: 'cols2', ar: 'عمودان بفاصل', en: 'Two columns', col: '4472C4', tpl: 'cols2' }] },
     { label: 'مقالي', le: 'Essay', items: [
       { id: 'problem', ar: 'مسألة', en: 'Problem', col: '00B050', tpl: 'problem' },
       { id: 'qqr', ar: 'سؤال مع QR', en: 'Question + QR', col: 'FF0000', tpl: 'qqr' },
@@ -1078,6 +1128,8 @@ const MERGED = [
     { id: 'tableMain', ar: 'رأس وعمود رئيسي', en: 'Header + main column', col: 'DAE0E9', role: 'tableMain', tpl: 'tableMain' },
     { id: 'tablePlain', ar: 'جدول بلا رأس', en: 'No header', col: 'F1F1F1', role: 'tablePlain' },
     { id: 'solTable', ar: 'جدول الحل', en: 'Answer table', col: 'DAE0E9', tpl: 'solTable' },
+    { id: 'suspNote', ar: 'ملاحظة المعلق', en: 'Suspended note', col: 'FF0000' },
+    { id: 'match', ar: 'جدول توصيل', en: 'Matching table', col: 'CAD0D8' },
     { id: 'grid', ar: 'شبكة بيانية', en: 'Graph grid', col: 'D3D8E0', tpl: 'grid' }] },
   { g: 'نهاية الدرس', ge: 'End of lesson', items: [
     { id: 'practice', ar: 'تدرب وتفوق', en: 'Practice & excel', col: 'EBE6FE', tpl: 'practice' },
@@ -1097,6 +1149,10 @@ const SHORT_TIP = {
   correct: SOL_TIP.correct, answer: SOL_TIP.answer, given: SOL_TIP.given, graph: SOL_TIP.graph,
   grid: ['● صور ← شبكة بمقاسها · ○ ← شبكة جديدة', '● pictures → grid at their size · ○ → new grid'],
   cancelled: ['● ← إطار معلّق فوقه · ○ ← إطار بعرض الصفحة', '● → suspended frame over it · ○ → page-wide frame'],
+  exHead: ['＋ «مثال 1 & حاول أن تحل 1 ، أوجد:» أحمر + QR يمينه', '＋ red «Example 1 & Try 1, find:» + QR on its right'],
+  cols2: ['● عناصر ← خط أزرق في أعرض فراغ بينها · ○ ← مثال | حاول أن تحل بعمودين', '● objects → blue line in the widest gap between them · ○ → example | try, two columns'],
+  suspNote: ['＋ «ملاحظة: التمرين الموضوعي n معلق» فوق جدول الحل (الأرقام الناقصة منه)', '＋ «Note: exercise n suspended» above the answer table (its missing numbers)'],
+  match: ['＋ «اختر من القائمة (2)…» + جدول (1) | (2) مرقّم', '＋ «Choose from list (2)…» + numbered (1) | (2) table'],
   practice: ['＋ «تدرب وتفوق» بعد آخر عنصر', '＋ «Practice & excel» after the last object']
 };
 function mergedTip(it) {
@@ -1126,6 +1182,9 @@ async function mergedPress(id) {
   if (id === 'ab') return abPress();
   if (id === 'qrlink') return qrPress();
   if (id === 'tfTable' || id === 'mcqTable') return objPress(id === 'tfTable' ? 'tf' : 'mcq');
+  if (id === 'match') return objPress('match');
+  if (id === 'suspNote') return suspNotePress();
+  if (id === 'cols2' && selNow > 1) return dividerPress();
   if ((id === 'mcq' || id === 'mcqV') && (await selCount()) > 1) return arrangeSelected(id === 'mcq' ? 'row' : 'column');
   if (id === 'mcqV' && selNow === 1) return pinRole('choice');
   if (id === 'cancelled') {

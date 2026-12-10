@@ -43,7 +43,7 @@ const ctrP = (t, ar) => '<a:p><a:pPr marL="0" indent="0" algn="ctr" rtl="' + (ar
 
 function tcX(paras, fill, o) {
   o = o || {};
-  return '<a:tc' + (o.span ? ' gridSpan="' + o.span + '"' : '') + (o.hMerge ? ' hMerge="1"' : '') + '><a:txBody><a:bodyPr/><a:lstStyle/>' + paras + '</a:txBody>'
+  return '<a:tc' + (o.span ? ' gridSpan="' + o.span + '"' : '') + (o.rowSpan ? ' rowSpan="' + o.rowSpan + '"' : '') + (o.hMerge ? ' hMerge="1"' : '') + (o.vMerge ? ' vMerge="1"' : '') + '><a:txBody><a:bodyPr/><a:lstStyle/>' + paras + '</a:txBody>'
     + '<a:tcPr ' + (o.dm ? '' : 'marL="72000" marR="72000" ') + 'marT="0" marB="0" anchor="ctr">' + BORD + (o.fillX || '<a:solidFill><a:srgbClr val="' + fill + '"/></a:solidFill>') + '</a:tcPr></a:tc>';
 }
 function frameX(name, x, y, ws, trs, h, rtlTbl) {
@@ -149,6 +149,28 @@ function pendTable(W, y, paras) {
   return { xml: frameX('UULA Pending Question', M, y, [CW], trs, ROWH, false), h: ROWH, rowsH: [ROWH], picAt: [], circles: [] };
 }
 
+// a matching table «اختر من القائمة (2) ما يناسب كل تمرين في القائمة (1)», as the booklet (MA12S2 2026-12):
+// header row CAD0D8 bold «(2)» (narrow, 24%) and «(1)»; the exercises of list (1) numbered in red, one per row
+// (white / F1F1F1 / white …); the answers of list (2) in one merged cell beside them, one under another
+const MATCH_W = 0.2415, MATCH_HEAD = 339291;
+function matchTable(W, y, st) {
+  const X = M, CW = W - 2 * M, ws = widths(CW, st.rtl ? [MATCH_W, 1 - MATCH_W] : [1 - MATCH_W, MATCH_W]);
+  const head = [tcX(ctrP('(2)', true).replace('<a:rPr lang="ar-KW" sz="1100" b="0"', '<a:rPr lang="ar-KW" sz="1100" b="1"'), 'CAD0D8'), tcX(ctrP('(1)', true).replace('<a:rPr lang="ar-KW" sz="1100" b="0"', '<a:rPr lang="ar-KW" sz="1100" b="1"'), 'CAD0D8')];
+  let trs = '<a:tr h="' + MATCH_HEAD + '">' + (st.rtl ? head.join('') : head.reverse().join('')) + '</a:tr>';
+  const n = st.items.length;
+  const optP = st.opts.map((t, k) => '<a:p><a:pPr marL="0" indent="0" algn="ctr" rtl="' + (st.rtl ? 1 : 0) + '">' + SPC + '<a:buNone/></a:pPr>' + runX((st.ar ? ARL[k] + ') ' : CIRL[k] + ' ') + t, st.rtl) + endX(st.rtl) + '</a:p>').join('');
+  const rowsH = [MATCH_HEAD]; let h = MATCH_HEAD;
+  st.items.forEach((paras, k) => {
+    const fill = k % 2 ? 'F1F1F1' : 'FFFFFF';
+    const rh = Math.max(MATCH_HEAD, textH(paras, (st.rtl ? ws[1] : ws[0]) - 144000 - 183600));
+    const opt = k === 0 ? tcX(optP, 'FFFFFF', { rowSpan: n }) : tcX('<a:p>' + endX(st.rtl) + '</a:p>', 'FFFFFF', { vMerge: 1 });
+    const item = tcX(paras, fill);
+    trs += '<a:tr h="' + Math.round(rh) + '">' + (st.rtl ? opt + item : item + opt) + '</a:tr>';
+    rowsH.push(rh); h += rh;
+  });
+  return { xml: frameX('UULA Matching Table', X, y, ws, trs, h, false), h, rowsH, picAt: [], circles: [] };
+}
+
 // ---------- which look: Latin letters (ltr) or Arabic letters (rtl) ----------
 // the options-direction switch decides; «auto»: the answer letters already on the slide (cells / circles «a» «b» against
 // «أ» «ب»), otherwise the text itself: math booklets are full of Latin letters (x, y, f …), Arabic booklets have almost none
@@ -192,13 +214,14 @@ const paraTxt = p => [...desc(p, 'a', 't'), ...desc(p, 'm', 't')].map(t => t.tex
 // measured from the booklet: the line's box spans the content width, right-aligned; the circles (214593) sit at fixed
 // distances from its right edge (the words are always the same); the table starts 247914 under the line's top
 const INSTR_H = 169277, INSTR_GAP = 247914, INSTR_D = 214593, INSTR_UP = 34094;
-const INSTR_TF = ['ظلل        إذا كانت العبارة صحيحة و', '        إذا كانت العبارة خاطئة'], INSTR_MCQ = 'ظلل رمز الدائرة الدال على الإجابة الصحيحة.';
+const INSTR_TF = ['ظلل        إذا كانت العبارة صحيحة و', '        إذا كانت العبارة خاطئة'], INSTR_MCQ = 'ظلل رمز الدائرة الدال على الإجابة الصحيحة :';
+const INSTR_MATCH = 'اختر من القائمة (2) ما يناسب كل تمرين في القائمة (1)';
 const redR = (t, lang) => '<a:r><a:rPr lang="' + (lang || 'ar-EG') + '" sz="1100" b="1" dirty="0"><a:solidFill><a:srgbClr val="FF0000"/></a:solidFill>' + FONT + '</a:rPr><a:t xml:space="preserve">' + esc(t) + '</a:t></a:r>';
 function instrX(kind, W, y, ar) {
   const CW = W - 2 * M;
   let x = '<p:sp><p:nvSpPr><p:cNvPr id="' + nid() + '" name="UULA Objective Instruction"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="' + M + '" y="' + Math.round(y) + '"/><a:ext cx="' + CW + '" cy="' + INSTR_H + '"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></p:spPr>'
     + '<p:txBody><a:bodyPr wrap="square" lIns="0" tIns="0" rIns="0" bIns="0" rtlCol="0"><a:spAutoFit/></a:bodyPr><a:lstStyle/><a:p><a:pPr marR="0" algn="r" rtl="1">' + SPC + '<a:buNone/></a:pPr>'
-    + (kind === 'tf' ? redR(INSTR_TF[0]) + redR(INSTR_TF[1]) : redR(INSTR_MCQ))
+    + (kind === 'tf' ? redR(INSTR_TF[0]) + redR(INSTR_TF[1]) : redR(kind === 'match' ? INSTR_MATCH : INSTR_MCQ))
     + '<a:endParaRPr lang="ar-KW" sz="1100" b="1" dirty="0"><a:solidFill><a:srgbClr val="FF0000"/></a:solidFill>' + FONT + '</a:endParaRPr></a:p></p:txBody></p:sp>';
   if (kind === 'tf') [[488823, ar ? 'أ' : 'a'], [2215388, ar ? 'ب' : 'b']].forEach(([off, l]) => {
     x += '<p:sp><p:nvSpPr><p:cNvPr id="' + nid() + '" name="UULA Instruction Circle"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="' + (M + CW - off) + '" y="' + Math.round(y - INSTR_UP) + '"/><a:ext cx="' + INSTR_D + '" cy="' + INSTR_D + '"/></a:xfrm>'
@@ -218,11 +241,15 @@ function insert(pkg, kind, o) {
   const ft = URT.freeTop(pkg, 1, false);
   const top0 = ft.empty ? ft.top : U.snapUp(ft.top);
   // the instruction line once per slide (not when the slide already has one)
-  const hasInstr = /ظلل/.test([...pkg.files.slide.matchAll(/<a:t[^>]*>([^<]*)<\/a:t>/g)].map(m => m[1]).join(''));
+  const allT = [...pkg.files.slide.matchAll(/<a:t[^>]*>([^<]*)<\/a:t>/g)].map(m => m[1]).join('');
+  const hasInstr = kind === 'match' ? /اختر من القائمة/.test(allT) : /ظلل/.test(allT);
   const head = o.instr === false || hasInstr ? '' : instrX(kind, W, top0 + INSTR_UP, ar);
   const top = head ? top0 + INSTR_UP + INSTR_GAP : top0;
   let t;
-  if (kind === 'tf') {
+  if (kind === 'match') {
+    t = matchTable(W, top, { rtl, ar, items: [0, 1, 2].map(k => '<a:p>' + numPPr(n0 + k + 1, rtl) + runX(rtl ? 'اكتب التمرين هنا' : 'Exercise', rtl) + endX(rtl) + '</a:p>'),
+      opts: [0, 1, 2, 3].map(() => rtl ? 'خيار' : 'Option') });
+  } else if (kind === 'tf') {
     t = tfTable(W, top, { rtl, ar, rows: [0, 1, 2].map(k => ({ pics: [], paras: '<a:p>' + numPPr(n0 + k + 1, rtl) + runX(rtl ? 'اكتب العبارة هنا.' : 'Statement', rtl) + endX(rtl) + '</a:p>' })) });
   } else {
     const ph = rtl ? 'خيار' : 'Option';

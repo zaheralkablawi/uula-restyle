@@ -2701,6 +2701,8 @@ const LIST = [
   { g: 'نصوص', id: 'pill', name: 'كبسولة تعريف', en: 'Term pill', full: 'كبسولة تعريف' },
   { g: 'أسئلة', id: 'qhead', name: 'عنوان الأسئلة', en: 'Questions heading' },
   { g: 'أسئلة', id: 'question', name: 'سؤال', en: 'Question' },
+  { g: 'أسئلة', id: 'exHead', name: 'عنوان مثال', en: 'Example heading', full: 'عنوان مثال مع QR' },
+  { g: 'أسئلة', id: 'cols2', name: 'عمودان بفاصل', en: 'Two columns', full: 'مثال وحاول أن تحل بعمودين بينهما خط' },
   { g: 'أسئلة', id: 'qa', name: 'سؤال وحله', en: 'Question + solution' },
   { g: 'أسئلة', id: 'answer', name: 'حل السؤال', en: 'Solution' },
   { g: 'أسئلة', id: 'qqr', name: 'سؤال مع QR', en: 'Question + QR' },
@@ -2765,6 +2767,25 @@ function spec(id, W) {
       const bw = 72 * PT;
       return { gap: 0, snap: true, rows: L.map((l, k) => ({ gap: 0, cells: [txt(P.runs([T(l + ' '), T(ltr ? 'Option' : 'خيار')], { marL: 182880, ar: !ltr }), { x: ltr ? M : R - bw, w: bw, nowrap: true })] })) };
     }
+    // the booklet's example heading (MA12S2, 2026-12): red bold «مثال 1 & حاول أن تحل 1 ، أوجد:», its QR on the right
+    // at the top of the heading (512064×594360, at the right margin, 122611 from the text)
+    case 'exHead': {
+      const qw = 40.4 * PT, qh = 46.7 * PT;
+      return { gap: 2, rows: [{ side: true, cells: [
+        { t: 'pic', key: 'qr', w: qw, h: qh, x: R - qw, name: 'QR' },
+        txt(U.pX('مثال 1 & حاول أن تحل 1 ، أوجد:', { b: 1, c: C.qhead }), { x: M, w: CW - qw - 122611 })
+      ] }] };
+    }
+    // two columns as the booklet: the example on the right, «حاول أن تحل» on the left, a thin blue line (4472C4, 0.5pt)
+    // in the middle of the page between them, from the top of the questions to the bottom of the solutions
+    case 'cols2': {
+      const cw = W / 2 - 12 * PT - M;
+      const q = (head, t) => U.pX([T(head, { b: 1, c: C.q }), T(t)], { q: 1, marL: 182880, indent: -182880 });
+      return { gap: 1, divider: true, rows: [
+        { side: true, cells: [txt(q('مثال 1 : ', 'اكتب المثال هنا'), { x: W / 2 + 12 * PT, w: cw }), txt(q('حاول أن تحل 1 : ', 'اكتب السؤال هنا'), { x: M, w: cw })] },
+        { gap: 0, side: true, cells: [txt(P.a('اكتب الحل هنا.'), { x: W / 2 + 12 * PT, w: cw }), txt(P.a('اكتب الحل هنا.'), { x: M, w: cw })] }
+      ] };
+    }
     case 'problem': return { gap: 1, rows: [
       { cells: [txt(P.q('اكتب نص المسألة هنا؟'))] },
       { gap: 0, cells: [txt(P.runs([T('المعطيات: '), T('اكتب المعطيات هنا', { c: C.givens })], { marL: 182880 }))] },
@@ -2787,7 +2808,7 @@ function spec(id, W) {
       { gap: 0, cells: [txt(P.body('اكتب نص التعريف هنا.'), { w: CW - 15 * PT })] }
     ] };
     case 'formula': return { gap: 1, box: { fill: 'D3E4F5', name: 'Formula' }, rows: [
-      { side: true, cells: [{ t: 'pill', term: 'اسم القانون' }, txt(P.body(''), { pillText: true })] },
+      { side: true, cells: [{ t: 'pill', term: 'اسم القانون' }, txt(P.body(''), { pillText: true, x: M + 40.4 * PT + 8 * PT }), { t: 'pic', key: 'qr', w: 40.4 * PT, h: 46.7 * PT, x: M, name: 'QR' }] },
       { gap: 1, cells: [txt(U.pX('a² + b² = c²', { b: 1, algn: 'ctr', ar: false }))] }
     ] };
     case 'activity': return { gap: 1, box: { fill: 'F1F1F1', icon: 'palette', name: 'Activity' }, rows: [
@@ -2846,6 +2867,7 @@ function build(id, W, top, rels) {
     }
     if (b.line) add(U.lineX(0, 0, ROW, b.line), { role: 'line' });
   }
+  if (s.divider) add(dividerX(0, 0, ROW), { role: 'divider' });
   s.rows.forEach((r, ri) => r.cells.forEach((c, ci) => {
     const meta = { role: 'cell', row: ri, cell: ci, t: c.t };
     if (c.t === 'text') {
@@ -2869,6 +2891,10 @@ function gridX(cols, rows) {
   return '<p:sp><p:nvSpPr><p:cNvPr id="' + nid() + '" name="UULA Graph Grid"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="' + w + '" cy="' + h + '"/></a:xfrm>'
     + '<a:custGeom><a:avLst/><a:gdLst/><a:ahLst/><a:cxnLst/><a:rect l="0" t="0" r="r" b="b"/><a:pathLst><a:path w="' + w + '" h="' + h + '" fill="none">' + path + '</a:path></a:pathLst></a:custGeom>'
     + '<a:noFill/><a:ln w="9525"><a:solidFill><a:srgbClr val="A0A8B4"/></a:solidFill></a:ln></p:spPr></p:sp>';
+}
+// the thin blue column line of the booklets (theme accent1 4472C4, 0.5pt), written as a colour so every file shows it the same
+function dividerX(x, y, h) {
+  return '<p:cxnSp><p:nvCxnSpPr><p:cNvPr id="' + nid() + '" name="UULA Column Divider"/><p:cNvCxnSpPr/><p:nvPr/></p:nvCxnSpPr><p:spPr><a:xfrm><a:off x="' + Math.round(x) + '" y="' + Math.round(y) + '"/><a:ext cx="0" cy="' + Math.round(h) + '"/></a:xfrm><a:prstGeom prst="line"><a:avLst/></a:prstGeom><a:ln w="6350"><a:solidFill><a:srgbClr val="4472C4"/></a:solidFill></a:ln></p:spPr></p:cxnSp>';
 }
 let NID = 5000;
 function nid() { return String(NID++); }
@@ -2899,7 +2925,7 @@ function place(id, W, top, built, heights) {
         rb = Math.max(rb, yy + 254000);
       } else if (c.t === 'text') {
         let x = c.x != null ? c.x : M, w = c.w != null ? c.w : (x1 - M);
-        if (c.pillText) { w = Math.max(40 * PT, x1 - pillW - 8 * PT - M); }
+        if (c.pillText) { w = Math.max(40 * PT, x1 - pillW - 8 * PT - x); }
         const h = hOf(k, ROW);
         out[k] = { x, y: yy + (c.pillText ? 1.5 * PT : 0), w };
         rb = Math.max(rb, yy + h);
@@ -2917,6 +2943,8 @@ function place(id, W, top, built, heights) {
     });
     bottom = rb;
   });
+  const dk = built.shapes.findIndex(x => x.role === 'divider');
+  if (dk >= 0) out[dk] = { x: Math.round(W / 2), y: top, w: 0, h: Math.max(ROW, bottom + 4 * ROW - top) };
   if (box) {
     const bk = boxK;
     let h = box.small ? (bottom - top + 4 * PT) : (bottom + 2 * ROW - top);
@@ -3005,8 +3033,86 @@ function apply(pkg, id) {
   return { xml: UR.serialize(doc), rels, built, top: ft.top, first: total - els.length, count: els.length, bottom: pl.bottom, fits: pl.bottom <= pkg.slideH - UR.FOOT };
 }
 
+// ---------- a column line between the selected objects (the booklet's two columns, or the work beside its substitution) ----------
+// the line goes in the middle of the widest empty strip between the selected objects, from the top of the highest to the
+// bottom of the lowest; a selected column line is replaced (pressing again puts it right)
+function divider(pkg) {
+  const doc = UR.parseXml(pkg.files.slide);
+  U.setNext(U.maxId(doc) + 1); NID = U.maxId(doc) + 600;
+  const sel = U.topItems(doc).filter(el => { const n = U.cnvOf(U.core(el)); return n && / #ursel$/.test(n.getAttribute('name') || ''); });
+  // a selected column line (ours, or a vertical line drawn by hand) is replaced
+  const old = sel.filter(el => { const g = U.geomOf(el, pkg); return /^UULA Column Divider/.test(U.cnvOf(U.core(el)).getAttribute('name')) || (U.desc(U.core(el), 'a', 'prstGeom').some(x => x.getAttribute('prst') === 'line') && g && g.w < PT && g.h > 0); });
+  const gs = sel.filter(el => !old.includes(el)).map(el => U.geomOf(el, pkg)).filter(g => g && g.w > 0);
+  if (gs.length < 2) return { count: 0, why: 'few' };
+  const iv = gs.map(g => [g.x, g.x + g.w]).sort((a, b) => a[0] - b[0]);
+  const runs = [iv[0].slice()];
+  for (const [a, b] of iv.slice(1)) { const r = runs[runs.length - 1]; if (a <= r[1]) r[1] = Math.max(r[1], b); else runs.push([a, b]); }
+  let best = null;
+  for (let k = 1; k < runs.length; k++) { const w = runs[k][0] - runs[k - 1][1]; if (!best || w > best.w) best = { w, x: (runs[k][0] + runs[k - 1][1]) / 2 }; }
+  if (!best || best.w < 4 * PT) return { count: 0, why: 'gap' };
+  // two columns of the page: the line in the middle of the page (as the booklet), when the middle is in the empty strip
+  const mid = pkg.slideW / 2;
+  if (Math.abs(best.x - mid) < best.w / 2 - 2 * PT) best.x = mid;
+  const y0 = Math.min(...gs.map(g => g.y)), y1 = Math.max(...gs.map(g => g.y + g.h));
+  for (const el of old) el.parentNode.removeChild(el);
+  const tree = U.spTreeOf(doc);
+  tree.appendChild(doc.importNode(UR.parseXml('<w xmlns:a="' + UR.NS.a + '" xmlns:p="' + UR.NS.p + '">' + dividerX(best.x, y0, y1 - y0) + '</w>').documentElement.firstElementChild, true));
+  for (const n of U.desc(doc, 'p', 'cNvPr')) { const v = n.getAttribute('name') || ''; if (/ #ursel$/.test(v)) n.setAttribute('name', v.replace(/ #ursel$/, '')); }
+  return { xml: UR.serialize(doc), count: 1, replaced: old.length > 0 };
+}
+
+// ---------- «ملاحظة: التمرين الموضوعي 10 معلق» above the answer table (the booklet, MA12S2 2026-12) ----------
+// red bold 11, the content width, right-aligned, 73573 above the table; the suspended numbers are the ones missing from
+// the table's question row (1 … the largest); a note already there gets the new text; what is above it is never covered:
+// the table and everything under it move down when there is no room
+const SUSP_GAP = 73573, SUSP_H = 169277;
+const toNum = t => { const d = String(t).replace(/[٠-٩]/g, c => '٠١٢٣٤٥٦٧٨٩'.indexOf(c)).replace(/\s+/g, ''); return /^\d{1,3}$/.test(d) ? +d : null; };
+function suspNote(pkg) {
+  const doc = UR.parseXml(pkg.files.slide);
+  U.setNext(U.maxId(doc) + 1); NID = U.maxId(doc) + 600;
+  const items = U.topItems(doc).map(el => ({ el, c: U.core(el), g: U.geomOf(el, pkg) })).filter(o => o.g);
+  const tblTxt = o => U.desc(o.c, 'a', 'tr').map(tr => U.kids(tr, 'tc', 'a').map(tc => U.desc(tc, 'a', 't').map(t => t.textContent).join('').trim()));
+  const sol = items.filter(o => U.desc(o.c, 'a', 'tbl').length).map(o => ({ o, rows: tblTxt(o) }))
+    .filter(t => t.rows.length >= 2 && t.rows.some(r => r.some(x => /السؤال/.test(x))) && t.rows.some(r => r.some(x => /الإجابة/.test(x))))
+    .sort((a, b) => b.o.g.y - a.o.g.y)[0];
+  if (!sol) return { count: 0, why: 'sol' };
+  const qRow = sol.rows.find(r => r.some(x => /السؤال/.test(x))) || sol.rows[0];
+  const nums = qRow.map(toNum).filter(n => n != null);
+  const mx = nums.length ? Math.max(...nums) : 0, have = new Set(nums), miss = [];
+  for (let k = 1; k <= mx; k++) if (!have.has(k)) miss.push(k);
+  // the suspended questions on the slide itself («10. معلق»: its number written, or the red automatic number of its cell)
+  for (const p of U.desc(doc, 'a', 'p')) {
+    const t = U.desc(p, 'a', 't').map(x => x.textContent).join('');
+    const m = /^[\s\u200f\u200e]*(?:([0-9٠-٩]{1,3})\s*[.\-)–]\s*)?معل[\u0651]?ق\s*[.:]?\s*$/.exec(t); if (!m) continue;
+    const an = U.desc(p, 'a', 'buAutoNum')[0];
+    const k = m[1] ? toNum(m[1]) : an ? (+an.getAttribute('startAt') || 1) : null;
+    if (k != null && !have.has(k) && !miss.includes(k)) miss.push(k);
+  }
+  miss.sort((a, b) => a - b);
+  const list = miss.length ? miss.join(' ، ') : 'n';
+  const text = miss.length > 1 ? 'ملاحظة: التمارين الموضوعية ' + list + ' معلقة' : 'ملاحظة: التمرين الموضوعي ' + list + ' معلق';
+  const isNote = o => { const n = U.cnvOf(o.c); const t = U.desc(o.c, 'a', 't').map(x => x.textContent).join('').trim(); return (n && /^(ملاحظة المعلق|UULA Suspended Note)/.test(n.getAttribute('name') || '')) || /^ملاحظة\s*:\s*التمارين? الموضوعي/.test(t); };
+  for (const o of items.filter(isNote)) o.el.parentNode.removeChild(o.el);
+  const T0 = sol.o.g.y;
+  let y = T0 - SUSP_GAP - SUSP_H;
+  // something above in the way (not the note, not the table, not the footer): make room under it
+  const W = pkg.slideW;
+  const block = items.filter(o => !isNote(o) && o !== sol.o && o.g.y < T0 - 1 && o.g.y + o.g.h > y && o.g.x < W && o.g.x + o.g.w > 0 && o.g.h < pkg.slideH * 0.6);
+  let dy = 0;
+  if (block.length) { const b = Math.max(...block.map(o => o.g.y + o.g.h)); dy = Math.max(0, b + 85039 - y); }
+  if (dy > 0) {
+    y += dy;
+    for (const o of items) if (!isNote(o) && o.g.y >= T0 - 1 && o.g.y < pkg.slideH - UR.FOOT * 0.6) { const x = U.xfrmOf(o.c); if (!x) continue; const off = U.kid(x, 'off', 'a'); off.setAttribute('y', Math.round(+off.getAttribute('y') + dy)); }
+  }
+  const M2 = M, CW = W - 2 * M;
+  const xml = '<p:sp><p:nvSpPr><p:cNvPr id="' + nid() + '" name="ملاحظة المعلق"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="' + M2 + '" y="' + Math.round(y) + '"/><a:ext cx="' + CW + '" cy="' + SUSP_H + '"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></p:spPr>'
+    + '<p:txBody><a:bodyPr wrap="square" lIns="0" tIns="0" rIns="0" bIns="0" rtlCol="1" anchor="t" anchorCtr="0"><a:spAutoFit/></a:bodyPr><a:lstStyle/>' + U.pX(text, { b: 1, c: C.qhead }) + '</p:txBody></p:sp>';
+  U.spTreeOf(doc).appendChild(doc.importNode(UR.parseXml('<w xmlns:a="' + UR.NS.a + '" xmlns:p="' + UR.NS.p + '">' + xml + '</w>').documentElement.firstElementChild, true));
+  return { xml: UR.serialize(doc), count: 1, miss, moved: dy > 0, over: dy > 0 && sol.o.g.y + dy + sol.o.g.h > pkg.slideH - UR.FOOT };
+}
+
 const GROUP_EN = { 'عناوين': 'Headings', 'نصوص': 'Text', 'أسئلة': 'Questions', 'إطارات': 'Frames', 'جداول': 'Tables', 'نهاية الدرس': 'Lesson end' };
-return { LIST, GROUP_EN, spec, build, place, freeTop, apply, setOpt };
+return { LIST, GROUP_EN, spec, build, place, freeTop, apply, setOpt, divider, suspNote };
 })();
 if (typeof module !== 'undefined') module.exports = URT;
 </script>
@@ -3055,7 +3161,7 @@ const ctrP = (t, ar) => '<a:p><a:pPr marL="0" indent="0" algn="ctr" rtl="' + (ar
 
 function tcX(paras, fill, o) {
   o = o || {};
-  return '<a:tc' + (o.span ? ' gridSpan="' + o.span + '"' : '') + (o.hMerge ? ' hMerge="1"' : '') + '><a:txBody><a:bodyPr/><a:lstStyle/>' + paras + '</a:txBody>'
+  return '<a:tc' + (o.span ? ' gridSpan="' + o.span + '"' : '') + (o.rowSpan ? ' rowSpan="' + o.rowSpan + '"' : '') + (o.hMerge ? ' hMerge="1"' : '') + (o.vMerge ? ' vMerge="1"' : '') + '><a:txBody><a:bodyPr/><a:lstStyle/>' + paras + '</a:txBody>'
     + '<a:tcPr ' + (o.dm ? '' : 'marL="72000" marR="72000" ') + 'marT="0" marB="0" anchor="ctr">' + BORD + (o.fillX || '<a:solidFill><a:srgbClr val="' + fill + '"/></a:solidFill>') + '</a:tcPr></a:tc>';
 }
 function frameX(name, x, y, ws, trs, h, rtlTbl) {
@@ -3161,6 +3267,28 @@ function pendTable(W, y, paras) {
   return { xml: frameX('UULA Pending Question', M, y, [CW], trs, ROWH, false), h: ROWH, rowsH: [ROWH], picAt: [], circles: [] };
 }
 
+// a matching table «اختر من القائمة (2) ما يناسب كل تمرين في القائمة (1)», as the booklet (MA12S2 2026-12):
+// header row CAD0D8 bold «(2)» (narrow, 24%) and «(1)»; the exercises of list (1) numbered in red, one per row
+// (white / F1F1F1 / white …); the answers of list (2) in one merged cell beside them, one under another
+const MATCH_W = 0.2415, MATCH_HEAD = 339291;
+function matchTable(W, y, st) {
+  const X = M, CW = W - 2 * M, ws = widths(CW, st.rtl ? [MATCH_W, 1 - MATCH_W] : [1 - MATCH_W, MATCH_W]);
+  const head = [tcX(ctrP('(2)', true).replace('<a:rPr lang="ar-KW" sz="1100" b="0"', '<a:rPr lang="ar-KW" sz="1100" b="1"'), 'CAD0D8'), tcX(ctrP('(1)', true).replace('<a:rPr lang="ar-KW" sz="1100" b="0"', '<a:rPr lang="ar-KW" sz="1100" b="1"'), 'CAD0D8')];
+  let trs = '<a:tr h="' + MATCH_HEAD + '">' + (st.rtl ? head.join('') : head.reverse().join('')) + '</a:tr>';
+  const n = st.items.length;
+  const optP = st.opts.map((t, k) => '<a:p><a:pPr marL="0" indent="0" algn="ctr" rtl="' + (st.rtl ? 1 : 0) + '">' + SPC + '<a:buNone/></a:pPr>' + runX((st.ar ? ARL[k] + ') ' : CIRL[k] + ' ') + t, st.rtl) + endX(st.rtl) + '</a:p>').join('');
+  const rowsH = [MATCH_HEAD]; let h = MATCH_HEAD;
+  st.items.forEach((paras, k) => {
+    const fill = k % 2 ? 'F1F1F1' : 'FFFFFF';
+    const rh = Math.max(MATCH_HEAD, textH(paras, (st.rtl ? ws[1] : ws[0]) - 144000 - 183600));
+    const opt = k === 0 ? tcX(optP, 'FFFFFF', { rowSpan: n }) : tcX('<a:p>' + endX(st.rtl) + '</a:p>', 'FFFFFF', { vMerge: 1 });
+    const item = tcX(paras, fill);
+    trs += '<a:tr h="' + Math.round(rh) + '">' + (st.rtl ? opt + item : item + opt) + '</a:tr>';
+    rowsH.push(rh); h += rh;
+  });
+  return { xml: frameX('UULA Matching Table', X, y, ws, trs, h, false), h, rowsH, picAt: [], circles: [] };
+}
+
 // ---------- which look: Latin letters (ltr) or Arabic letters (rtl) ----------
 // the options-direction switch decides; «auto»: the answer letters already on the slide (cells / circles «a» «b» against
 // «أ» «ب»), otherwise the text itself: math booklets are full of Latin letters (x, y, f …), Arabic booklets have almost none
@@ -3204,13 +3332,14 @@ const paraTxt = p => [...desc(p, 'a', 't'), ...desc(p, 'm', 't')].map(t => t.tex
 // measured from the booklet: the line's box spans the content width, right-aligned; the circles (214593) sit at fixed
 // distances from its right edge (the words are always the same); the table starts 247914 under the line's top
 const INSTR_H = 169277, INSTR_GAP = 247914, INSTR_D = 214593, INSTR_UP = 34094;
-const INSTR_TF = ['ظلل        إذا كانت العبارة صحيحة و', '        إذا كانت العبارة خاطئة'], INSTR_MCQ = 'ظلل رمز الدائرة الدال على الإجابة الصحيحة.';
+const INSTR_TF = ['ظلل        إذا كانت العبارة صحيحة و', '        إذا كانت العبارة خاطئة'], INSTR_MCQ = 'ظلل رمز الدائرة الدال على الإجابة الصحيحة :';
+const INSTR_MATCH = 'اختر من القائمة (2) ما يناسب كل تمرين في القائمة (1)';
 const redR = (t, lang) => '<a:r><a:rPr lang="' + (lang || 'ar-EG') + '" sz="1100" b="1" dirty="0"><a:solidFill><a:srgbClr val="FF0000"/></a:solidFill>' + FONT + '</a:rPr><a:t xml:space="preserve">' + esc(t) + '</a:t></a:r>';
 function instrX(kind, W, y, ar) {
   const CW = W - 2 * M;
   let x = '<p:sp><p:nvSpPr><p:cNvPr id="' + nid() + '" name="UULA Objective Instruction"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="' + M + '" y="' + Math.round(y) + '"/><a:ext cx="' + CW + '" cy="' + INSTR_H + '"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></p:spPr>'
     + '<p:txBody><a:bodyPr wrap="square" lIns="0" tIns="0" rIns="0" bIns="0" rtlCol="0"><a:spAutoFit/></a:bodyPr><a:lstStyle/><a:p><a:pPr marR="0" algn="r" rtl="1">' + SPC + '<a:buNone/></a:pPr>'
-    + (kind === 'tf' ? redR(INSTR_TF[0]) + redR(INSTR_TF[1]) : redR(INSTR_MCQ))
+    + (kind === 'tf' ? redR(INSTR_TF[0]) + redR(INSTR_TF[1]) : redR(kind === 'match' ? INSTR_MATCH : INSTR_MCQ))
     + '<a:endParaRPr lang="ar-KW" sz="1100" b="1" dirty="0"><a:solidFill><a:srgbClr val="FF0000"/></a:solidFill>' + FONT + '</a:endParaRPr></a:p></p:txBody></p:sp>';
   if (kind === 'tf') [[488823, ar ? 'أ' : 'a'], [2215388, ar ? 'ب' : 'b']].forEach(([off, l]) => {
     x += '<p:sp><p:nvSpPr><p:cNvPr id="' + nid() + '" name="UULA Instruction Circle"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="' + (M + CW - off) + '" y="' + Math.round(y - INSTR_UP) + '"/><a:ext cx="' + INSTR_D + '" cy="' + INSTR_D + '"/></a:xfrm>'
@@ -3230,11 +3359,15 @@ function insert(pkg, kind, o) {
   const ft = URT.freeTop(pkg, 1, false);
   const top0 = ft.empty ? ft.top : U.snapUp(ft.top);
   // the instruction line once per slide (not when the slide already has one)
-  const hasInstr = /ظلل/.test([...pkg.files.slide.matchAll(/<a:t[^>]*>([^<]*)<\/a:t>/g)].map(m => m[1]).join(''));
+  const allT = [...pkg.files.slide.matchAll(/<a:t[^>]*>([^<]*)<\/a:t>/g)].map(m => m[1]).join('');
+  const hasInstr = kind === 'match' ? /اختر من القائمة/.test(allT) : /ظلل/.test(allT);
   const head = o.instr === false || hasInstr ? '' : instrX(kind, W, top0 + INSTR_UP, ar);
   const top = head ? top0 + INSTR_UP + INSTR_GAP : top0;
   let t;
-  if (kind === 'tf') {
+  if (kind === 'match') {
+    t = matchTable(W, top, { rtl, ar, items: [0, 1, 2].map(k => '<a:p>' + numPPr(n0 + k + 1, rtl) + runX(rtl ? 'اكتب التمرين هنا' : 'Exercise', rtl) + endX(rtl) + '</a:p>'),
+      opts: [0, 1, 2, 3].map(() => rtl ? 'خيار' : 'Option') });
+  } else if (kind === 'tf') {
     t = tfTable(W, top, { rtl, ar, rows: [0, 1, 2].map(k => ({ pics: [], paras: '<a:p>' + numPPr(n0 + k + 1, rtl) + runX(rtl ? 'اكتب العبارة هنا.' : 'Statement', rtl) + endX(rtl) + '</a:p>' })) });
   } else {
     const ph = rtl ? 'خيار' : 'Option';
@@ -5046,6 +5179,10 @@ function iconHtml(id, col) {
     case 'formula': return '<i class="ic"><svg viewBox="0 0 14 14" width="15" height="15"><rect x=".3" y=".3" width="13.4" height="13.4" rx="3" fill="#2E75B6"/><path d="M10 3.4H4.2l3.2 3.6-3.2 3.6H10" fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></i>';
     case 'practice': return img('trophy') || box('EBE6FE', '7030A0');
     case 'cancelled': return '<i class="ic"><svg viewBox="0 0 16 14" width="16" height="14"><path d="M8 1.2L15 13H1z" fill="#FFC000" stroke="#E0A800" stroke-width=".8" stroke-linejoin="round"/><path d="M8 5.2v3.9" stroke="#1a1a1a" stroke-width="1.6" stroke-linecap="round"/><circle cx="8" cy="11.1" r=".95" fill="#1a1a1a"/></svg></i>';
+    case 'exHead': return '<i class="ic"><svg viewBox="0 0 16 14" width="16" height="14"><path d="M9.5 3.5H1M7 7H1" stroke="#FF0000" stroke-width="1.4" stroke-linecap="round"/><rect x="11" y="1" width="4.5" height="5.5" rx=".8" fill="#1F71DE"/><rect x="11.9" y="1.9" width="2.7" height="2.7" fill="#fff"/></svg></i>';
+    case 'cols2': return '<i class="ic"><svg viewBox="0 0 14 12" width="14" height="12"><path d="M7 .5v11" stroke="#4472C4" stroke-width="1.1"/><path d="M13 2h-4.5M13 5h-4.5M13 8h-3M5 2H1M5 5H1M5 8H2.5" stroke="#8C8C8C" stroke-width=".9"/><circle cx="13" cy="2" r=".9" fill="#FF0000"/><circle cx="5.5" cy="2" r=".9" fill="#FF0000"/></svg></i>';
+    case 'suspNote': return '<i class="ic"><svg viewBox="0 0 14 12" width="14" height="12"><path d="M13 2H3" stroke="#FF0000" stroke-width="1.4" stroke-linecap="round"/><rect x=".5" y="5" width="13" height="6.5" fill="#fff" stroke="#9aa3ad"/><rect x="10" y="5" width="3.5" height="6.5" fill="#DAE0E9"/><path d="M.5 8.2h13" stroke="#9aa3ad" stroke-width=".6"/></svg></i>';
+    case 'match': return '<i class="ic"><svg viewBox="0 0 14 12" width="14" height="12"><rect x=".5" y=".5" width="13" height="11" fill="#fff" stroke="#9aa3ad"/><rect x=".5" y=".5" width="13" height="3" fill="#CAD0D8"/><rect x="4" y="6.1" width="9.5" height="2.6" fill="#F1F1F1"/><path d="M4 .5v11M4 6.1h9.5M4 8.7h9.5" stroke="#9aa3ad" stroke-width=".6"/><path d="M12.5 4.8h-3M12.5 7.4h-3M12.5 10.1h-3" stroke="#FF0000" stroke-width=".8"/></svg></i>';
     case 'table': return tbl('CAD0D8');
     case 'tableMain': return tbl('CAD0D8', 'DAE0E9');
     case 'tablePlain': return tbl(null);
@@ -5526,16 +5663,60 @@ async function lastNumPrev(id) {
     return { n: UOBJ.lastNum(pk.files.slide), xml: pk.files.slide };
   } catch (e) { return { n: 0, xml: '' }; }
 }
+// a selection, one change made in place on the slide (or the slide rebuilt when that fails); fn(pkg) → { xml, count }
+async function slideEdit(fn, mark) {
+  let slideId = await currentId();
+  if (!slideId) { say(L('حدّد شريحة أولًا.', 'Select a slide first.')); return null; }
+  await snapOp([slideId]);
+  if (mark) {
+    await clearSel(slideId);
+    await run(async ctx => { const sh = ctx.presentation.getSelectedShapes(); sh.load('items/name'); await ctx.sync(); sh.items.forEach(x => { x.name = (x.name || '').replace(/ #ursel$/, '') + ' #ursel'; }); await ctx.sync(); }).catch(() => {});
+  }
+  const pkg = await UR.openPackage(await exportSlide(slideId));
+  const r = fn(pkg);
+  if (!r.count) { if (mark) await clearSel(slideId); return r; }
+  let newId = slideId;
+  if (!(await UQ.apply(slideId, pkg.files.slide, r.xml, exportSlide).catch(() => false))) {
+    newId = await insertAfter(await UR.buildPackage(pkg, r.xml, null), slideId);
+    await deleteSlide(slideId);
+  }
+  await run(async ctx => { ctx.presentation.setSelectedSlides([newId]); await ctx.sync(); }).catch(() => {});
+  return r;
+}
+// «عمودان بفاصل» with objects selected: the booklet's blue column line in the widest empty strip between them
+async function dividerPress() {
+  if (busy || !supported) return;
+  busy = true; lock();
+  try {
+    const r = await slideEdit(pkg => URT.divider(pkg), true); if (!r) return;
+    if (!r.count) { say(r.why === 'gap' ? L('لا يوجد فراغ بين العناصر المحددة لوضع الخط !', 'There is no gap between the selected objects for the line !') : L('حدّد عنصرين أو أكثر (عمودين) أولًا !', 'Select two or more objects (two columns) first !')); return; }
+    say(r.replaced ? L('نُقل الخط الفاصل إلى وسط الفراغ بين المحدد.', 'The column line moved to the middle of the gap.') : L('وُضع خط فاصل أزرق بين العناصر المحددة.', 'A blue column line was put between the selected objects.'));
+  } catch (e) { say(L('تعذّر: ', 'Could not: ') + errText(e)); }
+  finally { busy = false; lock(); }
+}
+// «ملاحظة: التمرين الموضوعي n معلق» above the answer table of the slide
+async function suspNotePress() {
+  if (busy || !supported) return;
+  busy = true; lock();
+  try {
+    const r = await slideEdit(pkg => URT.suspNote(pkg), false); if (!r) return;
+    if (!r.count) { say(L('لا يوجد جدول حل في هذه الشريحة: أضف «جدول الحل» أولًا !', 'No answer table on this slide: add the «Answer table» first !')); return; }
+    say((r.miss.length ? L('أُضيفت الملاحظة: ' + r.miss.join(' ، ') + (r.miss.length > 1 ? ' معلقة' : ' معلق'), 'Note added: ' + r.miss.join(', ') + ' suspended')
+      : L('أُضيفت الملاحظة، لكن جدول الحل بلا أرقام ناقصة: اكتب الرقم مكان n', 'Note added, but the answer table has no missing numbers: type the number for n'))
+      + (r.over ? L('، وجدول الحل تجاوز أسفل الصفحة.', ', and the answer table goes past the bottom.') : '.'));
+  } catch (e) { say(L('تعذّر: ', 'Could not: ') + errText(e)); }
+  finally { busy = false; lock(); }
+}
 async function objPress(kind) {
   if (busy || !supported) return;
   busy = true; lock();
-  const nm = kind === 'tf' ? L('جدول صح وخطأ', 'true/false table') : L('جدول اختيارات', 'choice table');
+  const nm = kind === 'tf' ? L('جدول صح وخطأ', 'true/false table') : kind === 'match' ? L('جدول توصيل', 'matching table') : L('جدول اختيارات', 'choice table');
   let slideId = null, marked = false;
   try {
     slideId = await currentId();
     if (!slideId) { say(L('حدّد شريحة أولًا.', 'Select a slide first.')); return; }
     await snapOp([slideId]);
-    if (selNow) {
+    if (selNow && kind !== 'match') {
       await clearSel(slideId);              // old selection marks (from an earlier version) must not count as selected
       marked = await run(async ctx => {
         const shapes = ctx.presentation.getSelectedShapes(); shapes.load('items/name'); await ctx.sync();
@@ -5739,7 +5920,9 @@ const MERGED = [
   { g: 'أسئلة', ge: 'Questions', rows: [
     { items: [
       { id: 'qhead', ar: 'عنوان الأسئلة', en: 'Questions heading', col: 'FF0000', role: 'qhead', tpl: 'qhead' },
-      { id: 'question', ar: 'سؤال', en: 'Question', col: 'FF0000', role: 'question', tpl: 'question' }] },
+      { id: 'question', ar: 'سؤال', en: 'Question', col: 'FF0000', role: 'question', tpl: 'question' },
+      { id: 'exHead', ar: 'عنوان مثال', en: 'Example heading', col: 'FF0000', tpl: 'exHead' },
+      { id: 'cols2', ar: 'عمودان بفاصل', en: 'Two columns', col: '4472C4', tpl: 'cols2' }] },
     { label: 'مقالي', le: 'Essay', items: [
       { id: 'problem', ar: 'مسألة', en: 'Problem', col: '00B050', tpl: 'problem' },
       { id: 'qqr', ar: 'سؤال مع QR', en: 'Question + QR', col: 'FF0000', tpl: 'qqr' },
@@ -5764,6 +5947,8 @@ const MERGED = [
     { id: 'tableMain', ar: 'رأس وعمود رئيسي', en: 'Header + main column', col: 'DAE0E9', role: 'tableMain', tpl: 'tableMain' },
     { id: 'tablePlain', ar: 'جدول بلا رأس', en: 'No header', col: 'F1F1F1', role: 'tablePlain' },
     { id: 'solTable', ar: 'جدول الحل', en: 'Answer table', col: 'DAE0E9', tpl: 'solTable' },
+    { id: 'suspNote', ar: 'ملاحظة المعلق', en: 'Suspended note', col: 'FF0000' },
+    { id: 'match', ar: 'جدول توصيل', en: 'Matching table', col: 'CAD0D8' },
     { id: 'grid', ar: 'شبكة بيانية', en: 'Graph grid', col: 'D3D8E0', tpl: 'grid' }] },
   { g: 'نهاية الدرس', ge: 'End of lesson', items: [
     { id: 'practice', ar: 'تدرب وتفوق', en: 'Practice & excel', col: 'EBE6FE', tpl: 'practice' },
@@ -5783,6 +5968,10 @@ const SHORT_TIP = {
   correct: SOL_TIP.correct, answer: SOL_TIP.answer, given: SOL_TIP.given, graph: SOL_TIP.graph,
   grid: ['● صور ← شبكة بمقاسها · ○ ← شبكة جديدة', '● pictures → grid at their size · ○ → new grid'],
   cancelled: ['● ← إطار معلّق فوقه · ○ ← إطار بعرض الصفحة', '● → suspended frame over it · ○ → page-wide frame'],
+  exHead: ['＋ «مثال 1 & حاول أن تحل 1 ، أوجد:» أحمر + QR يمينه', '＋ red «Example 1 & Try 1, find:» + QR on its right'],
+  cols2: ['● عناصر ← خط أزرق في أعرض فراغ بينها · ○ ← مثال | حاول أن تحل بعمودين', '● objects → blue line in the widest gap between them · ○ → example | try, two columns'],
+  suspNote: ['＋ «ملاحظة: التمرين الموضوعي n معلق» فوق جدول الحل (الأرقام الناقصة منه)', '＋ «Note: exercise n suspended» above the answer table (its missing numbers)'],
+  match: ['＋ «اختر من القائمة (2)…» + جدول (1) | (2) مرقّم', '＋ «Choose from list (2)…» + numbered (1) | (2) table'],
   practice: ['＋ «تدرب وتفوق» بعد آخر عنصر', '＋ «Practice & excel» after the last object']
 };
 function mergedTip(it) {
@@ -5812,6 +6001,9 @@ async function mergedPress(id) {
   if (id === 'ab') return abPress();
   if (id === 'qrlink') return qrPress();
   if (id === 'tfTable' || id === 'mcqTable') return objPress(id === 'tfTable' ? 'tf' : 'mcq');
+  if (id === 'match') return objPress('match');
+  if (id === 'suspNote') return suspNotePress();
+  if (id === 'cols2' && selNow > 1) return dividerPress();
   if ((id === 'mcq' || id === 'mcqV') && (await selCount()) > 1) return arrangeSelected(id === 'mcq' ? 'row' : 'column');
   if (id === 'mcqV' && selNow === 1) return pinRole('choice');
   if (id === 'cancelled') {

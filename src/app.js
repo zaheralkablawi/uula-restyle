@@ -1172,6 +1172,7 @@ async function undoRedo(dir) {
   finally { busy = false; lock(); }
 }
 $('opUndo').addEventListener('click', undoOp);
+$('opRedo').addEventListener('click', redoOp);
 $('undoBtn').addEventListener('click', () => undoRedo(-1));
 $('redoBtn').addEventListener('click', () => undoRedo(1));
 $('solRoles').addEventListener('click', e => { const b = e.target.closest('.tbtn'); if (b) pinRole(b.dataset.role, true); });
@@ -1188,7 +1189,7 @@ const QUIET = { answer: '1F71DE', correct: '2070DF', given: null, graph: null };
 // ---------- quick undo: the whole last operation at once ----------
 // before every operation of the tool the slides it may change are copied (by their place in the deck);
 // «تراجع» puts those copies back in their places, so one press undoes the whole operation (not step by step)
-const opStack = [];
+const opStack = [], opRedo = [];
 async function snapOp(ids) {
   if (!ids || !ids.length || !supported || isWord || ids.length > 40) return;   // a very long deck: no copy (too heavy)
   try {
@@ -1197,26 +1198,37 @@ async function snapOp(ids) {
     for (let k = 0; k < ids.length; k++) if (pos[k] >= 0) copies.push({ pos: pos[k], b64: await exportSlide(ids[k]) });
     if (!copies.length) return;
     opStack.push(copies); if (opStack.length > 10) opStack.shift();
+    opRedo.length = 0;   // a new operation: nothing to redo
     opPaint();
   } catch (e) {}
 }
-function opPaint() { const b = $('opUndo'); if (b) b.disabled = busy || !supported || !opStack.length; }
-async function undoOp() {
-  if (busy || !supported || !opStack.length) return;
+function opPaint() { const b = $('opUndo'), r = $('opRedo'); if (b) b.disabled = busy || !supported || !opStack.length; if (r) r.disabled = busy || !supported || !opRedo.length; }
+// puts copies back in their places; returns copies of what was there (for the other direction)
+async function swapCopies(copies) {
+  const was = []; let back = null;
+  for (const c of copies) {
+    const id = await run(async ctx => { const sl = ctx.presentation.slides; sl.load('items/id'); await ctx.sync(); return sl.items[c.pos] ? sl.items[c.pos].id : null; });
+    if (!id) continue;
+    try { was.push({ pos: c.pos, b64: await exportSlide(id) }); } catch (e) {}
+    back = await insertAfter(c.b64, id);
+    await deleteSlide(id);
+  }
+  if (back) await run(async ctx => { ctx.presentation.setSelectedSlides([back]); await ctx.sync(); }).catch(() => {});
+  solSlideId = null; await solLabel().catch(() => {});
+  return was;
+}
+async function undoOp() { await stepOp(-1); }
+async function redoOp() { await stepOp(1); }
+async function stepOp(dir) {
+  const from = dir < 0 ? opStack : opRedo, to = dir < 0 ? opRedo : opStack;
+  if (busy || !supported || !from.length) return;
   busy = true; lock();
   try {
-    const copies = opStack.pop();
-    let back = null;
-    for (const c of copies) {
-      const id = await run(async ctx => { const sl = ctx.presentation.slides; sl.load('items/id'); await ctx.sync(); return sl.items[c.pos] ? sl.items[c.pos].id : null; });
-      if (!id) continue;
-      back = await insertAfter(c.b64, id);
-      await deleteSlide(id);
-    }
-    if (back) await run(async ctx => { ctx.presentation.setSelectedSlides([back]); await ctx.sync(); }).catch(() => {});
-    solSlideId = null; await solLabel().catch(() => {});
-    say(L('رجعت الشريحة كما كانت قبل آخر عملية.', 'The slide is back as it was before the last operation.'));
-  } catch (e) { say(L('تعذّر التراجع: ', 'Could not undo: ') + errText(e)); }
+    const was = await swapCopies(from.pop());
+    if (was.length) { to.push(was); if (to.length > 10) to.shift(); }
+    say(dir < 0 ? L('رجعت الشريحة كما كانت قبل آخر عملية.', 'The slide is back as it was before the last operation.')
+      : L('أُعيدت آخر عملية.', 'The last operation was done again.'));
+  } catch (e) { say((dir < 0 ? L('تعذّر التراجع: ', 'Could not undo: ') : L('تعذّرت الإعادة: ', 'Could not redo: ')) + errText(e)); }
   finally { busy = false; lock(); }
 }
 // «Undo» / «Redo» of the marks given with the solution buttons (name, text colour, place), in place

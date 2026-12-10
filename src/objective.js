@@ -256,7 +256,25 @@ function numOf(p, idx) {
   return 0;
 }
 const ser = n => new XMLSerializer().serializeToString(n);
-// the paragraph with new properties (runs, equations and all kept); the text itself turns black UULA Sans 11
+// each run keeps the size it shows on the slide (Zaher 2026-12-10: sizes must not change, equations above all): a run
+// without its own size takes the box's (its list style, else the size most of its runs have), and a shrunk box
+// (normAutofit fontScale) gives its shown size — written on the copy c of paragraph p, equations included
+function keepSz(c, p) {
+  const tb = p.parentNode; if (!tb) return c;
+  const bp = kid(tb, 'bodyPr', 'a'), na = bp && kid(bp, 'normAutofit', 'a');
+  const scale = na && na.getAttribute('fontScale') ? (+na.getAttribute('fontScale')) / 100000 : 1;
+  const pPr = kid(p, 'pPr', 'a'), lvl = (pPr && +pPr.getAttribute('lvl') || 0) + 1;
+  const ls = kid(tb, 'lstStyle', 'a'), lp = ls && kid(ls, 'lvl' + lvl + 'pPr', 'a'), dr = lp && kid(lp, 'defRPr', 'a');
+  let base = dr && +dr.getAttribute('sz') || 0;
+  if (!base) { const cnt = {}; desc(tb, 'a', 'rPr').forEach(r => { const z = r.getAttribute('sz'); if (z) cnt[z] = (cnt[z] || 0) + 1; });
+    const best = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0]; base = best ? +best : 1100; }
+  for (const r of [...desc(c, 'a', 'rPr'), ...desc(c, 'a', 'endParaRPr')]) {
+    const z = (+r.getAttribute('sz') || base) * scale;
+    r.setAttribute('sz', String(Math.max(100, Math.round(z / 50) * 50)));
+  }
+  return c;
+}
+// the paragraph with new properties (runs, equations and all kept); the text itself turns black UULA Sans, its size kept
 function reP(p, pPrXml) {
   const c = p.cloneNode(true);
   const old = kid(c, 'pPr', 'a'); if (old) c.removeChild(old);
@@ -265,7 +283,7 @@ function reP(p, pPrXml) {
   const mkEl = x => c.ownerDocument.importNode(UR.parseXml('<w ' + XMLNS() + '>' + x + '</w>').documentElement.firstElementChild, true);
   for (const r of [...desc(c, 'a', 'rPr'), ...desc(c, 'a', 'endParaRPr')]) {
     if (inMath(r)) continue;
-    r.setAttribute('sz', '1100'); r.removeAttribute('b'); r.removeAttribute('i');
+    if (!r.getAttribute('sz')) r.setAttribute('sz', '1100'); r.removeAttribute('b'); r.removeAttribute('i');
     for (const f of [...r.children]) if (/^(solidFill|gradFill|noFill|pattFill|highlight)$/.test(f.localName)) r.removeChild(f);
     r.appendChild(mkEl('<a:solidFill><a:srgbClr val="000000"/></a:solidFill>'));
     if (!kid(r, 'latin', 'a')) r.appendChild(mkEl('<a:latin typeface="UULA Sans"/>'));
@@ -310,7 +328,7 @@ function convert(pkg, kind, o) {
   const units = [];
   order.forEach(t => {
     const ps = kids(t.tb, 'p', 'a'); let k = 0;
-    ps.forEach(p => { if (!paraTxt(p).trim() && !desc(p, 'm', 'oMath').length) return; units.push({ t, p: p.cloneNode(true), n: numOf(p, k), math: desc(p, 'a14', 'm').length > 0 }); k++; });
+    ps.forEach(p => { if (!paraTxt(p).trim() && !desc(p, 'm', 'oMath').length) return; units.push({ t, p: keepSz(p.cloneNode(true), p), n: numOf(p, k), math: desc(p, 'a14', 'm').length > 0 }); k++; });
   });
   let n0 = lastNumBefore(doc, sel) || o.prevNum || 0;
   const minY = Math.min(...sel.map(t => t.g.y)), top = Math.round(minY);

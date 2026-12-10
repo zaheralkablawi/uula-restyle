@@ -15,7 +15,9 @@ const { kid, kids, desc } = U;
 const AR = /[؀-ۿݐ-ݿﭐ-﷿ﹰ-﻿]/;
 const LAT = ['a', 'b', 'c', 'd', 'e', 'f'], ARL = ['أ', 'ب', 'ج', 'د', 'هـ', 'و'], CIRL = ['ⓐ', 'ⓑ', 'ⓒ', 'ⓓ', 'ⓔ', 'ⓕ'];
 const ROWH = 255600, CHOICE_H = 255600, PAD = 36000, CIRC_D = 129600;
-const LETTER_W = 0.1026;                 // each answer-letter column of «صح وخطأ» (609475 of 5940001 in the booklet)
+const LETTER_W = 0.1026;
+const PEND_FILL = '<a:pattFill prst="wdUpDiag"><a:fgClr><a:schemeClr val="bg1"/></a:fgClr><a:bgClr><a:schemeClr val="bg1"/></a:bgClr></a:pattFill>';
+const PEND_RE = /^\s*معل[ّ]?ق\s*[.:]?\s*$/;                 // each answer-letter column of «صح وخطأ» (609475 of 5940001 in the booklet)
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const BORD = ['lnL', 'lnR', 'lnT', 'lnB'].map(k => '<a:' + k + ' w="6350"><a:solidFill><a:srgbClr val="D9D9D9"/></a:solidFill></a:' + k + '>').join('');
 const SPC = '<a:lnSpc><a:spcPct val="100000"/></a:lnSpc><a:spcBef><a:spcPts val="0"/></a:spcBef><a:spcAft><a:spcPts val="0"/></a:spcAft>';
@@ -41,7 +43,7 @@ const ctrP = (t, ar) => '<a:p><a:pPr marL="0" indent="0" algn="ctr" rtl="' + (ar
 function tcX(paras, fill, o) {
   o = o || {};
   return '<a:tc' + (o.span ? ' gridSpan="' + o.span + '"' : '') + (o.hMerge ? ' hMerge="1"' : '') + '><a:txBody><a:bodyPr/><a:lstStyle/>' + paras + '</a:txBody>'
-    + '<a:tcPr ' + (o.dm ? '' : 'marL="72000" marR="72000" ') + 'marT="0" marB="0" anchor="ctr">' + BORD + '<a:solidFill><a:srgbClr val="' + fill + '"/></a:solidFill></a:tcPr></a:tc>';
+    + '<a:tcPr ' + (o.dm ? '' : 'marL="72000" marR="72000" ') + 'marT="0" marB="0" anchor="ctr">' + BORD + (o.fillX || '<a:solidFill><a:srgbClr val="' + fill + '"/></a:solidFill>') + '</a:tcPr></a:tc>';
 }
 function frameX(name, x, y, ws, trs, h, rtlTbl) {
   const cw = ws.reduce((a, b) => a + b, 0);
@@ -81,7 +83,9 @@ function tfTable(W, y, st) {
     // the pictures of a statement: in its cell, on the side away from the text
     let px = st.rtl ? sx + PAD : sx + sw - PAD;
     for (const p of r.pics) { if (!st.rtl) px -= p.w; picAt.push({ x: px, y: y + h + (rh - p.h) / 2, p }); if (st.rtl) px += p.w + PAD; else px -= PAD; }
-    const letters = tcX(ctrP(L[0], st.ar), fill) + tcX(ctrP(L[1], st.ar), fill);
+    // a suspended statement («n. معلق»): no letters — the two letter cells merged, white with the booklet's pattern
+    const letters = r.pend ? tcX('<a:p>' + endX(false) + '</a:p>', fill, { span: 2, fillX: PEND_FILL }) + tcX('<a:p>' + endX(false) + '</a:p>', fill, { hMerge: 1, fillX: PEND_FILL })
+      : tcX(ctrP(L[0], st.ar), fill) + tcX(ctrP(L[1], st.ar), fill);
     trs += '<a:tr h="' + Math.round(rh) + '">' + (st.rtl ? letters + tcX(r.paras, fill) : tcX(r.paras, fill) + letters) + '</a:tr>';
     rowsH.push(rh); h += rh;
   });
@@ -328,7 +332,7 @@ function convert(pkg, kind, o) {
     for (const u of units) {
       const m = cutLead(u.p, NUM_RE);
       const num = u.n || (m ? digits(m[1] || m[2]) : 0) || (rows.length ? rows[rows.length - 1].num + 1 : n0 + 1);
-      rows.push({ num, u, paras: reP(u.p, numPPr(num, rtl)), pics: [], math: u.math });
+      rows.push({ num, u, pend: PEND_RE.test(paraTxt(u.p)), paras: reP(u.p, numPPr(num, rtl)), pics: [], math: u.math });
     }
     // pictures never move nor change (Zaher 2026-12-10): they stay where they are, the table beside them (or under them)
     const sp = sidePlace(pics, units, top);
@@ -436,7 +440,7 @@ function convert(pkg, kind, o) {
       starts.push(i);
     }
     const groups = starts.map((s0, k) => units.slice(s0, k + 1 < starts.length ? starts[k + 1] : units.length));
-    const isPend = g => g.length === 1 && /^\s*معل[ّ]?ق\s*[.:]?\s*$/.test(paraTxt(g[0].p).replace(NUM_RE, ''));
+    const isPend = g => g.length === 1 && PEND_RE.test(paraTxt(g[0].p).replace(NUM_RE, ''));
     const pend = (g, y, n) => { const u = g[0]; const m = cutLead(u.p, NUM_RE); const num = u.n || (m ? digits(m[1] || m[2]) : 0) || n + 1;
       return { tbl: pendTable(W, y, reP(u.p, numPPr(num, true))), taken: [] }; };
     if (groups.length === 1 && isPend(groups[0])) {
@@ -570,10 +574,20 @@ function flip(pkg, dir) {
         const grid = kid(tbl, 'tblGrid', 'a'), gc = kids(grid, 'gridCol', 'a');
         const txt = x => U.desc(x, 'a', 't').map(t => t.textContent).join('').trim();
         const isLet = tc => /^(a|b|أ|ب)$/.test(txt(tc));
-        const firstIsStmt = !isLet(kids(rows[0], 'tc', 'a')[0]);
+        const mergedTc = tc => tc.getAttribute('gridSpan') || tc.getAttribute('hMerge');
+        const r0 = rows.find(tr => kids(tr, 'tc', 'a').some(isLet)) || rows[0];
+        const firstIsStmt = !isLet(kids(r0, 'tc', 'a')[0]);
         if (firstIsStmt !== !rtl) [...gc].reverse().forEach(x => grid.appendChild(x));
         for (const tr of rows) {
-          const tcs = kids(tr, 'tc', 'a'), st = tcs.find(x => !isLet(x)), ls = tcs.filter(isLet);
+          const tcs = kids(tr, 'tc', 'a');
+          // a suspended row: its two merged letter cells keep their order (the spanning cell first)
+          if (tcs.some(mergedTc)) {
+            const mg = tcs.filter(mergedTc), st2 = tcs.find(x => !mergedTc(x));
+            (rtl ? [...mg, st2] : [st2, ...mg]).filter(Boolean).forEach(x => tr.appendChild(x));
+            if (st2) setDir(st2);
+            continue;
+          }
+          const st = tcs.find(x => !isLet(x)), ls = tcs.filter(isLet);
           const first = ls.find(x => /^(a|أ)$/.test(txt(x))), second = ls.find(x => x !== first);
           // a then b in the reading order: rtl → b | a | statement (Arabic) or a | b | statement (Latin, as the booklet); ltr → statement | a | b
           const ar = /أ|ب/.test(ls.map(txt).join(''));

@@ -102,6 +102,7 @@ git add -A && git commit -m "…" && git pull --rebase && git push
    node tests/objective.js tests/fixtures/objective_many.pptx /tmp/out mcqTable auto,lat @M   # 4 أسئلة (منها معلق) ← 4 جداول
    node tests/objective.js tests/fixtures/objective_sidepic.pptx /tmp/out mcqTable auto,lat @SPic @SStem @SCh   # الجدول بجانب صورة
    node tests/objective.js tests/fixtures/objective_sidepic_wide.pptx /tmp/out mcqTable auto,lat @SPic @SStem   # مربع نص بعرض الصفحة والصورة بجانبه
+   node tests/objective.js tests/fixtures/objective_tf_pending.pptx /tmp/out tfTable auto,lat @TFBox   # عبارة «معلق» بلا حرفين
    node tests/objective.js tests/fixtures/objective_vertical.pptx /tmp/out mcqTable auto,lat @VBox   # خيارات تحت بعضها ← خيار في كل صف
    node tests/flip.js tests/fixtures/objective.pptx /tmp/out mcqTable rtl,ar ltr @QStem @QPic @QCh   # تحويل ثم قلب الجدول المحدد
    ```
@@ -244,6 +245,7 @@ git add -A && git commit -m "…" && git pull --rebase && git push
   - **الخيارات في عدة أسطر من المربعات (مثل 2×2):** تبقى في الجدول بنفس ترتيبها على الشريحة تمامًا (صف لكل سطر، والخلايا من اليسار لليمين كما هي). طلب زاهر 2026-12-10.
   - **عدة أسئلة محددة معًا:** كل سؤال في جدول مستقل (لا يجتمع سؤالان في جدول)، والجداول تحت بعضها بينها 85039 (نصف سطر، كالمذكرة) بارتفاعها الحقيقي. السؤال الجديد = فقرة مرقّمة (رقم تلقائي أو مكتوب، وهو السابق + 1) بعد خيارات السؤال قبله أو في مربع آخر. طلب زاهر 2026-12-10.
   - **السؤال المعلّق** («n. معلق» بلا خيارات): جدول من صف واحد رمادي F1F1F1 فيه الرقم الأحمر و«معلق»، وحده أو بين الأسئلة.
+  - **العبارة المعلّقة في «صح وخطأ»:** بلا حرفين: خليتا الحرفين مدموجتان وفارغتان بنقش `wdUpDiag` أبيض (bg1) كالمذكرة، والعبارة تبقى بلون صفها. القلب يحافظ على الدمج.
   - **الخيارات تحت بعضها** (مربع واحد بأسطر، أو مربعات كل واحد في سطر): خيار في كل صف بعرض الجدول، والصفوف رمادي (السؤال) ثم أبيض ثم رمادي… بالتناوب. طلب زاهر 2026-12-10.
   - **حرف كل خيار:** المكتوب قبله، أو الدائرة/مربع الحرف بجانبه في نفس السطر، وإلا ترتيبه.
   - **كل خيار يُقرأ من جهته:** النص العربي من اليمين، والمعادلة أو الإنجليزي من اليسار، وحرفه أو دائرته في بداية الخلية من نفس الجهة.

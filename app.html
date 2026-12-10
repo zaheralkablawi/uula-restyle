@@ -5238,6 +5238,19 @@ function dirSeg() {
   return d;
 }
 // flip an objective table: the whole table when it is selected, only the row of the cursor when typing in a choice row
+// the number of letters in all the table cells of a slide, as PowerPoint shows them; null if the API cannot read them
+async function liveTblText(id) {
+  return run(async ctx => {
+    const sh = ctx.presentation.slides.getItem(id).shapes; sh.load('items/type'); await ctx.sync();
+    const cells = [];
+    for (const x of sh.items.filter(x => x.type === 'Table')) {
+      const t = x.getTable(); t.load('rowCount,columnCount'); await ctx.sync();
+      for (let r = 0; r < t.rowCount; r++) for (let c = 0; c < t.columnCount; c++) { const cl = t.getCellOrNullObject(r, c); cl.load('text'); cells.push(cl); }
+    }
+    await ctx.sync();
+    return cells.reduce((n, cl) => n + (cl.isNullObject ? 0 : String(cl.text || '').replace(/[\s\u200e\u200f\u2063]/g, '').length), 0);
+  }).catch(() => null);
+}
 async function flipTablePress(dir) {
   if (busy || !supported || isWord) return;
   busy = true; lock();
@@ -5268,7 +5281,18 @@ async function flipTablePress(dir) {
     // a guard: flipping only moves cells, so the slide keeps all its text; if any is lost, nothing changes
     const txtLen = x => (x.match(/<(?:a|m):t(?:\s[^>]*)?>[^<]*</g) || []).join('').replace(/<[^>]*>|[\s\u200e\u200f\u2063<]/g, '').length;
     if (txtLen(r.xml) < txtLen(pkg.files.slide)) { await clearSel(slideId); slideId = null; say(L('لم يُقلب الجدول: كان سيضيع بعض النص!', 'Not flipped: some text would be lost!')); return; }
+    // the live text of the slide's tables, read in PowerPoint itself (null where it cannot be read)
+    const before = await liveTblText(slideId);
     const newId = await insertAfter(await UR.buildPackage(pkg, r.xml, null), slideId);
+    // a second guard, in PowerPoint: the new slide must show all the text of the old one, else it goes and the old stays
+    const after = await liveTblText(newId);
+    if (before != null && after != null && after < before) {
+      await deleteSlide(newId).catch(() => {}); await clearSel(slideId);
+      await run(async ctx => { ctx.presentation.setSelectedSlides([slideId]); await ctx.sync(); }).catch(() => {});
+      slideId = null;
+      say(L('لم يُقلب الجدول: كان سيضيع بعض النص! ', 'Not flipped: some text would be lost! ') + '(' + before + ' → ' + after + ', xml ' + txtLen(pkg.files.slide) + ')');
+      return;
+    }
     await deleteSlide(slideId); slideId = null;
     await run(async ctx => {
       ctx.presentation.setSelectedSlides([newId]); await ctx.sync();

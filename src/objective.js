@@ -16,7 +16,6 @@ const AR = /[؀-ۿݐ-ݿﭐ-﷿ﹰ-﻿]/;
 const LAT = ['a', 'b', 'c', 'd', 'e', 'f'], ARL = ['أ', 'ب', 'ج', 'د', 'هـ', 'و'], CIRL = ['ⓐ', 'ⓑ', 'ⓒ', 'ⓓ', 'ⓔ', 'ⓕ'];
 const ROWH = 255600, CHOICE_H = 255600, PAD = 36000, CIRC_D = 129600;
 const LETTER_W = 0.1026;
-const PEND_FILL = '<a:pattFill prst="wdUpDiag"><a:fgClr><a:schemeClr val="bg1"/></a:fgClr><a:bgClr><a:schemeClr val="bg1"/></a:bgClr></a:pattFill>';
 const PEND_RE = /^\s*معل[ّ]?ق\s*[.:]?\s*$/;                 // each answer-letter column of «صح وخطأ» (609475 of 5940001 in the booklet)
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const BORD = ['lnL', 'lnR', 'lnT', 'lnB'].map(k => '<a:' + k + ' w="6350"><a:solidFill><a:srgbClr val="D9D9D9"/></a:solidFill></a:' + k + '>').join('');
@@ -83,9 +82,13 @@ function tfTable(W, y, st) {
     // the pictures of a statement: in its cell, on the side away from the text
     let px = st.rtl ? sx + PAD : sx + sw - PAD;
     for (const p of r.pics) { if (!st.rtl) px -= p.w; picAt.push({ x: px, y: y + h + (rh - p.h) / 2, p }); if (st.rtl) px += p.w + PAD; else px -= PAD; }
-    // a suspended statement («n. معلق»): no letters — the two letter cells merged, white with the booklet's pattern
-    const letters = r.pend ? tcX('<a:p>' + endX(false) + '</a:p>', fill, { span: 2, fillX: PEND_FILL }) + tcX('<a:p>' + endX(false) + '</a:p>', fill, { hMerge: 1, fillX: PEND_FILL })
-      : tcX(ctrP(L[0], st.ar), fill) + tcX(ctrP(L[1], st.ar), fill);
+    // a suspended statement («n. معلق»): no letters — one cell across the whole row (Zaher 2026-12-10)
+    if (r.pend) {
+      const emp = tcX('<a:p>' + endX(st.rtl) + '</a:p>', fill, { hMerge: 1 });
+      trs += '<a:tr h="' + Math.round(rh) + '">' + tcX(r.paras, fill, { span: 3 }) + emp + emp + '</a:tr>';
+      rowsH.push(rh); h += rh; return;
+    }
+    const letters = tcX(ctrP(L[0], st.ar), fill) + tcX(ctrP(L[1], st.ar), fill);
     trs += '<a:tr h="' + Math.round(rh) + '">' + (st.rtl ? letters + tcX(r.paras, fill) : tcX(r.paras, fill) + letters) + '</a:tr>';
     rowsH.push(rh); h += rh;
   });
@@ -583,6 +586,8 @@ function flip(pkg, dir) {
           // a suspended row: its two merged letter cells keep their order (the spanning cell first)
           if (tcs.some(mergedTc)) {
             const mg = tcs.filter(mergedTc), st2 = tcs.find(x => !mergedTc(x));
+            // one cell across the row: only its text changes side
+            if (!st2) { const sp = tcs.find(x => x.getAttribute('gridSpan')); if (sp) setDir(sp); continue; }
             (rtl ? [...mg, st2] : [st2, ...mg]).filter(Boolean).forEach(x => tr.appendChild(x));
             if (st2) setDir(st2);
             continue;

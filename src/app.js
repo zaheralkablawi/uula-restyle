@@ -319,7 +319,7 @@ $('numAll').addEventListener('click', async () => {
 
 // ---------- templates ----------
 const SW = { header: '1F71DD', topic: '000000', body: 'FFFFFF', bullets: 'FFFFFF', cols: 'FFFFFF', pill: '1F71DC', qhead: 'FF0000', question: 'FF0000', qa: '1F71DE', answer: '1F71DE', qqr: 'FF0000', mcq: 'FF0000', problem: '00B050', other: 'FBEBD3',
-  note: 'FBEBD3', quote: 'E2F0D9', formula: 'D3E4F5', activity: 'F1F1F1', mars: 'F1F1F1', cancelled: 'FFC000', table: 'CAD0D8', tableMain: 'DAE0E9', solTable: 'CAD0D8', grid: 'D3D8E0', practice: 'EBE6FE' };
+  note: 'FBEBD3', quote: 'E2F0D9', formula: 'D3E4F5', activity: 'F1F1F1', mars: 'F1F1F1', cancelled: 'FFC000', table: 'CAD0D8', tableMain: 'DAE0E9', solTable: 'DAE0E9', grid: 'D3D8E0', practice: 'EBE6FE' };
 // frame buttons wear the frame's own colours, as it looks in the booklet
 const TINT = { note: ['FBEBD3', 'E9C79A'], quote: ['E2F0D9', '2AB672'], def: ['E2F0D9', '2AB672'], formula: ['D3E4F5', '9DC3E6'], other: ['FBEBD3', 'E9C79A'],
   activity: ['F1F1F1', 'C9CDD2'], mars: ['F1F1F1', 'C9CDD2'], cancelled: ['FFFFFF', 'FFC000'], practice: ['F2F2F2', 'C9BFF5'] };
@@ -363,7 +363,7 @@ function iconHtml(id, col) {
     case 'table': return tbl('CAD0D8');
     case 'tableMain': return tbl('CAD0D8', 'DAE0E9');
     case 'tablePlain': return tbl(null);
-    case 'solTable': return tbl('CAD0D8', null);
+    case 'solTable': return tbl('F1F1F1', 'DAE0E9');
     case 'tfTable': return '<i class="ic"><svg viewBox="0 0 14 12" width="14" height="12"><rect x=".5" y=".5" width="13" height="11" fill="#fff" stroke="#9aa3ad"/><rect x=".5" y=".5" width="13" height="3.7" fill="#F1F1F1"/><rect x=".5" y="7.8" width="13" height="3.7" fill="#F1F1F1"/><path d="M.5 4.2h13M.5 7.8h13M3 .5v11M5.5 .5v11" stroke="#9aa3ad" stroke-width=".6"/><path d="M12.4 2.3h-5M12.4 6h-5M12.4 9.7h-5" stroke="#FF0000" stroke-width=".9"/></svg></i>';
     case 'mcqTable': return '<i class="ic"><svg viewBox="0 0 14 12" width="14" height="12"><rect x=".5" y=".5" width="13" height="11" fill="#fff" stroke="#9aa3ad"/><rect x=".5" y=".5" width="13" height="5.5" fill="#F1F1F1"/><path d="M.5 6h13M3.75 6v5.5M7 6v5.5M10.25 6v5.5" stroke="#9aa3ad" stroke-width=".6"/><path d="M12.4 3.2h-9" stroke="#FF0000" stroke-width=".9"/><circle cx="12" cy="8.8" r="1" fill="none" stroke="#595959" stroke-width=".6"/><circle cx="8.7" cy="8.8" r="1" fill="none" stroke="#595959" stroke-width=".6"/><circle cx="5.5" cy="8.8" r="1" fill="none" stroke="#595959" stroke-width=".6"/><circle cx="2.2" cy="8.8" r="1" fill="none" stroke="#595959" stroke-width=".6"/></svg></i>';
     case 'ab': return '';   // the name itself is the sign: «ⓐ ⓑ»
@@ -863,7 +863,7 @@ async function objPress(kind) {
       const H = pkg.slideH / PT, W = pkg.slideW / PT;
       const rects = sh.items.map((s, k) => ({ key: k, x: s.left * PT, y: s.top * PT, w: s.width * PT, h: s.height * PT,
         fixed: /^UULA (Footer|Watermark)|^CustomPageNumber_/.test((s.name || '').replace(/ #ur\d+$/, '')) || s.top > H - 54 || s.left + s.width <= 0 || s.left >= W }));
-      const group = [tk, ...r.circles.map(i => byIdx[i]), ...r.pics.map(i => byIdx[i])].filter(k => k != null);
+      const group = [tk, ...r.circles.map(i => byIdx[i]), ...r.pics.map(i => byIdx[i]), ...(r.head || []).map(i => byIdx[i])].filter(k => k != null);
       const mv = UR.reflow(rects, group, { keepX: true, keepY: true, push: true });
       for (const [k, m] of Object.entries(mv)) if (m.y != null) sh.items[+k].top = m.y / PT;
       await ctx.sync();
@@ -1039,7 +1039,7 @@ const MERGED = [
     { id: 'table', ar: 'جدول برأس', en: 'Table with header', col: 'CAD0D8', role: 'table', tpl: 'table' },
     { id: 'tableMain', ar: 'رأس وعمود رئيسي', en: 'Header + main column', col: 'DAE0E9', role: 'tableMain', tpl: 'tableMain' },
     { id: 'tablePlain', ar: 'جدول بلا رأس', en: 'No header', col: 'F1F1F1', role: 'tablePlain' },
-    { id: 'solTable', ar: 'جدول الحل', en: 'Answer table', col: 'CAD0D8', tpl: 'solTable' },
+    { id: 'solTable', ar: 'جدول الحل', en: 'Answer table', col: 'DAE0E9', tpl: 'solTable' },
     { id: 'grid', ar: 'شبكة بيانية', en: 'Graph grid', col: 'D3D8E0', tpl: 'grid' }] },
   { g: 'نهاية الدرس', ge: 'End of lesson', items: [
     { id: 'practice', ar: 'تدرب وتفوق', en: 'Practice & excel', col: 'EBE6FE', tpl: 'practice' },

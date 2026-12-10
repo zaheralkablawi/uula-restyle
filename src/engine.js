@@ -72,7 +72,8 @@ const kid = (el, ln, ns) => kids(el, ln, ns)[0] || null;
 const desc = (el, ns, ln) => el ? [...el.getElementsByTagNameNS(NS[ns], ln)] : [];
 const mk = (doc, ns, ln) => doc.createElementNS(NS[ns], ns + ':' + ln);
 const parseXml = s => new DOMParser().parseFromString(s, 'application/xml');
-const serialize = d => new XMLSerializer().serializeToString(d);
+// (data-ur-sol marks an answer cell while converting; it is not OOXML, so it never leaves the engine)
+const serialize = d => new XMLSerializer().serializeToString(d).replace(/ data-ur-sol="1"/g, "");
 const XMLNS = 'xmlns:a="' + NS.a + '" xmlns:p="' + NS.p + '" xmlns:r="' + NS.r + '" xmlns:m="' + NS.m + '"';
 function frag(doc, xml) {
   const w = parseXml('<w ' + XMLNS + '>' + xml + '</w>');
@@ -834,7 +835,7 @@ function styleTable(it, ctx, W) {
   const headRow = opt.head === false ? false : opt.head === true ? rows.length > 1
     : rows.length > 1 && kids(rows[0], 'tc', 'a').every(tc => cellText(tc).length <= 25 && !/[.؟?]\s*$/.test(cellText(tc)));
   rows.forEach((tr, ri) => {
-    tr.setAttribute('h', '254000');
+    tr.setAttribute('h', '255600');
     kids(tr, 'tc', 'a').forEach((tc, ci) => {
       const txt = cellText(tc);
       const head = headRow && ri === 0;
@@ -842,17 +843,22 @@ function styleTable(it, ctx, W) {
       if (sol) {
         const ansRow = ri > 0;
         const solCol = kids(tr, 'tc', 'a').findIndex(x => /^(الحل|الإجابة|الاجابة|السؤال)$/.test(cellText(x)));
-        fill = ri === 0 ? C.head : 'FFFFFF'; bold = ri === 0;
-        if (ci === solCol || /^(الحل|الإجابة|الاجابة|السؤال)$/.test(txt)) { fill = ri === 0 ? C.head : C.mainCol; bold = true; }
-        if (ansRow && /^[a-dA-D]$/.test(txt)) {
+        // as the booklets (2026-12): the numbers row F1F1F1 (not bold), the labels column DAE0E9 bold, the answers plain blue letters
+        fill = ri === 0 ? C.alt : 'FFFFFF'; bold = false;
+        if (ci === solCol || /^(الحل|الإجابة|الاجابة|السؤال)$/.test(txt)) { fill = C.mainCol; bold = true; }
+        else if (ansRow && txt) {
           const t = desc(tc, 'a', 't')[0];
-          t.textContent = String.fromCharCode(0x24D0 + txt.toLowerCase().charCodeAt(0) - 97);
+          const cp = txt.codePointAt(0);
+          if (t && [...txt].length === 1 && ((cp >= 0x24D0 && cp <= 0x24E9) || (cp >= 0x1F150 && cp <= 0x1F169))) {
+            for (const x of desc(tc, 'a', 't')) x.textContent = '';
+            t.textContent = String.fromCharCode(97 + (cp >= 0x1F150 ? cp - 0x1F150 : cp - 0x24D0));
+          }
           tc.setAttribute('data-ur-sol', '1');
         }
       } else if (firstColHead && ci === 0 && ri > 0) { fill = C.mainCol; bold = true; }
       let tcPr = kid(tc, 'tcPr', 'a');
       if (tcPr) tc.removeChild(tcPr);
-      tcPr = frag(doc, '<a:tcPr marL="72000" marR="72000" marT="0" marB="0" anchor="ctr">'
+      tcPr = frag(doc, '<a:tcPr ' + (sol ? '' : 'marL="72000" marR="72000" ') + 'marT="0" marB="0" anchor="ctr">'
         + ['lnL', 'lnR', 'lnT', 'lnB'].map(n => '<a:' + n + ' w="6350"><a:solidFill><a:srgbClr val="D9D9D9"/></a:solidFill></a:' + n + '>').join('')
         + '<a:solidFill><a:srgbClr val="' + fill + '"/></a:solidFill></a:tcPr>');
       tc.appendChild(tcPr);
@@ -947,16 +953,16 @@ function tableX(rows, W, o) {
   const CW = W - 2 * M, n = rows[0].length;
   const ws = o.widths ? o.widths.map(f => Math.round(f * CW)) : Array.from({ length: n }, () => Math.floor(CW / n));
   ws[n - 1] = CW - ws.slice(0, n - 1).reduce((a, b) => a + b, 0);
-  const cell = (t, fill, b, c) => '<a:tc><a:txBody><a:bodyPr/><a:lstStyle/>' + pX(t, { algn: 'ctr', b, c: c || '000000', ar: AR.test(t) || !t }) + '</a:txBody><a:tcPr marL="72000" marR="72000" marT="0" marB="0" anchor="ctr">'
+  const cell = (t, fill, b, c) => '<a:tc><a:txBody><a:bodyPr/><a:lstStyle/>' + pX(t, { algn: 'ctr', b, c: c || '000000', ar: AR.test(t) || !t }) + '</a:txBody><a:tcPr ' + (o.sol ? '' : 'marL="72000" marR="72000" ') + 'marT="0" marB="0" anchor="ctr">'
     + ['lnL', 'lnR', 'lnT', 'lnB'].map(k => '<a:' + k + ' w="6350"><a:solidFill><a:srgbClr val="D9D9D9"/></a:solidFill></a:' + k + '>').join('')
     + '<a:solidFill><a:srgbClr val="' + fill + '"/></a:solidFill></a:tcPr></a:tc>';
-  const trs = rows.map((r, ri) => '<a:tr h="254000">' + r.map((t, ci) => {
-    if (o.sol) return ri === 0 ? cell(t, ci === n - 1 ? C.head : C.head, 1) : cell(t, ci === n - 1 ? C.mainCol : 'FFFFFF', ci === n - 1 ? 1 : 0, ci === n - 1 ? '000000' : C.answer);
+  const trs = rows.map((r, ri) => '<a:tr h="255600">' + r.map((t, ci) => {
+    if (o.sol) return ci === n - 1 ? cell(t, C.mainCol, 1) : cell(t, ri === 0 ? C.alt : 'FFFFFF', 0, ri === 0 ? '000000' : C.answer);
     if (ri === 0) return cell(t, C.head, 1);
     if (o.mainCol && ci === n - 1) return cell(t, C.mainCol, 1);
     return cell(t, ri % 2 ? 'FFFFFF' : C.alt, 0);
   }).join('') + '</a:tr>').join('');
-  return '<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="' + nid() + '" name="' + (o.name || 'UULA Table') + '"/><p:cNvGraphicFramePr><a:graphicFrameLocks noGrp="1"/></p:cNvGraphicFramePr><p:nvPr/></p:nvGraphicFramePr><p:xfrm><a:off x="' + M + '" y="' + Math.round(o.y || 0) + '"/><a:ext cx="' + CW + '" cy="' + rows.length * 254000 + '"/></p:xfrm><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/table"><a:tbl><a:tblPr firstRow="1"/><a:tblGrid>'
+  return '<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="' + nid() + '" name="' + (o.name || 'UULA Table') + '"/><p:cNvGraphicFramePr><a:graphicFrameLocks noGrp="1"/></p:cNvGraphicFramePr><p:nvPr/></p:nvGraphicFramePr><p:xfrm><a:off x="' + M + '" y="' + Math.round(o.y || 0) + '"/><a:ext cx="' + CW + '" cy="' + rows.length * 255600 + '"/></p:xfrm><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/table"><a:tbl><a:tblPr firstRow="1"/><a:tblGrid>'
     + ws.map(w => '<a:gridCol w="' + w + '"/>').join('') + '</a:tblGrid>' + trs + '</a:tbl></a:graphicData></a:graphic></p:graphicFrame>';
 }
 // the footer (only when the slide's master is not a UULA master)
@@ -1503,7 +1509,7 @@ function applyLayout(doc, plan, lay) {
       // text: keep a sensible height so PowerPoint draws it before autofit runs
       g.h = Math.max(ROW, estimateText(c, g.w || ROW));
     }
-    if (c.localName === 'graphicFrame') { const tbl = desc(c, 'a', 'tbl')[0]; if (tbl) g.h = kids(tbl, 'tr', 'a').length * 254000; g.w = g.w; }
+    if (c.localName === 'graphicFrame') { const tbl = desc(c, 'a', 'tbl')[0]; if (tbl) g.h = kids(tbl, 'tr', 'a').length * 255600; g.w = g.w; }
     setGeom(el, g);
   }
 }

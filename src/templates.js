@@ -137,8 +137,9 @@ function spec(id, W) {
     case 'solTable': {
       const n = 10;
       const head = Array.from({ length: n }, (_, k) => String(n - k)); head.push('السؤال');
-      const ans = Array.from({ length: n }, () => 'ⓐ'); ans.push('الحل');
-      return { gap: 1, rows: [{ cells: [{ t: 'table', rows: [head, ans], o: { sol: true, name: 'UULA Solution Table', widths: [...Array(n).fill(0.8 / n), 0.2] } }] }] };
+      // as the booklets (2026-12): «السؤال» / «الإجابة» on the right (DAE0E9), the answers plain blue letters
+      const ans = Array.from({ length: n }, () => 'a'); ans.push('الإجابة');
+      return { gap: 1, rows: [{ cells: [{ t: 'table', rows: [head, ans], o: { sol: true, name: 'UULA Solution Table', widths: [...Array(n).fill(0.74 / n), 0.26] } }] }] };
     }
     // the UULA empty graph grid (the same as a hidden solution graph): cells of two page-grid steps, lines A0A8B4 0.75pt (clear in print)
     case 'grid': return { gap: 1, rows: [{ cells: [{ t: 'grid', cols: 8, rows: 7 }] }] };
@@ -241,7 +242,7 @@ function place(id, W, top, built, heights) {
         rb = Math.max(rb, yy + gh);
       } else if (c.t === 'table') {
         out[k] = { x: M, y: yy };
-        rb = Math.max(rb, yy + c.rows.length * 254000);
+        rb = Math.max(rb, yy + c.rows.length * 255600);
       }
     });
     bottom = rb;

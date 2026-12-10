@@ -14,7 +14,7 @@ const U = UR.util;
 const { kid, kids, desc } = U;
 const AR = /[؀-ۿݐ-ݿﭐ-﷿ﹰ-﻿]/;
 const LAT = ['a', 'b', 'c', 'd', 'e', 'f'], ARL = ['أ', 'ب', 'ج', 'د', 'هـ', 'و'], CIRL = ['ⓐ', 'ⓑ', 'ⓒ', 'ⓓ', 'ⓔ', 'ⓕ'];
-const ROWH = 254000, CHOICE_H = 288000, PAD = 36000, CIRC_D = 129600;
+const ROWH = 255600, CHOICE_H = 255600, PAD = 36000, CIRC_D = 129600;
 const LETTER_W = 0.1026;                 // each answer-letter column of «صح وخطأ» (609475 of 5940001 in the booklet)
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const BORD = ['lnL', 'lnR', 'lnT', 'lnB'].map(k => '<a:' + k + ' w="6350"><a:solidFill><a:srgbClr val="D9D9D9"/></a:solidFill></a:' + k + '>').join('');
@@ -35,13 +35,13 @@ const contPPr = ar => '<a:pPr marL="183600" indent="0" algn="' + (ar ? 'r' : 'l'
 // (the paragraph reads from the side of the layout: right-to-left or left-to-right)
 const choicePPr = (k, rtl, ar) => ar
   ? '<a:pPr marL="180000" indent="0" algn="' + (rtl ? 'r' : 'l') + '" rtl="' + (rtl ? 1 : 0) + '">' + SPC + '<a:buNone/></a:pPr>'
-  : '<a:pPr marL="171450" indent="-171450" algn="' + (rtl ? 'r' : 'l') + '" rtl="' + (rtl ? 1 : 0) + '">' + SPC + '<a:buFont typeface="MS Gothic" panose="020B0609070205080204" pitchFamily="49" charset="-128"/><a:buChar char="' + CIRL[k] + '"/></a:pPr>';
+  : '<a:pPr marL="171450" marR="0" indent="-171450" algn="' + (rtl ? 'r' : 'l') + '" rtl="' + (rtl ? 1 : 0) + '">' + SPC + '<a:buClrTx/><a:buSzTx/><a:buFont typeface="MS Gothic" panose="020B0609070205080204" pitchFamily="49" charset="-128"/><a:buChar char="' + CIRL[k] + '"/></a:pPr>';
 const ctrP = (t, ar) => '<a:p><a:pPr marL="0" indent="0" algn="ctr" rtl="' + (ar ? 1 : 0) + '">' + SPC + '<a:buNone/></a:pPr>' + runX(t, ar) + endX(ar) + '</a:p>';
 
 function tcX(paras, fill, o) {
   o = o || {};
   return '<a:tc' + (o.span ? ' gridSpan="' + o.span + '"' : '') + (o.hMerge ? ' hMerge="1"' : '') + '><a:txBody><a:bodyPr/><a:lstStyle/>' + paras + '</a:txBody>'
-    + '<a:tcPr marL="72000" marR="72000" marT="0" marB="0" anchor="ctr">' + BORD + '<a:solidFill><a:srgbClr val="' + fill + '"/></a:solidFill></a:tcPr></a:tc>';
+    + '<a:tcPr ' + (o.dm ? '' : 'marL="72000" marR="72000" ') + 'marT="0" marB="0" anchor="ctr">' + BORD + '<a:solidFill><a:srgbClr val="' + fill + '"/></a:solidFill></a:tcPr></a:tc>';
 }
 function frameX(name, x, y, ws, trs, h, rtlTbl) {
   const cw = ws.reduce((a, b) => a + b, 0);
@@ -100,26 +100,28 @@ function mcqTable(W, y, st) {
   const n = Math.max(...grid.map(r => r.length));
   const ws = widths(CW, Array(n).fill(1 / n)), cw = ws[0];
   const picW = st.stemPics.reduce((s, p) => s + p.w + PAD, 0);
-  const h0 = Math.max(ROWH, textH(st.stem, CW - 144000 - picW), ...st.stemPics.map(p => p.h + 2 * PAD));
-  const hs = grid.map(r => Math.max(CHOICE_H, ...r.map(c => c && c.paras ? textH(c.paras, cw - 144000 - (st.ar ? 180000 : 171450)) : 0), ...r.map(c => c && c.pic ? c.pic.h + 2 * PAD : 0)));
+  const h0 = Math.max(ROWH, textH(st.stem, CW - 182880 - picW), ...st.stemPics.map(p => p.h + 2 * PAD));
+  const hs = grid.map(r => Math.max(CHOICE_H, ...r.map(c => c && c.paras ? textH(c.paras, cw - 182880 - (st.ar ? 180000 : 171450)) : 0), ...r.map(c => c && c.pic ? c.pic.h + 2 * PAD : 0)));
   const picAt = [], circles = [];
   let px = st.rtl ? M + PAD : M + CW - PAD;
   for (const p of st.stemPics) { if (!st.rtl) px -= p.w; picAt.push({ x: px, y: y + (h0 - p.h) / 2, p }); if (st.rtl) px += p.w + PAD; else px -= PAD; }
   const cellX = i => M + ws.slice(0, i).reduce((a, b) => a + b, 0);
   const total = h0 + hs.reduce((a, b) => a + b, 0);
   let ry = y + h0, trs = '';
-  const merged = Array.from({ length: n - 1 }, () => tcX('<a:p>' + endX(st.rtl) + '</a:p>', 'F1F1F1', { hMerge: 1 })).join('');
-  trs += '<a:tr h="' + Math.round(h0) + '">' + tcX(st.stem, 'F1F1F1', { span: n }) + merged + '</a:tr>';
+  const merged = Array.from({ length: n - 1 }, () => tcX('<a:p>' + endX(st.rtl) + '</a:p>', 'F1F1F1', { hMerge: 1, dm: 1 })).join('');
+  trs += '<a:tr h="' + Math.round(h0) + '">' + tcX(st.stem, 'F1F1F1', { span: n, dm: 1 }) + merged + '</a:tr>';
   // the cells are written left to right (no right-to-left table: every reader shows it the same way)
   grid.forEach((row, ri) => {
     const h = hs[ri];
+    // the choice rows alternate white / F1F1F1 under the question row (as the booklet's 2×2 questions)
+    const fill = ri % 2 ? 'F1F1F1' : 'FFFFFF';
     let tr = '<a:tr h="' + Math.round(h) + '">';
     for (let i = 0; i < n; i++) {
       const c = row[i], cx = cellX(i), w = ws[i];
-      if (!c) { tr += tcX('<a:p>' + endX(st.rtl) + '</a:p>', 'FFFFFF'); continue; }
+      if (!c) { tr += tcX('<a:p>' + endX(st.rtl) + '</a:p>', fill, { dm: 1 }); continue; }
       // each choice reads from its own side: Arabic from the right, an equation or English from the left (as the booklets)
       const cr = c.rtl != null ? c.rtl : st.rtl;
-      tr += tcX(c.paras || ('<a:p>' + choicePPr(c.k, cr, st.ar) + endX(cr) + '</a:p>'), 'FFFFFF');
+      tr += tcX(c.paras || ('<a:p>' + choicePPr(c.k, cr, st.ar) + endX(cr) + '</a:p>'), fill, { dm: 1 });
       if (c.pic) picAt.push({ x: cr ? cx + (w - 252000 - c.pic.w) / 2 : cx + 252000 + (w - 252000 - c.pic.w) / 2, y: ry + (h - c.pic.h) / 2, p: c.pic });
       // Arabic letters: each in a drawn circle at the start of its cell (the right side, or the left side in left-to-right);
       // fromBottom: where its middle is, measured from the bottom of the table (the question row may grow in PowerPoint)
@@ -169,6 +171,26 @@ function lastNum(xml) {
 }
 const paraTxt = p => [...desc(p, 'a', 't'), ...desc(p, 'm', 't')].map(t => t.textContent).join('');
 
+// ---------- the red instruction line above a new table (as the booklet: bold red 11, the letters in red circles) ----------
+// measured from the booklet: the line's box spans the content width, right-aligned; the circles (214593) sit at fixed
+// distances from its right edge (the words are always the same); the table starts 247914 under the line's top
+const INSTR_H = 169277, INSTR_GAP = 247914, INSTR_D = 214593, INSTR_UP = 34094;
+const INSTR_TF = ['ظلل        إذا كانت العبارة صحيحة و', '        إذا كانت العبارة خاطئة'], INSTR_MCQ = 'ظلل رمز الدائرة الدال على الإجابة الصحيحة.';
+const redR = (t, lang) => '<a:r><a:rPr lang="' + (lang || 'ar-EG') + '" sz="1100" b="1" dirty="0"><a:solidFill><a:srgbClr val="FF0000"/></a:solidFill>' + FONT + '</a:rPr><a:t xml:space="preserve">' + esc(t) + '</a:t></a:r>';
+function instrX(kind, W, y, ar) {
+  const CW = W - 2 * M;
+  let x = '<p:sp><p:nvSpPr><p:cNvPr id="' + nid() + '" name="UULA Objective Instruction"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="' + M + '" y="' + Math.round(y) + '"/><a:ext cx="' + CW + '" cy="' + INSTR_H + '"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></p:spPr>'
+    + '<p:txBody><a:bodyPr wrap="square" lIns="0" tIns="0" rIns="0" bIns="0" rtlCol="0"><a:spAutoFit/></a:bodyPr><a:lstStyle/><a:p><a:pPr marR="0" algn="r" rtl="1">' + SPC + '<a:buNone/></a:pPr>'
+    + (kind === 'tf' ? redR(INSTR_TF[0]) + redR(INSTR_TF[1]) : redR(INSTR_MCQ))
+    + '<a:endParaRPr lang="ar-KW" sz="1100" b="1" dirty="0"><a:solidFill><a:srgbClr val="FF0000"/></a:solidFill>' + FONT + '</a:endParaRPr></a:p></p:txBody></p:sp>';
+  if (kind === 'tf') [[488823, ar ? 'أ' : 'a'], [2215388, ar ? 'ب' : 'b']].forEach(([off, l]) => {
+    x += '<p:sp><p:nvSpPr><p:cNvPr id="' + nid() + '" name="UULA Instruction Circle"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="' + (M + CW - off) + '" y="' + Math.round(y - INSTR_UP) + '"/><a:ext cx="' + INSTR_D + '" cy="' + INSTR_D + '"/></a:xfrm>'
+      + '<a:prstGeom prst="ellipse"><a:avLst/></a:prstGeom><a:noFill/><a:ln w="12700"><a:solidFill><a:srgbClr val="FF0000"/></a:solidFill></a:ln></p:spPr>'
+      + '<p:txBody><a:bodyPr lIns="0" tIns="0" rIns="0" bIns="0" rtlCol="0" anchor="ctr"><a:noAutofit/></a:bodyPr><a:lstStyle/><a:p><a:pPr algn="ctr"><a:buNone/></a:pPr>' + redR(l, ar ? 'ar-KW' : 'en-US') + '</a:p></p:txBody></p:sp>';
+  });
+  return x;
+}
+
 // ---------- new tables (nothing selected) ----------
 // placeholders as the booklet; numbers continue the slide's (or the previous slide's) last number
 function insert(pkg, kind, o) {
@@ -177,7 +199,11 @@ function insert(pkg, kind, o) {
   const { rtl, ar } = lookOf(pkg.files.slide + (o.prevXml || ''), o);
   let n0 = lastNum(pkg.files.slide) || o.prevNum || 0;
   const ft = URT.freeTop(pkg, 1, false);
-  const top = ft.empty ? ft.top : U.snapUp(ft.top);
+  const top0 = ft.empty ? ft.top : U.snapUp(ft.top);
+  // the instruction line once per slide (not when the slide already has one)
+  const hasInstr = /ظلل/.test([...pkg.files.slide.matchAll(/<a:t[^>]*>([^<]*)<\/a:t>/g)].map(m => m[1]).join(''));
+  const head = o.instr === false || hasInstr ? '' : instrX(kind, W, top0 + INSTR_UP, ar);
+  const top = head ? top0 + INSTR_UP + INSTR_GAP : top0;
   let t;
   if (kind === 'tf') {
     t = tfTable(W, top, { rtl, ar, rows: [0, 1, 2].map(k => ({ pics: [], paras: '<a:p>' + numPPr(n0 + k + 1, rtl) + runX(rtl ? 'اكتب العبارة هنا.' : 'Statement', rtl) + endX(rtl) + '</a:p>' })) });
@@ -187,7 +213,7 @@ function insert(pkg, kind, o) {
       stem: '<a:p>' + numPPr(n0 + 1, rtl) + runX(rtl ? 'اكتب نص السؤال هنا؟' : 'Question', rtl) + endX(rtl) + '</a:p>',
       choices: [0, 1, 2, 3].map(k => ({ rtl, paras: '<a:p>' + choicePPr(k, rtl, ar) + runX(ph, rtl) + endX(rtl) + '</a:p>' })) });
   }
-  return finish(pkg, doc, t, [], { top, rtl, ar });
+  return finish(pkg, doc, t, [], { top, rtl, ar, head });
 }
 
 // ---------- the selection into a table ----------
@@ -394,6 +420,8 @@ function finish(pkg, doc, t, keep, o) {
   }
   const tree = U.spTreeOf(doc);
   const add = x => { const el = doc.importNode(UR.parseXml('<w ' + XMLNS() + '>' + x + '</w>').documentElement.firstElementChild, true); tree.appendChild(el); return el; };
+  const hEls = [];
+  if (o.head) { const w = UR.parseXml('<w ' + XMLNS() + '>' + o.head + '</w>').documentElement; for (const c of [...w.children]) { const el = doc.importNode(c, true); tree.appendChild(el); hEls.push(el); } }
   const tEl = add(xml);
   const cEls = t.circles.map(c => add(circleX(c.letter, c.x, c.y)));
   // the pictures above the table (drawn after it)
@@ -401,7 +429,7 @@ function finish(pkg, doc, t, keep, o) {
   const all = U.topItems(doc);
   const idx = el => all.indexOf(el);
   UR.markNames(doc);
-  return { xml: UR.serialize(doc), table: idx(tEl), circles: cEls.map(idx), circlesFB: t.circles.map(c => c.fromBottom), pics: keep.map(idx), rowsH: t.rowsH, h: t.h, top: o.top, rtl: o.rtl, ar: o.ar,
+  return { xml: UR.serialize(doc), table: idx(tEl), circles: cEls.map(idx), circlesFB: t.circles.map(c => c.fromBottom), pics: keep.map(idx), head: hEls.map(idx), rowsH: t.rowsH, h: t.h, top: o.top, rtl: o.rtl, ar: o.ar,
     fits: o.top + t.h <= pkg.slideH - UR.FOOT };
 }
 

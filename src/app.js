@@ -1697,6 +1697,37 @@ async function pinRole(role, keepColour) {
 }
 
 // ---------- vertical spacing only ----------
+// the gaps of the objective tables exactly as in Zaher's booklet (MATH NEW DESIGN 3.pptx, 2026-12-10): table → table
+// 85039 (half a line), instruction line → its table: the table's top 247914 under the line's top, table → the next
+// instruction line 235683. Everything under a changed gap moves with it; other gaps stay as UR.spacing set them
+const OBJ_GAP = { tt: 85039, it: 247914, ti: 235683 };
+function objGaps(list, mv) {
+  const at = r => { const m = mv[r.key] || {}; return { y: m.y != null ? m.y : r.y, h: m.h != null ? m.h : r.h }; };
+  const live = list.filter(r => !r.fixed).map(r => Object.assign({ r }, at(r))).sort((a, b) => a.y - b.y);
+  if (!live.some(o => o.r.okind)) return;
+  const bands = [];
+  for (const o of live) { const b = bands[bands.length - 1]; if (b && o.y < b.bot - 0.5 * PT) { b.items.push(o); b.bot = Math.max(b.bot, o.y + o.h); } else bands.push({ items: [o], bot: o.y + o.h }); }
+  const info = b => { const ins = b.items.filter(o => o.r.okind === 'ins'), tb = b.items.filter(o => o.r.okind === 'tbl');
+    if (ins.length) return { k: 'ins', top: Math.min(...ins.map(o => o.y)) };
+    if (tb.length) return { k: 'tbl', top: Math.min(...tb.map(o => o.y)), bot: Math.max(...tb.map(o => o.y + o.h)) };
+    return { k: '' }; };
+  let shift = 0;
+  for (let k = 0; k < bands.length; k++) {
+    const b = bands[k];
+    if (shift) b.items.forEach(o => { o.y += shift; });
+    if (!k) continue;
+    const p = info(bands[k - 1]), c = info(b);
+    let want = null;
+    if (p.k === 'tbl' && c.k === 'tbl') want = p.bot + OBJ_GAP.tt;
+    else if (p.k === 'ins' && c.k === 'tbl') want = p.top + OBJ_GAP.it;
+    else if (p.k === 'tbl' && c.k === 'ins') want = p.bot + OBJ_GAP.ti;
+    if (want == null) continue;
+    const d = Math.round(want - c.top);
+    if (!d) continue;
+    b.items.forEach(o => { o.y += d; }); shift += d;
+  }
+  for (const b of bands) for (const o of b.items) if (Math.abs(o.y - at(o.r).y) > 1) mv[o.r.key] = Object.assign(mv[o.r.key] || {}, { y: o.y });
+}
 // only: the ids of the selected objects (two or more) — then the gaps are set between those only, the rest stays
 async function spaceSlide(id, only) {
   const { W, H } = await getSize();
@@ -1716,8 +1747,14 @@ async function spaceSlide(id, only) {
       const box = (s.type === 'GeometricShape' && solid && s.width > W * 0.5) || /Container$/.test(nm);
       return { key: k, x: s.left * PT, y: s.top * PT, w: s.width * PT, h: s.height * PT, fixed, box };
     });
+    // the objective tables and their instruction line («ظلل…»)
+    const txs = sh.items.map(s => { if (s.type !== 'TextBox' || s.height > 30) return null; try { const r = s.textFrame.textRange; r.load('text'); return r; } catch (e) { return null; } });
+    await ctx.sync().catch(() => {});
+    rects.forEach((r, k) => { const s = sh.items[k]; let t = ''; try { t = txs[k] ? txs[k].text || '' : ''; } catch (e) {}
+      r.okind = s.type === 'Table' ? 'tbl' : (/^UULA Objective Instruction/.test(s.name || '') || /^\s*ظلل/.test(t)) ? 'ins' : ''; });
     const mine = only ? rects.filter(r => only.includes(sh.items[r.key].id)) : rects;
     const mv = UR.spacing(mine, W * PT, H * PT, !only);
+    objGaps(mine, mv);
     // with a selection, the others stay where they are but still count: a selected object that would land on one of
     // them goes under it (one grid row lower, on the page grid), and the selected ones after it follow by as much
     if (only) {

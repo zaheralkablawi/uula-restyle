@@ -1,7 +1,7 @@
 // UULA Restyle — objective questions in a table (the booklet design of 2026-12):
 //   «صح وخطأ»: a table of three columns — the two answer letters on the left, the numbered statement on the right;
 //              rows alternate F1F1F1 / FFFFFF, borders D9D9D9 0.5pt.
-//   «اختيار من متعدد»: a table of two rows — the numbered question across the whole width (F1F1F1), the choices
+//   «اختيار من متعدد»: a table of two rows — the numbered question across the whole width (CBD0D7), the choices
 //              under it in equal cells (FFFFFF).
 // Two looks, by the options direction:
 //   ltr (math booklets): letters a / b, choices ⓐ ⓑ ⓒ ⓓ from the left as bullets of their cells;
@@ -13,6 +13,8 @@ const { PT, ROW, M, NS } = UR;
 const U = UR.util;
 const { kid, kids, desc } = U;
 const AR = /[؀-ۿݐ-ݿﭐ-﷿ﹰ-﻿]/;
+// the question row of every choice table (and a suspended question): its own shade, apart from the choices (Zaher 2026-12-10)
+const QHEAD = 'CBD0D7';
 const LAT = ['a', 'b', 'c', 'd', 'e', 'f'], ARL = ['أ', 'ب', 'ج', 'د', 'هـ', 'و'], CIRL = ['ⓐ', 'ⓑ', 'ⓒ', 'ⓓ', 'ⓔ', 'ⓕ'];
 const ROWH = 255600, CHOICE_H = 255600, PAD = 36000, CIRC_D = 129600;
 const LETTER_W = 0.1026;
@@ -116,8 +118,8 @@ function mcqTable(W, y, st) {
   const cellX = i => X + ws.slice(0, i).reduce((a, b) => a + b, 0);
   const total = h0 + hs.reduce((a, b) => a + b, 0);
   let ry = y + h0, trs = '';
-  const merged = Array.from({ length: n - 1 }, () => tcX('<a:p>' + endX(st.rtl) + '</a:p>', 'F1F1F1', { hMerge: 1, dm: 1 })).join('');
-  trs += '<a:tr h="' + Math.round(h0) + '">' + tcX(st.stem, 'F1F1F1', { span: n, dm: 1 }) + merged + '</a:tr>';
+  const merged = Array.from({ length: n - 1 }, () => tcX('<a:p>' + endX(st.rtl) + '</a:p>', QHEAD, { hMerge: 1, dm: 1 })).join('');
+  trs += '<a:tr h="' + Math.round(h0) + '">' + tcX(st.stem, QHEAD, { span: n, dm: 1 }) + merged + '</a:tr>';
   // the cells are written left to right (no right-to-left table: every reader shows it the same way)
   grid.forEach((row, ri) => {
     const h = hs[ri];
@@ -143,7 +145,7 @@ function mcqTable(W, y, st) {
 // a suspended question («n. معلق», no choices): a table of one gray row, as the booklet
 function pendTable(W, y, paras) {
   const CW = W - 2 * M;
-  const trs = '<a:tr h="' + ROWH + '">' + tcX(paras, 'F1F1F1', { dm: 1 }) + '</a:tr>';
+  const trs = '<a:tr h="' + ROWH + '">' + tcX(paras, QHEAD, { dm: 1 }) + '</a:tr>';
   return { xml: frameX('UULA Pending Question', M, y, [CW], trs, ROWH, false), h: ROWH, rowsH: [ROWH], picAt: [], circles: [] };
 }
 

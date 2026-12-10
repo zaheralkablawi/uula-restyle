@@ -1106,7 +1106,8 @@ function styleTable(it, ctx, W) {
       tcPr = frag(doc, '<a:tcPr ' + (sol ? '' : 'marL="72000" marR="72000" ') + 'marT="0" marB="0" anchor="ctr">'
         + ['lnL', 'lnR', 'lnT', 'lnB'].map(n => '<a:' + n + ' w="6350"><a:solidFill><a:srgbClr val="D9D9D9"/></a:solidFill></a:' + n + '>').join('')
         + '<a:solidFill><a:srgbClr val="' + fill + '"/></a:solidFill></a:tcPr>');
-      tc.appendChild(tcPr);
+      // before a cell's extLst, if PowerPoint saved one (schema order: txBody, tcPr, extLst)
+      { const ex = kid(tc, 'extLst', 'a'); if (ex) tc.insertBefore(tcPr, ex); else tc.appendChild(tcPr); }
       const solCell = tc.getAttribute('data-ur-sol') === '1';
       for (const p of desc(tc, 'a', 'p')) {
         const ar = AR.test(paraText(p));

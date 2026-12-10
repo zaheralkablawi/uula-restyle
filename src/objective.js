@@ -679,6 +679,10 @@ function flip(pkg, dir, opt) {
         setXY(ci.o, rtl ? cx + cw - 72000 - CIRC_D : cx + 72000, ci.g.y);
       }
     });
+    // the ROOT CAUSE of the empty tables (Zaher's file, 2026-12-10): PowerPoint saves a row id <a:extLst> after the cells of
+    // each row; moving the cells put it before them, and PowerPoint then drops every cell of the row. It must stay last
+    for (const c of cores) for (const tr of desc(c, 'a', 'tr')) for (const x of kids(tr, 'extLst', 'a')) tr.appendChild(x);
+    for (const c of cores) for (const tg of desc(c, 'a', 'tblGrid')) for (const x of kids(tg, 'extLst', 'a')) tg.appendChild(x);
     done++;
   }
   // a cursor mark left in any other object

@@ -827,6 +827,7 @@ async function objPress(kind) {
     if (!slideId) { say(L('حدّد شريحة أولًا.', 'Select a slide first.')); return; }
     await snapOp([slideId]);
     if (selNow) {
+      await clearSel(slideId);              // old selection marks (from an earlier version) must not count as selected
       marked = await run(async ctx => {
         const shapes = ctx.presentation.getSelectedShapes(); shapes.load('items/name'); await ctx.sync();
         shapes.items.forEach(x => { x.name = (x.name || '').replace(/ #ursel$/, '') + ' #ursel'; });

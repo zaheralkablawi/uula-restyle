@@ -3080,9 +3080,9 @@ const XMLNS = () => 'xmlns:a="' + NS.a + '" xmlns:p="' + NS.p + '" xmlns:r="' + 
 // st: { rows: [{ paras (with number), pics: [{w,h}] }], rtl, n0 } → { xml, h, rowsH, picAt: [{row, x, y}] }
 function tfTable(W, y, st) {
   // right-to-left: the letters on the left, the statement on the right; left-to-right: the statement on the left, the letters on the right
-  const CW = W - 2 * M, ws = widths(CW, st.rtl ? [LETTER_W, LETTER_W, 1 - 2 * LETTER_W] : [1 - 2 * LETTER_W, LETTER_W, LETTER_W]);
+  const X = st.x0 != null ? st.x0 : M, CW = st.cw || W - 2 * M, ws = widths(CW, st.rtl ? [LETTER_W, LETTER_W, 1 - 2 * LETTER_W] : [1 - 2 * LETTER_W, LETTER_W, LETTER_W]);
   const L = st.rtl ? (st.ar ? ['ب', 'أ'] : ['a', 'b']) : (st.ar ? ['أ', 'ب'] : ['a', 'b']);
-  const sw = st.rtl ? ws[2] : ws[0], sx = st.rtl ? M + ws[0] + ws[1] : M;
+  const sw = st.rtl ? ws[2] : ws[0], sx = st.rtl ? X + ws[0] + ws[1] : X;
   let trs = '', h = 0; const rowsH = [], picAt = [];
   st.rows.forEach((r, ri) => {
     const fill = ri % 2 ? 'FFFFFF' : 'F1F1F1';
@@ -3095,7 +3095,7 @@ function tfTable(W, y, st) {
     trs += '<a:tr h="' + Math.round(rh) + '">' + (st.rtl ? letters + tcX(r.paras, fill) : tcX(r.paras, fill) + letters) + '</a:tr>';
     rowsH.push(rh); h += rh;
   });
-  return { xml: frameX('UULA True False Table', M, y, ws, trs, h, false), h, rowsH, picAt, circles: [] };
+  return { xml: frameX('UULA True False Table', X, y, ws, trs, h, false), h, rowsH, picAt, circles: [] };
 }
 // st: { stem (paras with number), choices: [paras], stemPics, choicePics, rtl }
 // st.grid (optional): the choice rows as they lie on the slide, each a list of cells from left to right { paras, k (letter) };
@@ -3319,6 +3319,20 @@ function convert(pkg, kind, o) {
   const minY = Math.min(...sel.map(t => t.g.y)), top = Math.round(minY);
   const picOf = t => ({ t, w: t.g.w, h: t.g.h });
   let tbl, taken = [];
+  // where a table goes when pictures stay where they are: beside them (the side = the page half each picture is on, since a
+  // text box may span the whole width; 85039 between), from the text's top; no room beside them → under them
+  // (a picture wholly under the text is not beside it: it is left alone, like anything under the table)
+  const sidePlace = (ps0, us, top0) => {
+    const tB = us.length ? Math.max(...us.map(u => u.t.g.y + u.t.g.h)) : 0;
+    const ps = ps0.filter(p => p.g.y < tB - ROWH / 2);
+    if (!ps.length) return { x0: null, cw: 0, y: top0, under: false, bottom: 0, side: [] };
+    const CW0 = W - 2 * M, mid = M + CW0 / 2;
+    const left = ps.filter(p => p.g.x + p.g.w / 2 < mid), right = ps.filter(p => !left.includes(p));
+    const a0 = left.length ? Math.max(...left.map(p => p.g.x + p.g.w)) + QGAP : M, a1 = right.length ? Math.min(...right.map(p => p.g.x)) - QGAP : M + CW0;
+    const bottom = Math.max(...ps.map(p => p.g.y + p.g.h));
+    if (a1 - a0 > CW0 * 0.3) return { x0: Math.round(a0), cw: Math.round(a1 - a0), y: Math.max(top0, Math.min(...us.map(u => u.t.g.y))), under: false, bottom, side: ps };
+    return { x0: null, cw: 0, y: bottom + QGAP, under: true, bottom: 0, side: ps };
+  };
   if (kind === 'tf') {
     const rows = [];
     for (const u of units) {
@@ -3326,14 +3340,10 @@ function convert(pkg, kind, o) {
       const num = u.n || (m ? digits(m[1] || m[2]) : 0) || (rows.length ? rows[rows.length - 1].num + 1 : n0 + 1);
       rows.push({ num, u, paras: reP(u.p, numPPr(num, rtl)), pics: [], math: u.math });
     }
-    // each picture beside the statement whose box is nearest in height
-    for (const p of pics) {
-      const cy = p.g.y + p.g.h / 2;
-      let best = null, bd = Infinity;
-      for (const r of rows) { const g = r.u.t.g, d = cy < g.y ? g.y - cy : cy > g.y + g.h ? cy - g.y - g.h : 0; if (d < bd) { bd = d; best = r; } }
-      if (best) { best.pics.push(picOf(p)); taken.push(p); }
-    }
-    tbl = tfTable(W, top, { rtl, ar, rows });
+    // pictures never move nor change (Zaher 2026-12-10): they stay where they are, the table beside them (or under them)
+    const sp = sidePlace(pics, units, top);
+    taken = sp.side;
+    tbl = tfTable(W, sp.y, { rtl, ar, rows, x0: sp.x0, cw: sp.cw });
     tbl.math = rows.some(r => r.math);
     tbl.count = rows.length;
 
@@ -3403,14 +3413,8 @@ function convert(pkg, kind, o) {
       // pictures never move nor change (Zaher 2026-12-10): with written choices, every selected picture stays where it is,
       // and the table takes the room beside it (the side = the page half the picture is on, since a text box may span the
       // whole width); no room beside it → the table under the pictures
-      const CW0 = W - 2 * M, mid = M + CW0 / 2;
       const side = choiceU.length ? pics.slice() : [];
-      let x0 = null, cwS = 0, under = false;
-      if (side.length) {
-        const left = side.filter(p => p.g.x + p.g.w / 2 < mid), right = side.filter(p => !left.includes(p));
-        const a0 = left.length ? Math.max(...left.map(p => p.g.x + p.g.w)) + QGAP : M, a1 = right.length ? Math.min(...right.map(p => p.g.x)) - QGAP : M + CW0;
-        if (a1 - a0 > CW0 * 0.3) { x0 = Math.round(a0); cwS = Math.round(a1 - a0); } else under = true;
-      }
+      const sp = sidePlace(side, units, top), x0 = sp.x0, cwS = sp.cw;
     pics = pics.filter(p => !side.includes(p));
     let choicePics = [], stemPics = pics.map(picOf);
       if (!choiceU.length && low.length >= 2) {
@@ -3418,14 +3422,14 @@ function convert(pkg, kind, o) {
         choicePics = lp.map(picOf); stemPics = pics.filter(p => !low.includes(p)).map(picOf);
         while (choices.length < lp.length) choices.push({ rtl, paras: '<a:p>' + choicePPr(choices.length, rtl, ar) + endX(rtl) + '</a:p>' });
       }
-      taken = pics.concat(side);
+      taken = pics.concat(sp.side);
       const byK = []; choices.forEach((c, i) => { byK[ck[i] != null ? ck[i] : i] = c; });
       for (let k = 0; k < byK.length; k++) if (!byK[k]) byK[k] = { rtl, paras: '<a:p>' + choicePPr(k, rtl, ar) + endX(rtl) + '</a:p>' };
       // beside a picture: the table at the question's own top (not the picture's)
-    const yT = under ? Math.max(...side.map(p => p.g.y + p.g.h)) + QGAP : side.length ? Math.max(top, Math.min(...units.map(u => u.t.g.y))) : top;
+    const yT = sp.y;
     tbl = mcqTable(W, yT, { rtl, ar, stem, choices: byK, stemPics, choicePics, grid, x0, cw: cwS });
     tbl.y0 = yT;
-    tbl.sideBottom = side.length && !under ? Math.max(...side.map(p => p.g.y + p.g.h)) : 0;
+    tbl.sideBottom = sp.bottom;
       tbl.math = units.some(u => u.math);
     tbl.count = 1;
     return { tbl, taken };
@@ -3514,6 +3518,8 @@ function finishMany(pkg, doc, list, o) {
   for (const el of keep) tree.appendChild(el);
   return { t, tEl, cEls, keep };
   });
+  // the selection marks go (a picture left in place must not count as selected next time)
+  for (const n of desc(doc, 'p', 'cNvPr')) { const v = n.getAttribute('name') || ''; if (/ #ursel$/.test(v)) n.setAttribute('name', v.replace(/ #ursel$/, '')); }
   const all = U.topItems(doc);
   const idx = el => all.indexOf(el);
   UR.markNames(doc);
@@ -5360,6 +5366,7 @@ async function objPress(kind) {
     if (!slideId) { say(L('حدّد شريحة أولًا.', 'Select a slide first.')); return; }
     await snapOp([slideId]);
     if (selNow) {
+      await clearSel(slideId);              // old selection marks (from an earlier version) must not count as selected
       marked = await run(async ctx => {
         const shapes = ctx.presentation.getSelectedShapes(); shapes.load('items/name'); await ctx.sync();
         shapes.items.forEach(x => { x.name = (x.name || '').replace(/ #ursel$/, '') + ' #ursel'; });

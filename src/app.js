@@ -910,6 +910,7 @@ async function objPress(kind) {
     await unmark(newId);
     const look = (r.ar ? L(' (حروف أ ب', ' (letters أ ب') : L(' (حروف a b', ' (letters a b')) + (r.rtl ? L('، من اليمين)', ', from the right)') : L('، من اليسار)', ', from the left)'));
     const many = (r.parts || []).length > 1;
+    if (r.restyled) { say(L('صُمِّم ' + (many ? r.parts.length + ' جداول' : 'الجدول') + ' بتصميم جدول الاختيارات', (many ? r.parts.length + ' tables were' : 'The table was') + ' restyled as choice tables') + look + '.'); return; }
     say((marked ? (many ? L('حُوِّل المحدد إلى ' + r.parts.length + ' جداول اختيارات', 'The selection became ' + r.parts.length + ' choice tables') : L('حُوِّل المحدد إلى ' + nm, 'The selection became a ' + nm)) : L('تمت إضافة ' + nm + ' في الأسفل', 'A ' + nm + ' was added at the bottom')) + look
       + (over ? L('، لكنه تجاوز أسفل الصفحة.', ', but it goes past the bottom of the page.') : '.'));
   } catch (e) { if (slideId && marked) await clearSel(slideId); say(L('تعذّر: ', 'Could not: ') + errText(e)); }

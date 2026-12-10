@@ -3329,7 +3329,12 @@ function convert(pkg, kind, o) {
   });
   const sel = items.filter(t => / #ursel$/.test(t.name));
   if (!sel.length) return { count: 0 };
-  if (sel.some(t => t.c.localName === 'graphicFrame' && desc(t.c, 'a', 'tbl').length)) return { count: 0, why: 'table' };
+  if (sel.some(t => t.c.localName === 'graphicFrame' && desc(t.c, 'a', 'tbl').length)) {
+    // an old table selected: «جدول اختيارات» restyles it into the choice-table design, its text, number and the order of
+    // its choices kept (Zaher 2026-12-10: tables are treated like text boxes)
+    if (kind !== 'mcq') return { count: 0, why: 'table' };
+    return restyleTables(pkg, doc, items, sel, o);
+  }
   // the layout follows the selected text itself when the switch is «auto»
   const selXml = sel.map(t => UR.serialize(t.el)).join('');
   const rtl = lookOf(selXml, { dir: o.dir }).rtl, ar = lookOf(pkg.files.slide, { letters: o.letters }).ar;
@@ -3543,6 +3548,70 @@ function lastNumBefore(doc, sel) {
 }
 
 // the table (with its plain-text copy when it holds equations) and the circles go on the slide
+// the selected tables, each rebuilt as a choice table in the same place and width: row 1 = the question, every other row
+// a row of choices, its cells in the same order left to right; the letter of a choice is its ⓐ… bullet or the letter
+// written before it, else its place in the reading order
+function restyleTables(pkg, doc, items, sel, o) {
+  const W = pkg.slideW;
+  const tbls = sel.filter(t => t.c.localName === 'graphicFrame' && desc(t.c, 'a', 'tbl').length).sort((a, b) => a.g.y - b.g.y);
+  const ar = lookOf(pkg.files.slide, { letters: o.letters }).ar;
+  let n0 = lastNumBefore(doc, tbls) || o.prevNum || 0;
+  const list = [];
+  for (const t of tbls) {
+    const tbl = desc(t.c, 'a', 'tbl')[0], rows = kids(tbl, 'tr', 'a');
+    const cellsOf = tr => kids(tr, 'tc', 'a').filter(tc => !tc.getAttribute('hMerge') && !tc.getAttribute('vMerge'));
+    const parasOf = tc => desc(tc, 'a', 'p').filter(p => paraTxt(p).trim() || desc(p, 'm', 'oMath').length);
+    const txt = U.desc(tbl, 'a', 't').map(x => x.textContent).join(' ');
+    const rtl = lookOf(UR.serialize(t.el), { dir: o.dir }).rtl;
+    // the question: every paragraph of the first row
+    const sp = rows.length ? cellsOf(rows[0]).flatMap(parasOf) : [];
+    let num = 0;
+    const stemAr = rtl;
+    const stem = sp.map((p0, k) => { const p = keepSz(p0.cloneNode(true), p0);
+      if (k === 0) { const m = cutLead(p, NUM_RE); num = numOf(p0, 0) || (m ? digits(m[1] || m[2]) : 0) || n0 + 1; return reP(p, numPPr(num, stemAr)); }
+      return reP(p, contPPr(stemAr)); }).join('') || '<a:p>' + numPPr((num = n0 + 1), stemAr) + endX(stemAr) + '</a:p>';
+    n0 = num;
+    // the choices, row by row, left to right as they are
+    const crow = rows.slice(1).map(tr => cellsOf(tr).map(tc => ({ ps: parasOf(tc) })));
+    const flat = []; crow.forEach((r, ri) => { const order = rtl ? r.map((c, i) => i).reverse() : r.map((c, i) => i); order.forEach(i => { if (r[i].ps.length) flat.push(r[i]); }); });
+    flat.forEach((c, i) => {
+      const p0 = c.ps[0], bc = desc(p0, 'a', 'buChar')[0], ch = bc ? bc.getAttribute('char') : '';
+      const lm = /^[\s\u200f\u200e(]*([ⓐ-ⓩ]|[a-fA-F]|أ|ب|جـ|ج|د|هـ)[\s\)\-–\.]/.exec(paraTxt(p0) + ' ');
+      c.k = /[ⓐ-ⓩ]/.test(ch) ? ch.charCodeAt(0) - 0x24D0 : -1;
+      if (c.k < 0 && lm && LET_RE.test(paraTxt(p0))) { const L = lm[1]; c.k = /[ⓐ-ⓩ]/.test(L) ? L.charCodeAt(0) - 0x24D0 : LAT.indexOf(L.toLowerCase()) >= 0 ? LAT.indexOf(L.toLowerCase()) : ARL.indexOf(L === 'جـ' ? 'ج' : L); }
+    });
+    // drawn letter circles on the old table (أ ب ج د): each gives the letter of the cell it sits in (bands top-down = rows)
+    const gcs = kids(kid(tbl, 'tblGrid', 'a'), 'gridCol', 'a').map(g => +g.getAttribute('w') || 0), gsum = gcs.reduce((a, b) => a + b, 0) || 1;
+    const circ = items.filter(it => { const cn = U.cnvOf(U.core(it.el)); return cn && /^UULA Choice Circle/.test(cn.getAttribute('name') || '') && it.g.x >= t.g.x - CIRC_D && it.g.x <= t.g.x + t.g.w && it.g.y >= t.g.y && it.g.y <= t.g.y + t.g.h + CIRC_D; })
+      .map(it => ({ g: it.g, k: ARL.indexOf(U.desc(U.core(it.el), 'a', 't').map(x => x.textContent).join('').trim()) })).filter(x => x.k >= 0).sort((a, b) => a.g.y - b.g.y);
+    const bands = []; for (const ci of circ) { const bb = bands.find(x => Math.abs(x[0].g.y - ci.g.y) < CIRC_D); if (bb) bb.push(ci); else bands.push([ci]); }
+    bands.forEach((bb, bi) => { const r = crow[bi]; if (!r) return; for (const ci of bb) {
+      let acc = t.g.x, col = 0; const cx = ci.g.x + CIRC_D / 2;
+      for (let j = 0; j < gcs.length; j++) { const w = gcs[j] / gsum * t.g.w; if (cx < acc + w) { col = j; break; } acc += w; col = j; }
+      const cell = r[Math.min(col, r.length - 1)]; if (cell && cell.k == null || cell && cell.k < 0) cell.k = ci.k; } });
+    const used = new Set(flat.map(c => c.k).filter(k => k >= 0));
+    let nx = 0; flat.forEach(c => { if (c.k < 0) { while (used.has(nx)) nx++; c.k = nx; used.add(nx); } });
+    const grid = crow.map(r => r.map(c => {
+      if (!c.ps.length) return null;
+      const first = keepSz(c.ps[0].cloneNode(true), c.ps[0]); cutLead(first, LET_RE);
+      const tx = paraTxt(first), cr = tx.trim() ? AR.test(tx) : rtl;
+      const paras = reP(first, choicePPr(c.k, cr, ar)) + c.ps.slice(1).map(p0 => reP(keepSz(p0.cloneNode(true), p0), contPPr(cr))).join('');
+      return { k: c.k, paras, rtl: cr, pic: null };
+    })).filter(r => r.some(Boolean));
+    const st = { rtl, ar, stem, choices: [], stemPics: [], choicePics: [], x0: t.g.x, cw: t.g.w, grid: grid.length ? grid : null };
+    if (!st.grid) st.choices = [];
+    const built = grid.length ? mcqTable(W, t.g.y, st) : pendTable(W, t.g.y, stem);
+    built.math = /<a14:m\b/.test(built.xml);
+    // the old table goes, and so do its drawn letter circles (the new table brings its own)
+    for (const it of items) { const cn = U.cnvOf(U.core(it.el)); const nm = cn ? cn.getAttribute('name') || '' : '';
+      if (/^UULA Choice Circle/.test(nm) && it.g.x >= t.g.x - CIRC_D && it.g.x <= t.g.x + t.g.w && it.g.y >= t.g.y - CIRC_D && it.g.y <= t.g.y + t.g.h + CIRC_D && it.el.parentNode) it.el.parentNode.removeChild(it.el); }
+    t.el.parentNode.removeChild(t.el);
+    list.push({ t: built, keep: [] });
+  }
+  if (!list.length) return { count: 0, why: 'table' };
+  const r = finishMany(pkg, doc, list, { top: tbls[0].g.y, rtl: lookOf(pkg.files.slide, { dir: o.dir }).rtl, ar });
+  return Object.assign(r, { count: list.length, restyled: true, kind: 'mcq' });
+}
 function finish(pkg, doc, t, keep, o) { return finishMany(pkg, doc, [{ t, keep }], o); }
 const QGAP = 85039;                       // between two question tables (the booklet)
 function finishMany(pkg, doc, list, o) {
@@ -5527,6 +5596,7 @@ async function objPress(kind) {
     await unmark(newId);
     const look = (r.ar ? L(' (حروف أ ب', ' (letters أ ب') : L(' (حروف a b', ' (letters a b')) + (r.rtl ? L('، من اليمين)', ', from the right)') : L('، من اليسار)', ', from the left)'));
     const many = (r.parts || []).length > 1;
+    if (r.restyled) { say(L('صُمِّم ' + (many ? r.parts.length + ' جداول' : 'الجدول') + ' بتصميم جدول الاختيارات', (many ? r.parts.length + ' tables were' : 'The table was') + ' restyled as choice tables') + look + '.'); return; }
     say((marked ? (many ? L('حُوِّل المحدد إلى ' + r.parts.length + ' جداول اختيارات', 'The selection became ' + r.parts.length + ' choice tables') : L('حُوِّل المحدد إلى ' + nm, 'The selection became a ' + nm)) : L('تمت إضافة ' + nm + ' في الأسفل', 'A ' + nm + ' was added at the bottom')) + look
       + (over ? L('، لكنه تجاوز أسفل الصفحة.', ', but it goes past the bottom of the page.') : '.'));
   } catch (e) { if (slideId && marked) await clearSel(slideId); say(L('تعذّر: ', 'Could not: ') + errText(e)); }

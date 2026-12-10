@@ -32,9 +32,10 @@ const numPPr = (n, ar) => '<a:pPr marL="183600" indent="-183600" algn="' + (ar ?
   + '<a:buClr><a:srgbClr val="FF0000"/></a:buClr><a:buSzPct val="100000"/><a:buFont typeface="+mj-lt"/><a:buAutoNum type="arabicPeriod"' + (n > 1 ? ' startAt="' + n + '"' : '') + '/></a:pPr>';
 const contPPr = ar => '<a:pPr marL="183600" indent="0" algn="' + (ar ? 'r' : 'l') + '" rtl="' + (ar ? 1 : 0) + '">' + SPC + '<a:buNone/></a:pPr>';
 // a choice: ⓐ as the bullet of its cell (ltr), or room on the right for the drawn circle (rtl)
-const choicePPr = (k, rtl) => rtl
-  ? '<a:pPr marL="180000" indent="0" algn="r" rtl="1">' + SPC + '<a:buNone/></a:pPr>'
-  : '<a:pPr marL="171450" indent="-171450" algn="l" rtl="0">' + SPC + '<a:buFont typeface="MS Gothic" panose="020B0609070205080204" pitchFamily="49" charset="-128"/><a:buChar char="' + CIRL[k] + '"/></a:pPr>';
+// (the paragraph reads from the side of the layout: right-to-left or left-to-right)
+const choicePPr = (k, rtl, ar) => ar
+  ? '<a:pPr marL="180000" indent="0" algn="' + (rtl ? 'r' : 'l') + '" rtl="' + (rtl ? 1 : 0) + '">' + SPC + '<a:buNone/></a:pPr>'
+  : '<a:pPr marL="171450" indent="-171450" algn="' + (rtl ? 'r' : 'l') + '" rtl="' + (rtl ? 1 : 0) + '">' + SPC + '<a:buFont typeface="MS Gothic" panose="020B0609070205080204" pitchFamily="49" charset="-128"/><a:buChar char="' + CIRL[k] + '"/></a:pPr>';
 const ctrP = (t, ar) => '<a:p><a:pPr marL="0" indent="0" algn="ctr" rtl="' + (ar ? 1 : 0) + '">' + SPC + '<a:buNone/></a:pPr>' + runX(t, ar) + endX(ar) + '</a:p>';
 
 function tcX(paras, fill, o) {
@@ -68,17 +69,20 @@ const XMLNS = () => 'xmlns:a="' + NS.a + '" xmlns:p="' + NS.p + '" xmlns:r="' + 
 // ---------- the two tables ----------
 // st: { rows: [{ paras (with number), pics: [{w,h}] }], rtl, n0 } → { xml, h, rowsH, picAt: [{row, x, y}] }
 function tfTable(W, y, st) {
-  const CW = W - 2 * M, ws = widths(CW, [LETTER_W, LETTER_W, 1 - 2 * LETTER_W]);
-  const L = st.rtl ? ['ب', 'أ'] : ['a', 'b'];
+  // right-to-left: the letters on the left, the statement on the right; left-to-right: the statement on the left, the letters on the right
+  const CW = W - 2 * M, ws = widths(CW, st.rtl ? [LETTER_W, LETTER_W, 1 - 2 * LETTER_W] : [1 - 2 * LETTER_W, LETTER_W, LETTER_W]);
+  const L = st.rtl ? (st.ar ? ['ب', 'أ'] : ['a', 'b']) : (st.ar ? ['أ', 'ب'] : ['a', 'b']);
+  const sw = st.rtl ? ws[2] : ws[0], sx = st.rtl ? M + ws[0] + ws[1] : M;
   let trs = '', h = 0; const rowsH = [], picAt = [];
   st.rows.forEach((r, ri) => {
     const fill = ri % 2 ? 'FFFFFF' : 'F1F1F1';
     const picW = r.pics.reduce((s, p) => s + p.w + PAD, 0);
-    const rh = Math.max(ROWH, textH(r.paras, ws[2] - 144000 - picW), ...r.pics.map(p => p.h + 2 * PAD));
+    const rh = Math.max(ROWH, textH(r.paras, sw - 144000 - picW), ...r.pics.map(p => p.h + 2 * PAD));
     // the pictures of a statement: in its cell, on the side away from the text
-    let px = st.rtlText ? M + ws[0] + ws[1] + PAD : M + CW - PAD;
-    for (const p of r.pics) { if (!st.rtlText) px -= p.w; picAt.push({ x: px, y: y + h + (rh - p.h) / 2, p }); if (st.rtlText) px += p.w + PAD; else px -= PAD; }
-    trs += '<a:tr h="' + Math.round(rh) + '">' + tcX(ctrP(L[0], st.rtl), fill) + tcX(ctrP(L[1], st.rtl), fill) + tcX(r.paras, fill) + '</a:tr>';
+    let px = st.rtl ? sx + PAD : sx + sw - PAD;
+    for (const p of r.pics) { if (!st.rtl) px -= p.w; picAt.push({ x: px, y: y + h + (rh - p.h) / 2, p }); if (st.rtl) px += p.w + PAD; else px -= PAD; }
+    const letters = tcX(ctrP(L[0], st.ar), fill) + tcX(ctrP(L[1], st.ar), fill);
+    trs += '<a:tr h="' + Math.round(rh) + '">' + (st.rtl ? letters + tcX(r.paras, fill) : tcX(r.paras, fill) + letters) + '</a:tr>';
     rowsH.push(rh); h += rh;
   });
   return { xml: frameX('UULA True False Table', M, y, ws, trs, h, false), h, rowsH, picAt, circles: [] };
@@ -89,19 +93,20 @@ function mcqTable(W, y, st) {
   const ws = widths(CW, Array(n).fill(1 / n)), cw = ws[0];
   const picW = st.stemPics.reduce((s, p) => s + p.w + PAD, 0);
   const h0 = Math.max(ROWH, textH(st.stem, CW - 144000 - picW), ...st.stemPics.map(p => p.h + 2 * PAD));
-  const h1 = Math.max(CHOICE_H, ...st.choices.map(p => textH(p, cw - 144000 - (st.rtl ? 180000 : 171450))), ...st.choicePics.map(p => p ? p.h + 2 * PAD : 0));
+  const h1 = Math.max(CHOICE_H, ...st.choices.map(p => textH(p, cw - 144000 - (st.ar ? 180000 : 171450))), ...st.choicePics.map(p => p ? p.h + 2 * PAD : 0));
   const picAt = [], circles = [];
-  let px = st.rtlText ? M + PAD : M + CW - PAD;
-  for (const p of st.stemPics) { if (!st.rtlText) px -= p.w; picAt.push({ x: px, y: y + (h0 - p.h) / 2, p }); if (st.rtlText) px += p.w + PAD; else px -= PAD; }
+  let px = st.rtl ? M + PAD : M + CW - PAD;
+  for (const p of st.stemPics) { if (!st.rtl) px -= p.w; picAt.push({ x: px, y: y + (h0 - p.h) / 2, p }); if (st.rtl) px += p.w + PAD; else px -= PAD; }
   // cell k from the right (rtl) or from the left (ltr)
   const cellX = k => st.rtl ? M + CW - ws.slice(0, k + 1).reduce((a, b) => a + b, 0) : M + ws.slice(0, k).reduce((a, b) => a + b, 0);   // equal widths: the same from either side
   st.choicePics.forEach((p, k) => { if (!p) return; const cx = cellX(k), w = ws[k]; picAt.push({ x: st.rtl ? cx + (w - 252000 - p.w) / 2 : cx + 252000 + (w - 252000 - p.w) / 2, y: y + h0 + (h1 - p.h) / 2, p }); });
-  if (st.rtl) for (let k = 0; k < n; k++) circles.push({ letter: ARL[k], x: cellX(k) + ws[k] - 72000 - CIRC_D, y: y + h0 + (h1 - CIRC_D) / 2 });
-  const merged = Array.from({ length: n - 1 }, () => tcX('<a:p>' + endX(st.rtlText) + '</a:p>', 'F1F1F1', { hMerge: 1 })).join('');
+  // Arabic letters: each in a drawn circle at the start of its cell (the right side, or the left side in left-to-right)
+  if (st.ar) for (let k = 0; k < n; k++) circles.push({ letter: ARL[k], x: st.rtl ? cellX(k) + ws[k] - 72000 - CIRC_D : cellX(k) + 72000, y: y + h0 + (h1 - CIRC_D) / 2 });
+  const merged = Array.from({ length: n - 1 }, () => tcX('<a:p>' + endX(st.rtl) + '</a:p>', 'F1F1F1', { hMerge: 1 })).join('');
   const trs = '<a:tr h="' + Math.round(h0) + '">' + tcX(st.stem, 'F1F1F1', { span: n }) + merged + '</a:tr>'
     // the cells are written left to right (no right-to-left table: every reader shows it the same way), so in the Arabic look
     // the first choice is the last cell
-    + '<a:tr h="' + Math.round(h1) + '">' + Array.from({ length: n }, (_, i) => { const k = st.rtl ? n - 1 - i : i; return tcX(st.choices[k] || ('<a:p>' + choicePPr(k, st.rtl) + endX(st.rtl) + '</a:p>'), 'FFFFFF'); }).join('') + '</a:tr>';
+    + '<a:tr h="' + Math.round(h1) + '">' + Array.from({ length: n }, (_, i) => { const k = st.rtl ? n - 1 - i : i; return tcX(st.choices[k] || ('<a:p>' + choicePPr(k, st.rtl, st.ar) + endX(st.rtl) + '</a:p>'), 'FFFFFF'); }).join('') + '</a:tr>';
   return { xml: frameX('UULA Choice Table', M, y, ws, trs, h0 + h1, false), h: h0 + h1, rowsH: [h0, h1], picAt, circles };
 }
 
@@ -118,6 +123,14 @@ function styleOf(xml, dirOpt) {
   const all = t.join('');
   const nl = (all.match(/[A-Za-z]|[\u{1D400}-\u{1D7FF}]/gu) || []).length, na = (all.match(/[\u0600-\u06FF]/g) || []).length;
   return na && nl < na * 0.1 ? 'rtl' : 'ltr';
+}
+// the layout (right-to-left / left-to-right) and the letters (أ ب ج د / a b c d) are chosen apart:
+// dir 'auto' → right-to-left when the text is Arabic; letters 'auto' → as the booklet (styleOf)
+function lookOf(xml, o) {
+  const body = xml.replace(/<mc:Fallback>[\s\S]*?<\/mc:Fallback>/g, '');
+  const rtl = o.dir === 'rtl' ? true : o.dir === 'ltr' ? false : /[\u0600-\u06FF]/.test([...body.matchAll(/<a:t>([^<]*)<\/a:t>/g)].map(m => m[1]).join('')) || !/<a:t>/.test(body);
+  const ar = o.letters === 'ar' ? true : o.letters === 'lat' ? false : styleOf(xml, 'auto') === 'rtl';
+  return { rtl, ar };
 }
 // the last question number on a slide (numbered cells / paragraphs of the objective questions); 0 = none
 function lastNum(xml) {
@@ -141,20 +154,20 @@ const paraTxt = p => [...desc(p, 'a', 't'), ...desc(p, 'm', 't')].map(t => t.tex
 function insert(pkg, kind, o) {
   const W = pkg.slideW, doc = UR.parseXml(pkg.files.slide);
   NID = U.maxId(doc) + 700;
-  const rtl = styleOf(pkg.files.slide + (o.prevXml || ''), o.dir) === 'rtl';
+  const { rtl, ar } = lookOf(pkg.files.slide + (o.prevXml || ''), o);
   let n0 = lastNum(pkg.files.slide) || o.prevNum || 0;
   const ft = URT.freeTop(pkg, 1, false);
   const top = ft.empty ? ft.top : U.snapUp(ft.top);
   let t;
   if (kind === 'tf') {
-    t = tfTable(W, top, { rtl, rtlText: true, rows: [0, 1, 2].map(k => ({ pics: [], paras: '<a:p>' + numPPr(n0 + k + 1, true) + runX('اكتب العبارة هنا.', true) + endX(true) + '</a:p>' })) });
+    t = tfTable(W, top, { rtl, ar, rows: [0, 1, 2].map(k => ({ pics: [], paras: '<a:p>' + numPPr(n0 + k + 1, rtl) + runX(rtl ? 'اكتب العبارة هنا.' : 'Statement', rtl) + endX(rtl) + '</a:p>' })) });
   } else {
     const ph = rtl ? 'خيار' : 'Option';
-    t = mcqTable(W, top, { rtl, rtlText: true, stemPics: [], choicePics: [],
-      stem: '<a:p>' + numPPr(n0 + 1, true) + runX('اكتب نص السؤال هنا؟', true) + endX(true) + '</a:p>',
-      choices: [0, 1, 2, 3].map(k => '<a:p>' + choicePPr(k, rtl) + runX(ph, rtl) + endX(rtl) + '</a:p>') });
+    t = mcqTable(W, top, { rtl, ar, stemPics: [], choicePics: [],
+      stem: '<a:p>' + numPPr(n0 + 1, rtl) + runX(rtl ? 'اكتب نص السؤال هنا؟' : 'Question', rtl) + endX(rtl) + '</a:p>',
+      choices: [0, 1, 2, 3].map(k => '<a:p>' + choicePPr(k, rtl, ar) + runX(ph, rtl) + endX(rtl) + '</a:p>') });
   }
-  return finish(pkg, doc, t, [], { top, rtl });
+  return finish(pkg, doc, t, [], { top, rtl, ar });
 }
 
 // ---------- the selection into a table ----------
@@ -216,7 +229,9 @@ function convert(pkg, kind, o) {
   const sel = items.filter(t => / #ursel$/.test(t.name));
   if (!sel.length) return { count: 0 };
   if (sel.some(t => t.c.localName === 'graphicFrame' && desc(t.c, 'a', 'tbl').length)) return { count: 0, why: 'table' };
-  const rtl = styleOf(pkg.files.slide, o.dir) === 'rtl';
+  // the layout follows the selected text itself when the switch is «auto»
+  const selXml = sel.map(t => UR.serialize(t.el)).join('');
+  const rtl = lookOf(selXml, { dir: o.dir }).rtl, ar = lookOf(pkg.files.slide, { letters: o.letters }).ar;
   // drawn letter circles and boxes holding only a letter: dropped (the table brings its own letters)
   const drop = sel.filter(t => (t.tb && isLetterOnly(t.text)) || (t.prst === 'ellipse' && t.text.trim().length <= 2));
   const texts = sel.filter(t => !drop.includes(t) && t.tb && t.text.trim());
@@ -236,7 +251,6 @@ function convert(pkg, kind, o) {
     const ps = kids(t.tb, 'p', 'a'); let k = 0;
     ps.forEach(p => { if (!paraTxt(p).trim() && !desc(p, 'm', 'oMath').length) return; units.push({ t, p: p.cloneNode(true), n: numOf(p, k), math: desc(p, 'a14', 'm').length > 0 }); k++; });
   });
-  const ar = u => AR.test(paraTxt(u.p));
   let n0 = lastNumBefore(doc, sel) || o.prevNum || 0;
   const minY = Math.min(...sel.map(t => t.g.y)), top = Math.round(minY);
   const picOf = t => ({ t, w: t.g.w, h: t.g.h });
@@ -246,8 +260,7 @@ function convert(pkg, kind, o) {
     for (const u of units) {
       const m = cutLead(u.p, NUM_RE);
       const num = u.n || (m ? digits(m[1] || m[2]) : 0) || (rows.length ? rows[rows.length - 1].num + 1 : n0 + 1);
-      const isAr = ar(u) || !paraTxt(u.p).trim();
-      rows.push({ num, u, paras: reP(u.p, numPPr(num, isAr)), pics: [], math: u.math });
+      rows.push({ num, u, paras: reP(u.p, numPPr(num, rtl)), pics: [], math: u.math });
     }
     // each picture beside the statement whose box is nearest in height
     for (const p of pics) {
@@ -256,7 +269,7 @@ function convert(pkg, kind, o) {
       for (const r of rows) { const g = r.u.t.g, d = cy < g.y ? g.y - cy : cy > g.y + g.h ? cy - g.y - g.h : 0; if (d < bd) { bd = d; best = r; } }
       if (best) { best.pics.push(picOf(p)); taken.push(p); }
     }
-    tbl = tfTable(W, top, { rtl, rtlText: !rows.length || rows.some(r => ar(r.u)), rows });
+    tbl = tfTable(W, top, { rtl, ar, rows });
     tbl.math = rows.some(r => r.math);
     tbl.count = rows.length;
   } else {
@@ -266,13 +279,13 @@ function convert(pkg, kind, o) {
     if (first < 0) { const b0 = units[0].t; first = units.findIndex(u => u.t !== b0); if (first < 0) first = units.length > 1 ? 1 : units.length; }
     if (first === 0) first = units.length > 1 && !LET_RE.test(paraTxt(units[0].p)) ? 1 : 0;
     const stemU = units.slice(0, first), choiceU = units.slice(first);
-    const stemAr = stemU.some(ar) || !stemU.length;
+    const stemAr = rtl;
     let num = 0;
     const stem = stemU.map((u, k) => {
       if (k === 0) { const m = cutLead(u.p, NUM_RE); num = u.n || (m ? digits(m[1] || m[2]) : 0) || n0 + 1; return reP(u.p, numPPr(num, stemAr)); }
       return reP(u.p, contPPr(stemAr));
     }).join('') || '<a:p>' + numPPr(n0 + 1, true) + endX(true) + '</a:p>';
-    const choices = choiceU.map((u, k) => { cutLead(u.p, LET_RE); return reP(u.p, choicePPr(k, rtl)); });
+    const choices = choiceU.map((u, k) => { cutLead(u.p, LET_RE); return reP(u.p, choicePPr(k, rtl, ar)); });
     // pictures: under the question's text, side by side, with no written choices → the choices; otherwise beside the question
     const stemBottom = stemU.length ? Math.max(...stemU.map(u => u.t.g.y + u.t.g.h)) : minY;
     const low = pics.filter(p => p.g.y + p.g.h / 2 > stemBottom);
@@ -280,10 +293,10 @@ function convert(pkg, kind, o) {
     if (!choiceU.length && low.length >= 2) {
       const lp = [...low].sort((a, b) => rtl ? b.g.x - a.g.x : a.g.x - b.g.x);
       choicePics = lp.map(picOf); stemPics = pics.filter(p => !low.includes(p)).map(picOf);
-      while (choices.length < lp.length) choices.push('<a:p>' + choicePPr(choices.length, rtl) + endX(rtl) + '</a:p>');
+      while (choices.length < lp.length) choices.push('<a:p>' + choicePPr(choices.length, rtl, ar) + endX(rtl) + '</a:p>');
     }
     taken = pics.slice();
-    tbl = mcqTable(W, top, { rtl, rtlText: stemAr, stem, choices, stemPics, choicePics });
+    tbl = mcqTable(W, top, { rtl, ar, stem, choices, stemPics, choicePics });
     tbl.math = units.some(u => u.math);
     tbl.count = 1;
   }
@@ -291,7 +304,7 @@ function convert(pkg, kind, o) {
   const gone = [...drop, ...texts, ...empties];
   for (const t of gone) t.el.parentNode.removeChild(t.el);
   for (const pa of tbl.picAt) setXY(pa.p.t.el, pa.x, pa.y);
-  return Object.assign(finish(pkg, doc, tbl, taken.map(p => p.el), { top, rtl }), { count: tbl.count, kind });
+  return Object.assign(finish(pkg, doc, tbl, taken.map(p => p.el), { top, rtl, ar }), { count: tbl.count, kind });
 }
 const paraTxtAll = tb => kids(tb, 'p', 'a').map(paraTxt).join('\n');
 function setXY(el, x, y) {
@@ -331,7 +344,7 @@ function finish(pkg, doc, t, keep, o) {
   const all = U.topItems(doc);
   const idx = el => all.indexOf(el);
   UR.markNames(doc);
-  return { xml: UR.serialize(doc), table: idx(tEl), circles: cEls.map(idx), pics: keep.map(idx), rowsH: t.rowsH, h: t.h, top: o.top, rtl: o.rtl,
+  return { xml: UR.serialize(doc), table: idx(tEl), circles: cEls.map(idx), pics: keep.map(idx), rowsH: t.rowsH, h: t.h, top: o.top, rtl: o.rtl, ar: o.ar,
     fits: o.top + t.h <= pkg.slideH - UR.FOOT };
 }
 

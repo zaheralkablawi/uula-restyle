@@ -620,8 +620,8 @@ function dirSeg() {
   const ic = { auto: '<svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.5l1.3 3.2 3.2 1.3-3.2 1.3L8 11.5 6.7 8.3 3.5 7l3.2-1.3z"/></svg>',
     rtl: '<svg viewBox="0 0 18 14" width="17" height="13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="14" cy="7" r="3"/><path d="M9 7H2M4.5 4.5L2 7l2.5 2.5"/></svg>',
     ltr: '<svg viewBox="0 0 18 14" width="17" height="13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="4" cy="7" r="3"/><path d="M9 7h7M13.5 4.5L16 7l-2.5 2.5"/></svg>' };
-  const tip = { auto: ['اتجاه الخيارات تلقائي: سؤال عربي ← الخيارات من اليمين، سؤال إنجليزي → من اليسار', 'Options direction automatic: Arabic question → from the right, English question → from the left'],
-    rtl: ['الخيارات من اليمين إلى اليسار: ⓐ في اليمين', 'Options right-to-left: ⓐ on the right'], ltr: ['الخيارات من اليسار إلى اليمين: ⓐ في اليسار (كالإنجليزي)', 'Options left-to-right: ⓐ on the left (as in English)'] };
+  const tip = { auto: ['الاتجاه تلقائي: نص عربي ← من اليمين، إنجليزي ← من اليسار', 'Direction automatic: Arabic text → from the right, English → from the left'],
+    rtl: ['من اليمين: السؤال يمينًا والحرفان يسارًا', 'From the right: question on the right, letters on the left'], ltr: ['من اليسار: السؤال يسارًا والحرفان يمينًا', 'From the left: question on the left, letters on the right'] };
   for (const v of ['auto', 'rtl', 'ltr']) {
     const b = document.createElement('button'); b.type = 'button'; b.dataset.v = v; b.title = L(tip[v][0], tip[v][1]);
     b.setAttribute('aria-pressed', String(v === mcqDir)); b.innerHTML = ic[v]; d.appendChild(b);
@@ -630,9 +630,27 @@ function dirSeg() {
     e.stopPropagation(); const b = e.target.closest('button'); if (!b) return;
     setMcqDir(b.dataset.v, true);
     // options selected on the slide: they turn to this direction now (the same button for inserting and for formatting)
-    if (b.dataset.v !== 'auto') { await selCheck(); if (selNow) flipSelected(b.dataset.v); }
   });
   return d;
+}
+// the letters of the objective tables: auto (as the booklet) / Arabic أ ب ج د / Latin a b c d — apart from the direction
+let objLet = 'auto';
+function letSeg() {
+  const d = document.createElement('div'); d.className = 'seg seg3 icoseg dirseg letseg';
+  const ic = { auto: '<svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.5l1.3 3.2 3.2 1.3-3.2 1.3L8 11.5 6.7 8.3 3.5 7l3.2-1.3z"/></svg>',
+    ar: '<b style="font-size:13px;font-weight:600">أ</b>', lat: '<b style="font-size:13px;font-weight:600">a</b>' };
+  const tip = { auto: ['حروف الخيارات تلقائي حسب المذكرة', 'Option letters automatic, as the booklet'], ar: ['حروف عربية: أ ب ج د', 'Arabic letters: أ ب ج د'], lat: ['حروف إنجليزية: a b c d', 'English letters: a b c d'] };
+  for (const v of ['auto', 'ar', 'lat']) {
+    const b = document.createElement('button'); b.type = 'button'; b.dataset.v = v; b.title = L(tip[v][0], tip[v][1]);
+    b.setAttribute('aria-pressed', String(v === objLet)); b.innerHTML = ic[v]; d.appendChild(b);
+  }
+  d.addEventListener('click', e => { e.stopPropagation(); const b = e.target.closest('button'); if (b) setObjLet(b.dataset.v, true); });
+  return d;
+}
+function setObjLet(v, store) {
+  objLet = v;
+  document.querySelectorAll('.letseg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === v)));
+  if (store) { const st = docSettings(); if (st) { st.set('urObjLet', v); st.saveAsync(); } }
 }
 // «ⓐ ⓑ»: the answer circles as text — two text boxes «ⓐ» and «ⓑ», as far apart as four spaces. Nothing selected: inserted under the
 // last object; drawn shapes selected: replaced by it in their place (one box per line of shapes)
@@ -772,14 +790,14 @@ async function objPress(kind) {
     const pv = needPrev ? await lastNumPrev(slideId) : { n: 0, xml: '' };
     let r;
     if (marked) {
-      r = UOBJ.convert(pkg, kind, { dir: mcqDir, prevNum: pv.n, prevXml: pv.xml });
+      r = UOBJ.convert(pkg, kind, { dir: mcqDir, letters: objLet, prevNum: pv.n, prevXml: pv.xml });
       if (!r.count) {
         await clearSel(slideId); slideId = null;
         say(r.why === 'table' ? L('هذا جدول بالفعل: حدّد مربعات النص (السؤال والخيارات أو العبارات).', 'That is a table already: select the text boxes (question and options, or statements).')
           : L('حدّد ' + (kind === 'tf' ? 'العبارات' : 'السؤال وخياراته') + ' أولًا', 'Select the ' + (kind === 'tf' ? 'statements' : 'question and its options') + ' first') + ' !');
         return;
       }
-    } else r = UOBJ.insert(pkg, kind, { dir: mcqDir, prevNum: pv.n, prevXml: pv.xml });
+    } else r = UOBJ.insert(pkg, kind, { dir: mcqDir, letters: objLet, prevNum: pv.n, prevXml: pv.xml });
     const newId = await insertAfter(await UR.buildPackage(pkg, r.xml, null), slideId);
     await deleteSlide(slideId); slideId = null;
     let over = false;
@@ -806,7 +824,7 @@ async function objPress(kind) {
       try { ctx.presentation.slides.getItem(newId).setSelectedShapes([t.id]); await ctx.sync(); } catch (e) {}
     });
     await unmark(newId);
-    const look = r.rtl ? L(' (حروف أ ب)', ' (letters أ ب)') : L(' (حروف a b)', ' (letters a b)');
+    const look = (r.ar ? L(' (حروف أ ب', ' (letters أ ب') : L(' (حروف a b', ' (letters a b')) + (r.rtl ? L('، من اليمين)', ', from the right)') : L('، من اليسار)', ', from the left)'));
     say((marked ? L('حُوِّل المحدد إلى ' + nm, 'The selection became a ' + nm) : L('تمت إضافة ' + nm + ' في الأسفل', 'A ' + nm + ' was added at the bottom')) + look
       + (over ? L('، لكنه تجاوز أسفل الصفحة.', ', but it goes past the bottom of the page.') : '.'));
   } catch (e) { if (slideId && marked) await clearSel(slideId); say(L('تعذّر: ', 'Could not: ') + errText(e)); }
@@ -925,6 +943,7 @@ function buildRoleList() {
         const tg = document.createElement('div'); tg.className = 'tgrid';
         r.items.forEach(it => tg.appendChild(mergedBtn(it)));
         if (r.dir) tg.appendChild(dirSeg());
+        if (r.letters) tg.appendChild(letSeg());
         row.appendChild(lab); row.appendChild(tg); grid.appendChild(row);
       }
     }
@@ -954,12 +973,9 @@ const MERGED = [
       { id: 'qqr', ar: 'سؤال مع QR', en: 'Question + QR', col: 'FF0000', tpl: 'qqr' },
       { id: 'answer', ar: 'حل السؤال', en: 'Solution', col: '1F71DE', role: 'answer', tpl: 'answer' },
       { id: 'graph', ar: 'حل بياني', en: 'Graph solution', col: 'A0A8B4', role: 'graph' }] },
-    { label: 'اختياري', le: 'Choice', dir: true, items: [
-      { id: 'mcq', ar: 'خيارات أفقية', en: 'Options in a row', col: 'FF0000', role: 'choice', tpl: 'mcq' },
-      { id: 'mcqV', ar: 'خيارات عمودية', en: 'Options in a column', col: 'FF0000', tpl: 'mcqV' },
-      { id: 'correct', ar: 'الخيار الصحيح', en: 'Correct choice', col: '2070DF', role: 'correct' },
-      { id: 'ab', ar: 'ⓐ ⓑ', en: 'ⓐ ⓑ circles', col: 'FFFFFF' }] },
-    { label: 'موضوعي', le: 'Objective', items: [
+    // (the old option buttons — options in a row / in a column, correct choice, ⓐ ⓑ — were removed: the tables replace them;
+    // «الخيار الصحيح» stays in the Solutions tab)
+    { label: 'موضوعي', le: 'Objective', dir: true, letters: true, items: [
       { id: 'tfTable', ar: 'صح وخطأ', en: 'True / false', col: 'FF0000' },
       { id: 'mcqTable', ar: 'اختيار بجدول', en: 'Choice table', col: 'FF0000' }] }] },
   { g: 'إطارات', ge: 'Frames', items: [
@@ -2390,6 +2406,7 @@ ready.then(info => {
   if (s) {
     const st = s.get('urNumStart'); if (st) $('numStart').value = st;
     const md = s.get('urMcqDir'); if (md) setMcqDir(md);
+    const ol = s.get('urObjLet'); if (ol) setObjLet(ol);
     const on = s.get('urNum'); if (on === false) $('numChk').checked = false;
   }
   $('numRow').style.opacity = $('numChk').checked ? '' : '.5';

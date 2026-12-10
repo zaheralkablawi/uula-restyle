@@ -3091,26 +3091,46 @@ function tfTable(W, y, st) {
   return { xml: frameX('UULA True False Table', M, y, ws, trs, h, false), h, rowsH, picAt, circles: [] };
 }
 // st: { stem (paras with number), choices: [paras], stemPics, choicePics, rtl }
+// st.grid (optional): the choice rows as they lie on the slide, each a list of cells from left to right { paras, k (letter) };
+// without it the choices make one row, from the right (rtl) or from the left (ltr)
 function mcqTable(W, y, st) {
-  const CW = W - 2 * M, n = Math.max(2, st.choices.length);
+  const CW = W - 2 * M;
+  let grid = st.grid;
+  if (!grid) {
+    const n = Math.max(2, st.choices.length);
+    grid = [Array.from({ length: n }, (_, i) => { const k = st.rtl ? n - 1 - i : i; const ch = st.choices[k]; return { k, paras: ch ? ch.paras : null, rtl: ch ? ch.rtl : st.rtl, pic: st.choicePics[k] || null }; })];
+  }
+  const n = Math.max(...grid.map(r => r.length));
   const ws = widths(CW, Array(n).fill(1 / n)), cw = ws[0];
   const picW = st.stemPics.reduce((s, p) => s + p.w + PAD, 0);
   const h0 = Math.max(ROWH, textH(st.stem, CW - 144000 - picW), ...st.stemPics.map(p => p.h + 2 * PAD));
-  const h1 = Math.max(CHOICE_H, ...st.choices.map(p => textH(p, cw - 144000 - (st.ar ? 180000 : 171450))), ...st.choicePics.map(p => p ? p.h + 2 * PAD : 0));
+  const hs = grid.map(r => Math.max(CHOICE_H, ...r.map(c => c && c.paras ? textH(c.paras, cw - 144000 - (st.ar ? 180000 : 171450)) : 0), ...r.map(c => c && c.pic ? c.pic.h + 2 * PAD : 0)));
   const picAt = [], circles = [];
   let px = st.rtl ? M + PAD : M + CW - PAD;
   for (const p of st.stemPics) { if (!st.rtl) px -= p.w; picAt.push({ x: px, y: y + (h0 - p.h) / 2, p }); if (st.rtl) px += p.w + PAD; else px -= PAD; }
-  // cell k from the right (rtl) or from the left (ltr)
-  const cellX = k => st.rtl ? M + CW - ws.slice(0, k + 1).reduce((a, b) => a + b, 0) : M + ws.slice(0, k).reduce((a, b) => a + b, 0);   // equal widths: the same from either side
-  st.choicePics.forEach((p, k) => { if (!p) return; const cx = cellX(k), w = ws[k]; picAt.push({ x: st.rtl ? cx + (w - 252000 - p.w) / 2 : cx + 252000 + (w - 252000 - p.w) / 2, y: y + h0 + (h1 - p.h) / 2, p }); });
-  // Arabic letters: each in a drawn circle at the start of its cell (the right side, or the left side in left-to-right)
-  if (st.ar) for (let k = 0; k < n; k++) circles.push({ letter: ARL[k], x: st.rtl ? cellX(k) + ws[k] - 72000 - CIRC_D : cellX(k) + 72000, y: y + h0 + (h1 - CIRC_D) / 2 });
+  const cellX = i => M + ws.slice(0, i).reduce((a, b) => a + b, 0);
+  const total = h0 + hs.reduce((a, b) => a + b, 0);
+  let ry = y + h0, trs = '';
   const merged = Array.from({ length: n - 1 }, () => tcX('<a:p>' + endX(st.rtl) + '</a:p>', 'F1F1F1', { hMerge: 1 })).join('');
-  const trs = '<a:tr h="' + Math.round(h0) + '">' + tcX(st.stem, 'F1F1F1', { span: n }) + merged + '</a:tr>'
-    // the cells are written left to right (no right-to-left table: every reader shows it the same way), so in the Arabic look
-    // the first choice is the last cell
-    + '<a:tr h="' + Math.round(h1) + '">' + Array.from({ length: n }, (_, i) => { const k = st.rtl ? n - 1 - i : i; return tcX(st.choices[k] || ('<a:p>' + choicePPr(k, st.rtl, st.ar) + endX(st.rtl) + '</a:p>'), 'FFFFFF'); }).join('') + '</a:tr>';
-  return { xml: frameX('UULA Choice Table', M, y, ws, trs, h0 + h1, false), h: h0 + h1, rowsH: [h0, h1], picAt, circles };
+  trs += '<a:tr h="' + Math.round(h0) + '">' + tcX(st.stem, 'F1F1F1', { span: n }) + merged + '</a:tr>';
+  // the cells are written left to right (no right-to-left table: every reader shows it the same way)
+  grid.forEach((row, ri) => {
+    const h = hs[ri];
+    let tr = '<a:tr h="' + Math.round(h) + '">';
+    for (let i = 0; i < n; i++) {
+      const c = row[i], cx = cellX(i), w = ws[i];
+      if (!c) { tr += tcX('<a:p>' + endX(st.rtl) + '</a:p>', 'FFFFFF'); continue; }
+      // each choice reads from its own side: Arabic from the right, an equation or English from the left (as the booklets)
+      const cr = c.rtl != null ? c.rtl : st.rtl;
+      tr += tcX(c.paras || ('<a:p>' + choicePPr(c.k, cr, st.ar) + endX(cr) + '</a:p>'), 'FFFFFF');
+      if (c.pic) picAt.push({ x: cr ? cx + (w - 252000 - c.pic.w) / 2 : cx + 252000 + (w - 252000 - c.pic.w) / 2, y: ry + (h - c.pic.h) / 2, p: c.pic });
+      // Arabic letters: each in a drawn circle at the start of its cell (the right side, or the left side in left-to-right);
+      // fromBottom: where its middle is, measured from the bottom of the table (the question row may grow in PowerPoint)
+      if (st.ar) circles.push({ letter: ARL[c.k] || ARL[0], x: cr ? cx + w - 72000 - CIRC_D : cx + 72000, y: ry + (h - CIRC_D) / 2, fromBottom: (y + total) - (ry + h / 2) });
+    }
+    trs += tr + '</a:tr>'; ry += h;
+  });
+  return { xml: frameX('UULA Choice Table', M, y, ws, trs, total, false), h: total, rowsH: [h0, ...hs], picAt, circles };
 }
 
 // ---------- which look: Latin letters (ltr) or Arabic letters (rtl) ----------
@@ -3168,7 +3188,7 @@ function insert(pkg, kind, o) {
     const ph = rtl ? 'خيار' : 'Option';
     t = mcqTable(W, top, { rtl, ar, stemPics: [], choicePics: [],
       stem: '<a:p>' + numPPr(n0 + 1, rtl) + runX(rtl ? 'اكتب نص السؤال هنا؟' : 'Question', rtl) + endX(rtl) + '</a:p>',
-      choices: [0, 1, 2, 3].map(k => '<a:p>' + choicePPr(k, rtl, ar) + runX(ph, rtl) + endX(rtl) + '</a:p>') });
+      choices: [0, 1, 2, 3].map(k => ({ rtl, paras: '<a:p>' + choicePPr(k, rtl, ar) + runX(ph, rtl) + endX(rtl) + '</a:p>' })) });
   }
   return finish(pkg, doc, t, [], { top, rtl, ar });
 }
@@ -3288,7 +3308,42 @@ function convert(pkg, kind, o) {
       if (k === 0) { const m = cutLead(u.p, NUM_RE); num = u.n || (m ? digits(m[1] || m[2]) : 0) || n0 + 1; return reP(u.p, numPPr(num, stemAr)); }
       return reP(u.p, contPPr(stemAr));
     }).join('') || '<a:p>' + numPPr(n0 + 1, true) + endX(true) + '</a:p>';
-    const choices = choiceU.map((u, k) => { cutLead(u.p, LET_RE); return reP(u.p, choicePPr(k, rtl, ar)); });
+    // the letter of each choice: written before it, or a drawn circle / letter box beside it on the same line, or its place in the order
+    const letterIdx = s0 => { const m = /^[\s\u200f\u200e(]*([ⓐ-ⓩ]|[a-fA-F]|أ|ب|جـ|ج|د|هـ)/.exec(s0 || ''); if (!m) return -1; const c = m[1];
+      if (/[ⓐ-ⓩ]/.test(c)) return c.charCodeAt(0) - 0x24D0; if (/[a-fA-F]/.test(c)) return c.toLowerCase().charCodeAt(0) - 97; return { 'أ': 0, 'ب': 1, 'ج': 2, 'جـ': 2, 'د': 3, 'هـ': 4 }[c]; };
+    const marks = drop.map(t => ({ g: t.g, k: letterIdx(t.text) })).filter(m => m.k >= 0);
+    const cks = choiceU.map((u, k) => {
+      const own = LET_RE.test(paraTxt(u.p)) ? letterIdx(paraTxt(u.p)) : -1;
+      if (own >= 0) return own;
+      const g = u.t.g, near = marks.filter(m => Math.min(m.g.y + m.g.h, g.y + g.h) - Math.max(m.g.y, g.y) > Math.min(m.g.h, g.h) * 0.3)
+        .sort((a, b) => Math.abs(a.g.x + a.g.w / 2 - (g.x + (rtl ? g.w : 0))) - Math.abs(b.g.x + b.g.w / 2 - (g.x + (rtl ? g.w : 0))))[0];
+      return near ? near.k : -1;
+    });
+    const used = new Set(cks.filter(k => k >= 0));
+    let nextK = 0; const ck = cks.map(k => { if (k >= 0) return k; while (used.has(nextK)) nextK++; used.add(nextK); return nextK; });
+    const choices = choiceU.map((u, k) => { cutLead(u.p, LET_RE); const cr = paraTxt(u.p).trim() ? AR.test(paraTxt(u.p)) : rtl; return { rtl: cr, paras: reP(u.p, choicePPr(ck[k], cr, ar)) }; });
+    // choices in several lines of boxes (2 × 2 …): the table keeps them exactly as they lie on the slide
+    let grid = null;
+    const boxes = [...new Set(choiceU.map(u => u.t))];
+    if (boxes.length === choiceU.length && boxes.length >= 3) {
+      const ls = [];
+      for (const t of [...boxes].sort((a, b) => (a.g.y + a.g.h / 2) - (b.g.y + b.g.h / 2))) {
+        const ln = ls.find(l => l.some(q => Math.min(q.g.y + q.g.h, t.g.y + t.g.h) - Math.max(q.g.y, t.g.y) > Math.min(q.g.h, t.g.h) * 0.3));
+        if (ln) ln.push(t); else ls.push([t]);
+      }
+      if (ls.length >= 2 && ls.some(l => l.length >= 2)) {
+        const at = t => choiceU.findIndex(u => u.t === t);
+        grid = ls.map(l => l.sort((a, b) => a.g.x - b.g.x).map(t => ({ k: ck[at(t)], paras: choices[at(t)].paras, rtl: choices[at(t)].rtl })));
+        // a shorter line: its cells under the columns they are nearest to
+        const C = Math.max(...grid.map(r => r.length)), wide = ls.find(l => l.length === C);
+        grid = grid.map((r, ri) => {
+          if (r.length === C) return r;
+          const out = Array(C).fill(null);
+          ls[ri].forEach((t, j) => { let best = 0, bd = Infinity; wide.forEach((q, c) => { const d = Math.abs((q.g.x + q.g.w / 2) - (t.g.x + t.g.w / 2)); if (d < bd && !out[c]) { bd = d; best = c; } }); out[best] = r[j]; });
+          return out;
+        });
+      }
+    }
     // pictures: under the question's text, side by side, with no written choices → the choices; otherwise beside the question
     const stemBottom = stemU.length ? Math.max(...stemU.map(u => u.t.g.y + u.t.g.h)) : minY;
     const low = pics.filter(p => p.g.y + p.g.h / 2 > stemBottom);
@@ -3296,10 +3351,12 @@ function convert(pkg, kind, o) {
     if (!choiceU.length && low.length >= 2) {
       const lp = [...low].sort((a, b) => rtl ? b.g.x - a.g.x : a.g.x - b.g.x);
       choicePics = lp.map(picOf); stemPics = pics.filter(p => !low.includes(p)).map(picOf);
-      while (choices.length < lp.length) choices.push('<a:p>' + choicePPr(choices.length, rtl, ar) + endX(rtl) + '</a:p>');
+      while (choices.length < lp.length) choices.push({ rtl, paras: '<a:p>' + choicePPr(choices.length, rtl, ar) + endX(rtl) + '</a:p>' });
     }
     taken = pics.slice();
-    tbl = mcqTable(W, top, { rtl, ar, stem, choices, stemPics, choicePics });
+    const byK = []; choices.forEach((c, i) => { byK[ck[i] != null ? ck[i] : i] = c; });
+    for (let k = 0; k < byK.length; k++) if (!byK[k]) byK[k] = { rtl, paras: '<a:p>' + choicePPr(k, rtl, ar) + endX(rtl) + '</a:p>' };
+    tbl = mcqTable(W, top, { rtl, ar, stem, choices: byK, stemPics, choicePics, grid });
     tbl.math = units.some(u => u.math);
     tbl.count = 1;
   }
@@ -3347,7 +3404,7 @@ function finish(pkg, doc, t, keep, o) {
   const all = U.topItems(doc);
   const idx = el => all.indexOf(el);
   UR.markNames(doc);
-  return { xml: UR.serialize(doc), table: idx(tEl), circles: cEls.map(idx), pics: keep.map(idx), rowsH: t.rowsH, h: t.h, top: o.top, rtl: o.rtl, ar: o.ar,
+  return { xml: UR.serialize(doc), table: idx(tEl), circles: cEls.map(idx), circlesFB: t.circles.map(c => c.fromBottom), pics: keep.map(idx), rowsH: t.rowsH, h: t.h, top: o.top, rtl: o.rtl, ar: o.ar,
     fits: o.top + t.h <= pkg.slideH - UR.FOOT };
 }
 
@@ -5056,8 +5113,8 @@ async function objPress(kind) {
       const tk = byIdx[r.table]; if (tk == null) return;
       const t = sh.items[tk];
       // the real height of the table (PowerPoint grows a row that needs more room): the circles stay in the middle of the options row
-      const h1 = r.rowsH[r.rowsH.length - 1] / PT, d = UOBJ.CIRC_D / PT;
-      r.circles.forEach(i => { const k = byIdx[i]; if (k != null) sh.items[k].top = t.top + t.height - h1 / 2 - d / 2; });
+      const d = UOBJ.CIRC_D / PT;
+      r.circles.forEach((i, j) => { const k = byIdx[i]; if (k != null) sh.items[k].top = t.top + t.height - (r.circlesFB[j] || 0) / PT - d / 2; });
       await ctx.sync();
       // what is under it moves down to make room (the table itself stays in its place)
       const H = pkg.slideH / PT, W = pkg.slideW / PT;

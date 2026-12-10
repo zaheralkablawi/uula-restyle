@@ -808,8 +808,8 @@ async function objPress(kind) {
       const tk = byIdx[r.table]; if (tk == null) return;
       const t = sh.items[tk];
       // the real height of the table (PowerPoint grows a row that needs more room): the circles stay in the middle of the options row
-      const h1 = r.rowsH[r.rowsH.length - 1] / PT, d = UOBJ.CIRC_D / PT;
-      r.circles.forEach(i => { const k = byIdx[i]; if (k != null) sh.items[k].top = t.top + t.height - h1 / 2 - d / 2; });
+      const d = UOBJ.CIRC_D / PT;
+      r.circles.forEach((i, j) => { const k = byIdx[i]; if (k != null) sh.items[k].top = t.top + t.height - (r.circlesFB[j] || 0) / PT - d / 2; });
       await ctx.sync();
       // what is under it moves down to make room (the table itself stays in its place)
       const H = pkg.slideH / PT, W = pkg.slideW / PT;

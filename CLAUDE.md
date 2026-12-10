@@ -97,6 +97,7 @@ git add -A && git commit -m "…" && git pull --rebase && git push
    node tests/spacing.js tests/fixtures/blank_uula.pptx /tmp/out                      # ↕ مرتين ثم التوزيع
    node tests/objective.js tests/fixtures/objective.pptx /tmp/out mcqTable auto @QStem @QPic @QCh   # جدول الاختيار من المحدد (عربي)
    node tests/objective.js tests/fixtures/objective.pptx /tmp/out tfTable auto @TFBox   # جدول صح وخطأ من المحدد
+   node tests/objective.js tests/fixtures/objective.pptx /tmp/out mcqTable auto,lat @GStem @GL @GC   # خيارات 2×2 بنفس ترتيبها
    node tests/objective.js tests/fixtures/objective.pptx /tmp/out mcqTable ltr,lat @LStem @LCh   # من اليسار بحروف a b ومعادلات (الاتجاه,الحروف)
    ```
    ثم افحص XML الشرائح الناتجة (`unzip -p /tmp/out/s01.pptx 'ppt/slides/*.xml'`).
@@ -227,6 +228,9 @@ git add -A && git commit -m "…" && git pull --rebase && git push
 - **التحويل من المحدد:**
   - العبارات: كل فقرة صف.
   - السؤال: الفقرات قبل أول خيار. والخيارات هي الفقرات التي تبدأ بحرف، وإلا فما بعد المربع الأول.
+  - **الخيارات في عدة أسطر من المربعات (مثل 2×2):** تبقى في الجدول بنفس ترتيبها على الشريحة تمامًا (صف لكل سطر، والخلايا من اليسار لليمين كما هي). طلب زاهر 2026-12-10.
+  - **حرف كل خيار:** المكتوب قبله، أو الدائرة/مربع الحرف بجانبه في نفس السطر، وإلا ترتيبه.
+  - **كل خيار يُقرأ من جهته:** النص العربي من اليمين، والمعادلة أو الإنجليزي من اليسار، وحرفه أو دائرته في بداية الخلية من نفس الجهة.
   - يُحذف الحرف والرقم المكتوبان في بداية النص، والدوائر والمربعات التي فيها حرف فقط.
   - الصور المحددة تدخل خلية العبارة أو السؤال في الجهة المقابلة للنص. وصور تحت السؤال جنبًا إلى جنب بلا خيارات مكتوبة تصير هي الخيارات.
   - المعادلات تبقى معادلات: الجدول داخل `mc:AlternateContent`، ونسخة Fallback بالنص العادي.

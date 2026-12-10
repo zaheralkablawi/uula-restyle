@@ -864,7 +864,9 @@ async function objPress(kind) {
         const tb = sh.items[k];
         if (y != null && Math.abs(tb.top - y) > 0.1) { const dy = y - tb.top; tb.top = y; q.pics.forEach(i => { const j = byIdx[i]; if (j != null) sh.items[j].top += dy; }); }
         q.circles.forEach((i, j) => { const c = byIdx[i]; if (c != null) sh.items[c].top = tb.top + tb.height - (q.circlesFB[j] || 0) / PT - d / 2; });
-        y = tb.top + tb.height + (r.gap || 0) / PT;
+        // the next table under this one, or under its picture when the picture beside it reaches lower
+        const bottoms = [tb.top + tb.height, ...q.pics.map(i => byIdx[i]).filter(j => j != null).map(j => sh.items[j].top + sh.items[j].height)];
+        y = Math.max(...bottoms) + (r.gap || 0) / PT;
       }
       await ctx.sync();
       // what is under it moves down to make room (the table itself stays in its place)

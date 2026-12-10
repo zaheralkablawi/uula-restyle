@@ -91,7 +91,8 @@ function tfTable(W, y, st) {
 // st.grid (optional): the choice rows as they lie on the slide, each a list of cells from left to right { paras, k (letter) };
 // without it the choices make one row, from the right (rtl) or from the left (ltr)
 function mcqTable(W, y, st) {
-  const CW = W - 2 * M;
+  // st.x0 / st.cw: a narrower table beside a picture (the picture stays where it is)
+  const X = st.x0 != null ? st.x0 : M, CW = st.cw || W - 2 * M;
   let grid = st.grid;
   if (!grid) {
     const n = Math.max(2, st.choices.length);
@@ -103,9 +104,9 @@ function mcqTable(W, y, st) {
   const h0 = Math.max(ROWH, textH(st.stem, CW - 182880 - picW), ...st.stemPics.map(p => p.h + 2 * PAD));
   const hs = grid.map(r => Math.max(CHOICE_H, ...r.map(c => c && c.paras ? textH(c.paras, cw - 182880 - (st.ar ? 180000 : 171450)) : 0), ...r.map(c => c && c.pic ? c.pic.h + 2 * PAD : 0)));
   const picAt = [], circles = [];
-  let px = st.rtl ? M + PAD : M + CW - PAD;
+  let px = st.rtl ? X + PAD : X + CW - PAD;
   for (const p of st.stemPics) { if (!st.rtl) px -= p.w; picAt.push({ x: px, y: y + (h0 - p.h) / 2, p }); if (st.rtl) px += p.w + PAD; else px -= PAD; }
-  const cellX = i => M + ws.slice(0, i).reduce((a, b) => a + b, 0);
+  const cellX = i => X + ws.slice(0, i).reduce((a, b) => a + b, 0);
   const total = h0 + hs.reduce((a, b) => a + b, 0);
   let ry = y + h0, trs = '';
   const merged = Array.from({ length: n - 1 }, () => tcX('<a:p>' + endX(st.rtl) + '</a:p>', 'F1F1F1', { hMerge: 1, dm: 1 })).join('');
@@ -129,7 +130,7 @@ function mcqTable(W, y, st) {
     }
     trs += tr + '</a:tr>'; ry += h;
   });
-  return { xml: frameX('UULA Choice Table', M, y, ws, trs, total, false), h: total, rowsH: [h0, ...hs], picAt, circles };
+  return { xml: frameX('UULA Choice Table', X, y, ws, trs, total, false), h: total, rowsH: [h0, ...hs], picAt, circles };
 }
 
 // a suspended question («n. معلق», no choices): a table of one gray row, as the booklet
@@ -389,16 +390,32 @@ function convert(pkg, kind, o) {
       // pictures: under the question's text, side by side, with no written choices → the choices; otherwise beside the question
       const stemBottom = stemU.length ? Math.max(...stemU.map(u => u.t.g.y + u.t.g.h)) : minY;
       const low = pics.filter(p => p.g.y + p.g.h / 2 > stemBottom);
-      let choicePics = [], stemPics = pics.map(picOf);
+      // a picture beside the question (reaching down beside the choices, all on one side of the text): it stays where it is,
+    // and the table takes the room next to it (Zaher 2026-12-10)
+    const txL = Math.min(...units.map(u => u.t.g.x)), txR = Math.max(...units.map(u => u.t.g.x + u.t.g.w));
+    const chTop = choiceU.length ? Math.min(...choiceU.map(u => u.t.g.y)) : Infinity;
+    const side = pics.filter(p => p.g.y + p.g.h > chTop + 1 && (p.g.x + p.g.w <= txL + 2 * PT || p.g.x >= txR - 2 * PT));
+    let x0 = null, cwS = 0;
+    if (side.length) {
+      const CW0 = W - 2 * M, left = side.filter(p => p.g.x + p.g.w <= txL + 2 * PT), right = side.filter(p => !left.includes(p));
+      const a0 = left.length ? Math.max(...left.map(p => p.g.x + p.g.w)) + QGAP : M, a1 = right.length ? Math.min(...right.map(p => p.g.x)) - QGAP : M + CW0;
+      if (a1 - a0 > CW0 * 0.35) { x0 = Math.round(a0); cwS = Math.round(a1 - a0); } else side.length = 0;
+    }
+    pics = pics.filter(p => !side.includes(p));
+    let choicePics = [], stemPics = pics.map(picOf);
       if (!choiceU.length && low.length >= 2) {
         const lp = [...low].sort((a, b) => rtl ? b.g.x - a.g.x : a.g.x - b.g.x);
         choicePics = lp.map(picOf); stemPics = pics.filter(p => !low.includes(p)).map(picOf);
         while (choices.length < lp.length) choices.push({ rtl, paras: '<a:p>' + choicePPr(choices.length, rtl, ar) + endX(rtl) + '</a:p>' });
       }
-      taken = pics.slice();
+      taken = pics.concat(side);
       const byK = []; choices.forEach((c, i) => { byK[ck[i] != null ? ck[i] : i] = c; });
       for (let k = 0; k < byK.length; k++) if (!byK[k]) byK[k] = { rtl, paras: '<a:p>' + choicePPr(k, rtl, ar) + endX(rtl) + '</a:p>' };
-      tbl = mcqTable(W, top, { rtl, ar, stem, choices: byK, stemPics, choicePics, grid });
+      // beside a picture: the table at the question's own top (not the picture's)
+    const yT = side.length ? Math.max(top, Math.min(...units.map(u => u.t.g.y))) : top;
+    tbl = mcqTable(W, yT, { rtl, ar, stem, choices: byK, stemPics, choicePics, grid, x0, cw: cwS });
+    tbl.y0 = yT;
+    tbl.sideBottom = side.length ? Math.max(...side.map(p => p.g.y + p.g.h)) : 0;
       tbl.math = units.some(u => u.math);
     tbl.count = 1;
     return { tbl, taken };
@@ -430,7 +447,7 @@ function convert(pkg, kind, o) {
       groups.forEach((g, k) => {
         const r = isPend(g) ? pend(g, y, n) : one(g, pics.filter(t => inG(t, k)), drop.filter(t => inG(t, k)), y, n);
         r.tbl.math = g.some(u => u.math);
-        parts.push(r); n = qn(g[0]) || n + 1; y += r.tbl.h + QGAP;
+        parts.push(r); n = qn(g[0]) || n + 1; y = Math.max((r.tbl.y0 != null ? r.tbl.y0 : y) + r.tbl.h, r.tbl.sideBottom || 0) + QGAP;
       });
       const gone = [...drop, ...texts, ...empties];
       for (const t of gone) t.el.parentNode.removeChild(t.el);

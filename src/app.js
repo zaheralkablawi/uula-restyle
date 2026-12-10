@@ -650,8 +650,10 @@ async function flipTablePress(dir) {
       let mark = false;
       if (!shapes.items.length || tables.length) {
         try {
-          const tr = ctx.presentation.getSelectedTextRange(); tr.load('text'); await ctx.sync();
-          if (tr && !tr.isNullObject) { tr.text = (tr.text || '') + UOBJ.MARKC; await ctx.sync(); mark = true; }
+          // only a bare cursor (nothing selected in the text): writing into a selected range would replace it — with the
+          // whole table selected that emptied every cell, equations included (Zaher 2026-12-10)
+          const tr = ctx.presentation.getSelectedTextRange(); tr.load('text,length'); await ctx.sync();
+          if (tr && !tr.isNullObject && !(tr.text || '').length) { tr.text = UOBJ.MARKC; await ctx.sync(); mark = true; }
         } catch (e) {}
       }
       if (!tables.length && !mark) return null;

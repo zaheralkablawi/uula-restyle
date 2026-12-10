@@ -584,7 +584,12 @@ function flip(pkg, dir) {
     for (const [ci0, c] of cores.entries()) {
       const tbl = desc(c, 'a', 'tbl')[0], rows = kids(tbl, 'tr', 'a');
       for (const t of U.desc(tbl, 'a', 't')) if (t.textContent.includes(MARKC)) t.textContent = t.textContent.split(MARKC).join('');
-      const setDir = tc => { for (const pp of desc(tc, 'a', 'pPr')) { if (pp.getAttribute('algn') !== 'ctr') pp.setAttribute('algn', rtl ? 'r' : 'l'); pp.setAttribute('rtl', rtl ? '1' : '0'); } };
+      // each paragraph reads from the side of its own text (Arabic from the right, an equation or Latin text from the left),
+      // as when converting: flipping changes the order of the cells, never an Arabic question into left-to-right
+      const setDir = tc => { for (const p of desc(tc, 'a', 'p')) { const pp = kid(p, 'pPr', 'a'); if (!pp) continue;
+        const own = desc(p, 'a', 't').filter(t => !inMath(t)).map(t => t.textContent).join('');
+        const r = own.trim() ? AR.test(own) : rtl;
+        if (pp.getAttribute('algn') !== 'ctr') pp.setAttribute('algn', r ? 'r' : 'l'); pp.setAttribute('rtl', r ? '1' : '0'); } };
       if (isTF) {
         // letters on the left (rtl) or on the right (ltr); statement on the other side
         const grid = kid(tbl, 'tblGrid', 'a'), gc = kids(grid, 'gridCol', 'a');

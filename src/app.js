@@ -629,9 +629,57 @@ function dirSeg() {
   d.addEventListener('click', async e => {
     e.stopPropagation(); const b = e.target.closest('button'); if (!b) return;
     setMcqDir(b.dataset.v, true);
+    // an objective table selected (or the cursor in one of its rows): it turns to this direction now
+    if (b.dataset.v !== 'auto') flipTablePress(b.dataset.v);
     // options selected on the slide: they turn to this direction now (the same button for inserting and for formatting)
   });
   return d;
+}
+// flip an objective table: the whole table when it is selected, only the row of the cursor when typing in a choice row
+async function flipTablePress(dir) {
+  if (busy || !supported || isWord) return;
+  busy = true; lock();
+  let slideId = null;
+  try {
+    const st = await run(async ctx => {
+      const slides = ctx.presentation.getSelectedSlides(); slides.load('items/id');
+      const shapes = ctx.presentation.getSelectedShapes(); shapes.load('items/name,items/type'); await ctx.sync();
+      if (!slides.items.length) return null;
+      const tables = shapes.items.filter(x => x.type === 'Table');
+      // the cursor inside a cell: a hidden mark after the selected text tells which row it is in
+      let mark = false;
+      if (!shapes.items.length || tables.length) {
+        try {
+          const tr = ctx.presentation.getSelectedTextRange(); tr.load('text'); await ctx.sync();
+          if (tr && !tr.isNullObject) { tr.text = (tr.text || '') + UOBJ.MARKC; await ctx.sync(); mark = true; }
+        } catch (e) {}
+      }
+      if (!tables.length && !mark) return null;
+      tables.forEach(x => { x.name = (x.name || '').replace(/ #ursel$/, '') + ' #ursel'; });
+      // with the cursor in a row, only that row: the table itself is not «selected»
+      if (mark) tables.forEach(x => { x.name = x.name.replace(/ #ursel$/, ''); });
+      await ctx.sync();
+      return { id: slides.items[0].id };
+    }).catch(() => null);
+    if (!st) return;
+    slideId = st.id;
+    await snapOp([slideId]);
+    const pkg = await UR.openPackage(await exportSlide(slideId));
+    const r = UOBJ.flip(pkg, dir);
+    if (!r.count) { await clearSel(slideId); slideId = null; return; }
+    const newId = await insertAfter(await UR.buildPackage(pkg, r.xml, null), slideId);
+    await deleteSlide(slideId); slideId = null;
+    await run(async ctx => {
+      ctx.presentation.setSelectedSlides([newId]); await ctx.sync();
+      const sh = ctx.presentation.slides.getItem(newId).shapes; sh.load('items/id,items/name'); await ctx.sync();
+      const ids = sh.items.filter(x => r.tables.some(i => new RegExp(' #ur' + i + '$').test(x.name || ''))).map(x => x.id);
+      sh.items.forEach(x => { if (/ #ursel$/.test(x.name || '')) x.name = x.name.replace(/ #ursel$/, ''); }); await ctx.sync();
+      try { ctx.presentation.slides.getItem(newId).setSelectedShapes(ids); await ctx.sync(); } catch (e) {}
+    }).catch(() => {});
+    await unmark(newId);
+    say((r.rowOnly ? L('قُلب اتجاه الصف', 'The row was flipped') : L('قُلب اتجاه الجدول', 'The table was flipped')) + (dir === 'rtl' ? L(' إلى: من اليمين لليسار.', ' to right-to-left.') : L(' إلى: من اليسار لليمين.', ' to left-to-right.')));
+  } catch (e) { if (slideId) await clearSel(slideId); say(L('تعذّر قلب الاتجاه: ', 'Could not flip: ') + errText(e)); }
+  finally { busy = false; lock(); }
 }
 // the letters of the objective tables: auto (as the booklet) / Arabic أ ب ج د / Latin a b c d — apart from the direction
 let objLet = 'auto';

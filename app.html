@@ -3408,7 +3408,120 @@ function finish(pkg, doc, t, keep, o) {
     fits: o.top + t.h <= pkg.slideH - UR.FOOT };
 }
 
-return { insert, convert, lastNum, styleOf, CIRC_D, CHOICE_H };
+// ---------- flip an objective table: right-to-left ⇄ left-to-right ----------
+// the tables marked " #ursel" (selected), or the table holding the cursor mark MARKC (a row of it, when the mark is in a
+// choice row or the question row of a choice table); dir: 'rtl' | 'ltr'. The cursor mark is removed everywhere.
+const MARKC = '⁣';
+function flip(pkg, dir) {
+  const doc = UR.parseXml(pkg.files.slide), rtl = dir === 'rtl';
+  const items = U.topItems(doc);
+  let done = 0, rowOnly = false, tblKind = '';
+  const tSel = items.filter(el => { const c = U.core(el), n = U.cnvOf(c); return c.localName === 'graphicFrame' && desc(c, 'a', 'tbl').length && n && / #ursel$/.test(n.getAttribute('name') || ''); });
+  const hasMark = el => U.desc(el, 'a', 't').some(t => t.textContent.includes(MARKC));
+  const tMark = items.filter(el => U.core(el).localName === 'graphicFrame' && hasMark(el));
+  const targets = [...new Set([...tMark, ...tSel])];
+  for (const el of targets) {
+    const cores = el.localName === 'AlternateContent' ? [...kids(el, 'Choice', 'mc'), ...kids(el, 'Fallback', 'mc')].map(c => c.firstElementChild).filter(Boolean) : [el];
+    const g = U.geomOf(el, pkg); if (!g) continue;
+    // which row holds the cursor (from the equation copy, the one PowerPoint shows)
+    const tbl0 = desc(cores[0], 'a', 'tbl')[0];
+    const rows0 = kids(tbl0, 'tr', 'a');
+    const markRow = rows0.findIndex(tr => U.desc(tr, 'a', 't').some(t => t.textContent.includes(MARKC)));
+    const isChoice = rows0.length >= 2 && !!kids(rows0[0], 'tc', 'a')[0] && !!kids(rows0[0], 'tc', 'a')[0].getAttribute('gridSpan');
+    const isTF = !isChoice && kids(kid(tbl0, 'tblGrid', 'a'), 'gridCol', 'a').length === 3;
+    if (!isChoice && !isTF) continue;
+    tblKind = isChoice ? 'mcq' : 'tf';
+    const only = isChoice && markRow >= 0 && !tSel.includes(el) ? markRow : -1;
+    if (only >= 0) rowOnly = true;
+    // the drawn letter circles over the choice rows, in bands (one band per choice row, top-down)
+    const nCol = kids(kid(tbl0, 'tblGrid', 'a'), 'gridCol', 'a').length, cw = g.w / nCol;
+    const circles = !isChoice ? [] : items.filter(o => { const cn = U.cnvOf(U.core(o)); return cn && /^UULA Choice Circle/.test(cn.getAttribute('name') || ''); })
+      .map(o => ({ o, g: U.geomOf(o, pkg), k: ARL.indexOf(U.desc(U.core(o), 'a', 't').map(t => t.textContent).join('').trim()) }))
+      .filter(x => x.g && x.g.x >= g.x - CIRC_D && x.g.x <= g.x + g.w && x.g.y >= g.y && x.g.y <= g.y + g.h + CIRC_D);
+    const bands = [];
+    for (const ci of circles.sort((a, b) => a.g.y - b.g.y)) { const bb = bands.find(x => Math.abs(x[0].g.y - ci.g.y) < CIRC_D); if (bb) bb.push(ci); else bands.push([ci]); }
+    bands.forEach(bb => bb.forEach(ci => { ci.i = Math.min(nCol - 1, Math.max(0, Math.floor((ci.g.x + CIRC_D / 2 - g.x) / cw))); }));
+    // is a choice row read from the right now? its letters: ⓐ… bullets of the cells, or its circles; else its paragraphs
+    const rowRtl = (tcs, band) => {
+      const k = tcs.map(tc => { const bc = desc(tc, 'a', 'buChar')[0]; const ch = bc ? bc.getAttribute('char') : ''; return /[ⓐ-ⓩ]/.test(ch) ? ch.charCodeAt(0) - 0x24D0 : -1; });
+      if (band) band.forEach(ci => { if (ci.k >= 0) k[ci.i] = ci.k; });
+      const known = k.map((v, i) => [i, v]).filter(x => x[1] >= 0);
+      if (known.length >= 2) return known[0][1] > known[known.length - 1][1];
+      return cellDir(tcs);
+    };
+    const flipped = {};
+    for (const [ci0, c] of cores.entries()) {
+      const tbl = desc(c, 'a', 'tbl')[0], rows = kids(tbl, 'tr', 'a');
+      for (const t of U.desc(tbl, 'a', 't')) if (t.textContent.includes(MARKC)) t.textContent = t.textContent.split(MARKC).join('');
+      const setDir = tc => { for (const pp of desc(tc, 'a', 'pPr')) { if (pp.getAttribute('algn') !== 'ctr') pp.setAttribute('algn', rtl ? 'r' : 'l'); pp.setAttribute('rtl', rtl ? '1' : '0'); } };
+      if (isTF) {
+        // letters on the left (rtl) or on the right (ltr); statement on the other side
+        const grid = kid(tbl, 'tblGrid', 'a'), gc = kids(grid, 'gridCol', 'a');
+        const txt = x => U.desc(x, 'a', 't').map(t => t.textContent).join('').trim();
+        const isLet = tc => /^(a|b|أ|ب)$/.test(txt(tc));
+        const firstIsStmt = !isLet(kids(rows[0], 'tc', 'a')[0]);
+        if (firstIsStmt !== !rtl) [...gc].reverse().forEach(x => grid.appendChild(x));
+        for (const tr of rows) {
+          const tcs = kids(tr, 'tc', 'a'), st = tcs.find(x => !isLet(x)), ls = tcs.filter(isLet);
+          const first = ls.find(x => /^(a|أ)$/.test(txt(x))), second = ls.find(x => x !== first);
+          // a then b in the reading order: rtl → b | a | statement (Arabic) or a | b | statement (Latin, as the booklet); ltr → statement | a | b
+          const ar = /أ|ب/.test(ls.map(txt).join(''));
+          const order = rtl ? (ar ? [second, first, st] : [first, second, st]) : [st, first, second];
+          order.filter(Boolean).forEach(x => tr.appendChild(x));
+          if (st) setDir(st);
+        }
+      } else {
+        rows.forEach((tr, ri) => {
+          if (only >= 0 && ri !== only) return;
+          const tcs = kids(tr, 'tc', 'a');
+          if (ri === 0) { setDir(tcs[0]); return; }
+          // the choices: from the right (rtl) or from the left (ltr), each paragraph from that side
+          const rev = ci0 === 0 ? (flipped[ri] = rowRtl(tcs, bands[ri - 1]) !== rtl) : flipped[ri];
+          if (rev) tcs.slice().reverse().forEach(x => tr.appendChild(x));
+          tcs.forEach(setDir);
+        });
+      }
+    }
+    // pictures lying on the table (a figure beside the question or the statement): mirrored to the other side of the table
+    if (only < 0 || only === 0) {
+      const rows0H = rows0.map(tr => +tr.getAttribute('h') || 0);
+      for (const o of items) {
+        if (o === el || targets.includes(o)) continue;
+        const oc = U.core(o), cn = U.cnvOf(oc), nm = cn ? cn.getAttribute('name') || '' : '';
+        if (/^UULA Choice Circle/.test(nm) || !['pic', 'grpSp', 'sp'].includes(oc.localName) || (oc.localName === 'sp' && !kid(oc, 'blipFill', 'p') && desc(oc, 'a', 't').length)) continue;
+        const og = U.geomOf(o, pkg); if (!og) continue;
+        const cx = og.x + og.w / 2, cy = og.y + og.h / 2;
+        if (cx < g.x || cx > g.x + g.w || cy < g.y || cy > g.y + g.h) continue;
+        if (only === 0 && cy > g.y + rows0H[0] * 1.5) continue;
+        const want = rtl ? cx < g.x + g.w / 2 : cx > g.x + g.w / 2;      // already on the side away from the text
+        if (!want) setXY(o, g.x + g.w - (og.x - g.x) - og.w, og.y);
+      }
+    }
+    // the circles follow their cells, to the start of each cell
+    bands.forEach((bb, bi) => {
+      const ri = bi + 1;
+      if (only >= 0 && ri !== only) return;
+      for (const ci of bb) {
+        const j = flipped[ri] ? nCol - 1 - ci.i : ci.i, cx = g.x + j * cw;
+        setXY(ci.o, rtl ? cx + cw - 72000 - CIRC_D : cx + 72000, ci.g.y);
+      }
+    });
+    done++;
+  }
+  // a cursor mark left in any other object
+  for (const n of desc(doc, 'p', 'cNvPr')) { const v = n.getAttribute('name') || ''; if (/ #ursel$/.test(v)) n.setAttribute('name', v.replace(/ #ursel$/, '')); }
+  for (const t of U.desc(doc, 'a', 't')) if (t.textContent.includes(MARKC)) t.textContent = t.textContent.split(MARKC).join('');
+  UR.markNames(doc);
+  const tIdx = targets.map(el => U.topItems(doc).indexOf(el));
+  return { xml: UR.serialize(doc), count: done, rowOnly, kind: tblKind, tables: tIdx };
+}
+// the side a choice row reads from now: the first cell's paragraph direction
+function cellDir(tcs) {
+  const pp = tcs.map(tc => desc(tc, 'a', 'pPr')[0]).find(Boolean);
+  return pp ? pp.getAttribute('rtl') === '1' : false;
+}
+
+return { insert, convert, flip, MARKC, lastNum, styleOf, CIRC_D, CHOICE_H };
 })();
 if (typeof module !== 'undefined') module.exports = UOBJ;
 </script>
@@ -4934,9 +5047,57 @@ function dirSeg() {
   d.addEventListener('click', async e => {
     e.stopPropagation(); const b = e.target.closest('button'); if (!b) return;
     setMcqDir(b.dataset.v, true);
+    // an objective table selected (or the cursor in one of its rows): it turns to this direction now
+    if (b.dataset.v !== 'auto') flipTablePress(b.dataset.v);
     // options selected on the slide: they turn to this direction now (the same button for inserting and for formatting)
   });
   return d;
+}
+// flip an objective table: the whole table when it is selected, only the row of the cursor when typing in a choice row
+async function flipTablePress(dir) {
+  if (busy || !supported || isWord) return;
+  busy = true; lock();
+  let slideId = null;
+  try {
+    const st = await run(async ctx => {
+      const slides = ctx.presentation.getSelectedSlides(); slides.load('items/id');
+      const shapes = ctx.presentation.getSelectedShapes(); shapes.load('items/name,items/type'); await ctx.sync();
+      if (!slides.items.length) return null;
+      const tables = shapes.items.filter(x => x.type === 'Table');
+      // the cursor inside a cell: a hidden mark after the selected text tells which row it is in
+      let mark = false;
+      if (!shapes.items.length || tables.length) {
+        try {
+          const tr = ctx.presentation.getSelectedTextRange(); tr.load('text'); await ctx.sync();
+          if (tr && !tr.isNullObject) { tr.text = (tr.text || '') + UOBJ.MARKC; await ctx.sync(); mark = true; }
+        } catch (e) {}
+      }
+      if (!tables.length && !mark) return null;
+      tables.forEach(x => { x.name = (x.name || '').replace(/ #ursel$/, '') + ' #ursel'; });
+      // with the cursor in a row, only that row: the table itself is not «selected»
+      if (mark) tables.forEach(x => { x.name = x.name.replace(/ #ursel$/, ''); });
+      await ctx.sync();
+      return { id: slides.items[0].id };
+    }).catch(() => null);
+    if (!st) return;
+    slideId = st.id;
+    await snapOp([slideId]);
+    const pkg = await UR.openPackage(await exportSlide(slideId));
+    const r = UOBJ.flip(pkg, dir);
+    if (!r.count) { await clearSel(slideId); slideId = null; return; }
+    const newId = await insertAfter(await UR.buildPackage(pkg, r.xml, null), slideId);
+    await deleteSlide(slideId); slideId = null;
+    await run(async ctx => {
+      ctx.presentation.setSelectedSlides([newId]); await ctx.sync();
+      const sh = ctx.presentation.slides.getItem(newId).shapes; sh.load('items/id,items/name'); await ctx.sync();
+      const ids = sh.items.filter(x => r.tables.some(i => new RegExp(' #ur' + i + '$').test(x.name || ''))).map(x => x.id);
+      sh.items.forEach(x => { if (/ #ursel$/.test(x.name || '')) x.name = x.name.replace(/ #ursel$/, ''); }); await ctx.sync();
+      try { ctx.presentation.slides.getItem(newId).setSelectedShapes(ids); await ctx.sync(); } catch (e) {}
+    }).catch(() => {});
+    await unmark(newId);
+    say((r.rowOnly ? L('قُلب اتجاه الصف', 'The row was flipped') : L('قُلب اتجاه الجدول', 'The table was flipped')) + (dir === 'rtl' ? L(' إلى: من اليمين لليسار.', ' to right-to-left.') : L(' إلى: من اليسار لليمين.', ' to left-to-right.')));
+  } catch (e) { if (slideId) await clearSel(slideId); say(L('تعذّر قلب الاتجاه: ', 'Could not flip: ') + errText(e)); }
+  finally { busy = false; lock(); }
 }
 // the letters of the objective tables: auto (as the booklet) / Arabic أ ب ج د / Latin a b c d — apart from the direction
 let objLet = 'auto';

@@ -316,7 +316,8 @@ const kid = (el, ln, ns) => kids(el, ln, ns)[0] || null;
 const desc = (el, ns, ln) => el ? [...el.getElementsByTagNameNS(NS[ns], ln)] : [];
 const mk = (doc, ns, ln) => doc.createElementNS(NS[ns], ns + ':' + ln);
 const parseXml = s => new DOMParser().parseFromString(s, 'application/xml');
-const serialize = d => new XMLSerializer().serializeToString(d);
+// (data-ur-sol marks an answer cell while converting; it is not OOXML, so it never leaves the engine)
+const serialize = d => new XMLSerializer().serializeToString(d).replace(/ data-ur-sol="1"/g, "");
 const XMLNS = 'xmlns:a="' + NS.a + '" xmlns:p="' + NS.p + '" xmlns:r="' + NS.r + '" xmlns:m="' + NS.m + '"';
 function frag(doc, xml) {
   const w = parseXml('<w ' + XMLNS + '>' + xml + '</w>');
@@ -1078,7 +1079,7 @@ function styleTable(it, ctx, W) {
   const headRow = opt.head === false ? false : opt.head === true ? rows.length > 1
     : rows.length > 1 && kids(rows[0], 'tc', 'a').every(tc => cellText(tc).length <= 25 && !/[.؟?]\s*$/.test(cellText(tc)));
   rows.forEach((tr, ri) => {
-    tr.setAttribute('h', '254000');
+    tr.setAttribute('h', '255600');
     kids(tr, 'tc', 'a').forEach((tc, ci) => {
       const txt = cellText(tc);
       const head = headRow && ri === 0;
@@ -1086,17 +1087,22 @@ function styleTable(it, ctx, W) {
       if (sol) {
         const ansRow = ri > 0;
         const solCol = kids(tr, 'tc', 'a').findIndex(x => /^(الحل|الإجابة|الاجابة|السؤال)$/.test(cellText(x)));
-        fill = ri === 0 ? C.head : 'FFFFFF'; bold = ri === 0;
-        if (ci === solCol || /^(الحل|الإجابة|الاجابة|السؤال)$/.test(txt)) { fill = ri === 0 ? C.head : C.mainCol; bold = true; }
-        if (ansRow && /^[a-dA-D]$/.test(txt)) {
+        // as the booklets (2026-12): the numbers row F1F1F1 (not bold), the labels column DAE0E9 bold, the answers plain blue letters
+        fill = ri === 0 ? C.alt : 'FFFFFF'; bold = false;
+        if (ci === solCol || /^(الحل|الإجابة|الاجابة|السؤال)$/.test(txt)) { fill = C.mainCol; bold = true; }
+        else if (ansRow && txt) {
           const t = desc(tc, 'a', 't')[0];
-          t.textContent = String.fromCharCode(0x24D0 + txt.toLowerCase().charCodeAt(0) - 97);
+          const cp = txt.codePointAt(0);
+          if (t && [...txt].length === 1 && ((cp >= 0x24D0 && cp <= 0x24E9) || (cp >= 0x1F150 && cp <= 0x1F169))) {
+            for (const x of desc(tc, 'a', 't')) x.textContent = '';
+            t.textContent = String.fromCharCode(97 + (cp >= 0x1F150 ? cp - 0x1F150 : cp - 0x24D0));
+          }
           tc.setAttribute('data-ur-sol', '1');
         }
       } else if (firstColHead && ci === 0 && ri > 0) { fill = C.mainCol; bold = true; }
       let tcPr = kid(tc, 'tcPr', 'a');
       if (tcPr) tc.removeChild(tcPr);
-      tcPr = frag(doc, '<a:tcPr marL="72000" marR="72000" marT="0" marB="0" anchor="ctr">'
+      tcPr = frag(doc, '<a:tcPr ' + (sol ? '' : 'marL="72000" marR="72000" ') + 'marT="0" marB="0" anchor="ctr">'
         + ['lnL', 'lnR', 'lnT', 'lnB'].map(n => '<a:' + n + ' w="6350"><a:solidFill><a:srgbClr val="D9D9D9"/></a:solidFill></a:' + n + '>').join('')
         + '<a:solidFill><a:srgbClr val="' + fill + '"/></a:solidFill></a:tcPr>');
       tc.appendChild(tcPr);
@@ -1191,16 +1197,16 @@ function tableX(rows, W, o) {
   const CW = W - 2 * M, n = rows[0].length;
   const ws = o.widths ? o.widths.map(f => Math.round(f * CW)) : Array.from({ length: n }, () => Math.floor(CW / n));
   ws[n - 1] = CW - ws.slice(0, n - 1).reduce((a, b) => a + b, 0);
-  const cell = (t, fill, b, c) => '<a:tc><a:txBody><a:bodyPr/><a:lstStyle/>' + pX(t, { algn: 'ctr', b, c: c || '000000', ar: AR.test(t) || !t }) + '</a:txBody><a:tcPr marL="72000" marR="72000" marT="0" marB="0" anchor="ctr">'
+  const cell = (t, fill, b, c) => '<a:tc><a:txBody><a:bodyPr/><a:lstStyle/>' + pX(t, { algn: 'ctr', b, c: c || '000000', ar: AR.test(t) || !t }) + '</a:txBody><a:tcPr ' + (o.sol ? '' : 'marL="72000" marR="72000" ') + 'marT="0" marB="0" anchor="ctr">'
     + ['lnL', 'lnR', 'lnT', 'lnB'].map(k => '<a:' + k + ' w="6350"><a:solidFill><a:srgbClr val="D9D9D9"/></a:solidFill></a:' + k + '>').join('')
     + '<a:solidFill><a:srgbClr val="' + fill + '"/></a:solidFill></a:tcPr></a:tc>';
-  const trs = rows.map((r, ri) => '<a:tr h="254000">' + r.map((t, ci) => {
-    if (o.sol) return ri === 0 ? cell(t, ci === n - 1 ? C.head : C.head, 1) : cell(t, ci === n - 1 ? C.mainCol : 'FFFFFF', ci === n - 1 ? 1 : 0, ci === n - 1 ? '000000' : C.answer);
+  const trs = rows.map((r, ri) => '<a:tr h="255600">' + r.map((t, ci) => {
+    if (o.sol) return ci === n - 1 ? cell(t, C.mainCol, 1) : cell(t, ri === 0 ? C.alt : 'FFFFFF', 0, ri === 0 ? '000000' : C.answer);
     if (ri === 0) return cell(t, C.head, 1);
     if (o.mainCol && ci === n - 1) return cell(t, C.mainCol, 1);
     return cell(t, ri % 2 ? 'FFFFFF' : C.alt, 0);
   }).join('') + '</a:tr>').join('');
-  return '<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="' + nid() + '" name="' + (o.name || 'UULA Table') + '"/><p:cNvGraphicFramePr><a:graphicFrameLocks noGrp="1"/></p:cNvGraphicFramePr><p:nvPr/></p:nvGraphicFramePr><p:xfrm><a:off x="' + M + '" y="' + Math.round(o.y || 0) + '"/><a:ext cx="' + CW + '" cy="' + rows.length * 254000 + '"/></p:xfrm><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/table"><a:tbl><a:tblPr firstRow="1"/><a:tblGrid>'
+  return '<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="' + nid() + '" name="' + (o.name || 'UULA Table') + '"/><p:cNvGraphicFramePr><a:graphicFrameLocks noGrp="1"/></p:cNvGraphicFramePr><p:nvPr/></p:nvGraphicFramePr><p:xfrm><a:off x="' + M + '" y="' + Math.round(o.y || 0) + '"/><a:ext cx="' + CW + '" cy="' + rows.length * 255600 + '"/></p:xfrm><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/table"><a:tbl><a:tblPr firstRow="1"/><a:tblGrid>'
     + ws.map(w => '<a:gridCol w="' + w + '"/>').join('') + '</a:tblGrid>' + trs + '</a:tbl></a:graphicData></a:graphic></p:graphicFrame>';
 }
 // the footer (only when the slide's master is not a UULA master)
@@ -1747,7 +1753,7 @@ function applyLayout(doc, plan, lay) {
       // text: keep a sensible height so PowerPoint draws it before autofit runs
       g.h = Math.max(ROW, estimateText(c, g.w || ROW));
     }
-    if (c.localName === 'graphicFrame') { const tbl = desc(c, 'a', 'tbl')[0]; if (tbl) g.h = kids(tbl, 'tr', 'a').length * 254000; g.w = g.w; }
+    if (c.localName === 'graphicFrame') { const tbl = desc(c, 'a', 'tbl')[0]; if (tbl) g.h = kids(tbl, 'tr', 'a').length * 255600; g.w = g.w; }
     setGeom(el, g);
   }
 }
@@ -2799,8 +2805,9 @@ function spec(id, W) {
     case 'solTable': {
       const n = 10;
       const head = Array.from({ length: n }, (_, k) => String(n - k)); head.push('السؤال');
-      const ans = Array.from({ length: n }, () => 'ⓐ'); ans.push('الحل');
-      return { gap: 1, rows: [{ cells: [{ t: 'table', rows: [head, ans], o: { sol: true, name: 'UULA Solution Table', widths: [...Array(n).fill(0.8 / n), 0.2] } }] }] };
+      // as the booklets (2026-12): «السؤال» / «الإجابة» on the right (DAE0E9), the answers plain blue letters
+      const ans = Array.from({ length: n }, () => 'a'); ans.push('الإجابة');
+      return { gap: 1, rows: [{ cells: [{ t: 'table', rows: [head, ans], o: { sol: true, name: 'UULA Solution Table', widths: [...Array(n).fill(0.74 / n), 0.26] } }] }] };
     }
     // the UULA empty graph grid (the same as a hidden solution graph): cells of two page-grid steps, lines A0A8B4 0.75pt (clear in print)
     case 'grid': return { gap: 1, rows: [{ cells: [{ t: 'grid', cols: 8, rows: 7 }] }] };
@@ -2903,7 +2910,7 @@ function place(id, W, top, built, heights) {
         rb = Math.max(rb, yy + gh);
       } else if (c.t === 'table') {
         out[k] = { x: M, y: yy };
-        rb = Math.max(rb, yy + c.rows.length * 254000);
+        rb = Math.max(rb, yy + c.rows.length * 255600);
       }
     });
     bottom = rb;
@@ -3017,7 +3024,7 @@ const U = UR.util;
 const { kid, kids, desc } = U;
 const AR = /[؀-ۿݐ-ݿﭐ-﷿ﹰ-﻿]/;
 const LAT = ['a', 'b', 'c', 'd', 'e', 'f'], ARL = ['أ', 'ب', 'ج', 'د', 'هـ', 'و'], CIRL = ['ⓐ', 'ⓑ', 'ⓒ', 'ⓓ', 'ⓔ', 'ⓕ'];
-const ROWH = 254000, CHOICE_H = 288000, PAD = 36000, CIRC_D = 129600;
+const ROWH = 255600, CHOICE_H = 255600, PAD = 36000, CIRC_D = 129600;
 const LETTER_W = 0.1026;                 // each answer-letter column of «صح وخطأ» (609475 of 5940001 in the booklet)
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const BORD = ['lnL', 'lnR', 'lnT', 'lnB'].map(k => '<a:' + k + ' w="6350"><a:solidFill><a:srgbClr val="D9D9D9"/></a:solidFill></a:' + k + '>').join('');
@@ -3038,13 +3045,13 @@ const contPPr = ar => '<a:pPr marL="183600" indent="0" algn="' + (ar ? 'r' : 'l'
 // (the paragraph reads from the side of the layout: right-to-left or left-to-right)
 const choicePPr = (k, rtl, ar) => ar
   ? '<a:pPr marL="180000" indent="0" algn="' + (rtl ? 'r' : 'l') + '" rtl="' + (rtl ? 1 : 0) + '">' + SPC + '<a:buNone/></a:pPr>'
-  : '<a:pPr marL="171450" indent="-171450" algn="' + (rtl ? 'r' : 'l') + '" rtl="' + (rtl ? 1 : 0) + '">' + SPC + '<a:buFont typeface="MS Gothic" panose="020B0609070205080204" pitchFamily="49" charset="-128"/><a:buChar char="' + CIRL[k] + '"/></a:pPr>';
+  : '<a:pPr marL="171450" marR="0" indent="-171450" algn="' + (rtl ? 'r' : 'l') + '" rtl="' + (rtl ? 1 : 0) + '">' + SPC + '<a:buClrTx/><a:buSzTx/><a:buFont typeface="MS Gothic" panose="020B0609070205080204" pitchFamily="49" charset="-128"/><a:buChar char="' + CIRL[k] + '"/></a:pPr>';
 const ctrP = (t, ar) => '<a:p><a:pPr marL="0" indent="0" algn="ctr" rtl="' + (ar ? 1 : 0) + '">' + SPC + '<a:buNone/></a:pPr>' + runX(t, ar) + endX(ar) + '</a:p>';
 
 function tcX(paras, fill, o) {
   o = o || {};
   return '<a:tc' + (o.span ? ' gridSpan="' + o.span + '"' : '') + (o.hMerge ? ' hMerge="1"' : '') + '><a:txBody><a:bodyPr/><a:lstStyle/>' + paras + '</a:txBody>'
-    + '<a:tcPr marL="72000" marR="72000" marT="0" marB="0" anchor="ctr">' + BORD + '<a:solidFill><a:srgbClr val="' + fill + '"/></a:solidFill></a:tcPr></a:tc>';
+    + '<a:tcPr ' + (o.dm ? '' : 'marL="72000" marR="72000" ') + 'marT="0" marB="0" anchor="ctr">' + BORD + '<a:solidFill><a:srgbClr val="' + fill + '"/></a:solidFill></a:tcPr></a:tc>';
 }
 function frameX(name, x, y, ws, trs, h, rtlTbl) {
   const cw = ws.reduce((a, b) => a + b, 0);
@@ -3103,26 +3110,28 @@ function mcqTable(W, y, st) {
   const n = Math.max(...grid.map(r => r.length));
   const ws = widths(CW, Array(n).fill(1 / n)), cw = ws[0];
   const picW = st.stemPics.reduce((s, p) => s + p.w + PAD, 0);
-  const h0 = Math.max(ROWH, textH(st.stem, CW - 144000 - picW), ...st.stemPics.map(p => p.h + 2 * PAD));
-  const hs = grid.map(r => Math.max(CHOICE_H, ...r.map(c => c && c.paras ? textH(c.paras, cw - 144000 - (st.ar ? 180000 : 171450)) : 0), ...r.map(c => c && c.pic ? c.pic.h + 2 * PAD : 0)));
+  const h0 = Math.max(ROWH, textH(st.stem, CW - 182880 - picW), ...st.stemPics.map(p => p.h + 2 * PAD));
+  const hs = grid.map(r => Math.max(CHOICE_H, ...r.map(c => c && c.paras ? textH(c.paras, cw - 182880 - (st.ar ? 180000 : 171450)) : 0), ...r.map(c => c && c.pic ? c.pic.h + 2 * PAD : 0)));
   const picAt = [], circles = [];
   let px = st.rtl ? M + PAD : M + CW - PAD;
   for (const p of st.stemPics) { if (!st.rtl) px -= p.w; picAt.push({ x: px, y: y + (h0 - p.h) / 2, p }); if (st.rtl) px += p.w + PAD; else px -= PAD; }
   const cellX = i => M + ws.slice(0, i).reduce((a, b) => a + b, 0);
   const total = h0 + hs.reduce((a, b) => a + b, 0);
   let ry = y + h0, trs = '';
-  const merged = Array.from({ length: n - 1 }, () => tcX('<a:p>' + endX(st.rtl) + '</a:p>', 'F1F1F1', { hMerge: 1 })).join('');
-  trs += '<a:tr h="' + Math.round(h0) + '">' + tcX(st.stem, 'F1F1F1', { span: n }) + merged + '</a:tr>';
+  const merged = Array.from({ length: n - 1 }, () => tcX('<a:p>' + endX(st.rtl) + '</a:p>', 'F1F1F1', { hMerge: 1, dm: 1 })).join('');
+  trs += '<a:tr h="' + Math.round(h0) + '">' + tcX(st.stem, 'F1F1F1', { span: n, dm: 1 }) + merged + '</a:tr>';
   // the cells are written left to right (no right-to-left table: every reader shows it the same way)
   grid.forEach((row, ri) => {
     const h = hs[ri];
+    // the choice rows alternate white / F1F1F1 under the question row (as the booklet's 2×2 questions)
+    const fill = ri % 2 ? 'F1F1F1' : 'FFFFFF';
     let tr = '<a:tr h="' + Math.round(h) + '">';
     for (let i = 0; i < n; i++) {
       const c = row[i], cx = cellX(i), w = ws[i];
-      if (!c) { tr += tcX('<a:p>' + endX(st.rtl) + '</a:p>', 'FFFFFF'); continue; }
+      if (!c) { tr += tcX('<a:p>' + endX(st.rtl) + '</a:p>', fill, { dm: 1 }); continue; }
       // each choice reads from its own side: Arabic from the right, an equation or English from the left (as the booklets)
       const cr = c.rtl != null ? c.rtl : st.rtl;
-      tr += tcX(c.paras || ('<a:p>' + choicePPr(c.k, cr, st.ar) + endX(cr) + '</a:p>'), 'FFFFFF');
+      tr += tcX(c.paras || ('<a:p>' + choicePPr(c.k, cr, st.ar) + endX(cr) + '</a:p>'), fill, { dm: 1 });
       if (c.pic) picAt.push({ x: cr ? cx + (w - 252000 - c.pic.w) / 2 : cx + 252000 + (w - 252000 - c.pic.w) / 2, y: ry + (h - c.pic.h) / 2, p: c.pic });
       // Arabic letters: each in a drawn circle at the start of its cell (the right side, or the left side in left-to-right);
       // fromBottom: where its middle is, measured from the bottom of the table (the question row may grow in PowerPoint)
@@ -3172,6 +3181,26 @@ function lastNum(xml) {
 }
 const paraTxt = p => [...desc(p, 'a', 't'), ...desc(p, 'm', 't')].map(t => t.textContent).join('');
 
+// ---------- the red instruction line above a new table (as the booklet: bold red 11, the letters in red circles) ----------
+// measured from the booklet: the line's box spans the content width, right-aligned; the circles (214593) sit at fixed
+// distances from its right edge (the words are always the same); the table starts 247914 under the line's top
+const INSTR_H = 169277, INSTR_GAP = 247914, INSTR_D = 214593, INSTR_UP = 34094;
+const INSTR_TF = ['ظلل        إذا كانت العبارة صحيحة و', '        إذا كانت العبارة خاطئة'], INSTR_MCQ = 'ظلل رمز الدائرة الدال على الإجابة الصحيحة.';
+const redR = (t, lang) => '<a:r><a:rPr lang="' + (lang || 'ar-EG') + '" sz="1100" b="1" dirty="0"><a:solidFill><a:srgbClr val="FF0000"/></a:solidFill>' + FONT + '</a:rPr><a:t xml:space="preserve">' + esc(t) + '</a:t></a:r>';
+function instrX(kind, W, y, ar) {
+  const CW = W - 2 * M;
+  let x = '<p:sp><p:nvSpPr><p:cNvPr id="' + nid() + '" name="UULA Objective Instruction"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="' + M + '" y="' + Math.round(y) + '"/><a:ext cx="' + CW + '" cy="' + INSTR_H + '"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></p:spPr>'
+    + '<p:txBody><a:bodyPr wrap="square" lIns="0" tIns="0" rIns="0" bIns="0" rtlCol="0"><a:spAutoFit/></a:bodyPr><a:lstStyle/><a:p><a:pPr marR="0" algn="r" rtl="1">' + SPC + '<a:buNone/></a:pPr>'
+    + (kind === 'tf' ? redR(INSTR_TF[0]) + redR(INSTR_TF[1]) : redR(INSTR_MCQ))
+    + '<a:endParaRPr lang="ar-KW" sz="1100" b="1" dirty="0"><a:solidFill><a:srgbClr val="FF0000"/></a:solidFill>' + FONT + '</a:endParaRPr></a:p></p:txBody></p:sp>';
+  if (kind === 'tf') [[488823, ar ? 'أ' : 'a'], [2215388, ar ? 'ب' : 'b']].forEach(([off, l]) => {
+    x += '<p:sp><p:nvSpPr><p:cNvPr id="' + nid() + '" name="UULA Instruction Circle"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="' + (M + CW - off) + '" y="' + Math.round(y - INSTR_UP) + '"/><a:ext cx="' + INSTR_D + '" cy="' + INSTR_D + '"/></a:xfrm>'
+      + '<a:prstGeom prst="ellipse"><a:avLst/></a:prstGeom><a:noFill/><a:ln w="12700"><a:solidFill><a:srgbClr val="FF0000"/></a:solidFill></a:ln></p:spPr>'
+      + '<p:txBody><a:bodyPr lIns="0" tIns="0" rIns="0" bIns="0" rtlCol="0" anchor="ctr"><a:noAutofit/></a:bodyPr><a:lstStyle/><a:p><a:pPr algn="ctr"><a:buNone/></a:pPr>' + redR(l, ar ? 'ar-KW' : 'en-US') + '</a:p></p:txBody></p:sp>';
+  });
+  return x;
+}
+
 // ---------- new tables (nothing selected) ----------
 // placeholders as the booklet; numbers continue the slide's (or the previous slide's) last number
 function insert(pkg, kind, o) {
@@ -3180,7 +3209,11 @@ function insert(pkg, kind, o) {
   const { rtl, ar } = lookOf(pkg.files.slide + (o.prevXml || ''), o);
   let n0 = lastNum(pkg.files.slide) || o.prevNum || 0;
   const ft = URT.freeTop(pkg, 1, false);
-  const top = ft.empty ? ft.top : U.snapUp(ft.top);
+  const top0 = ft.empty ? ft.top : U.snapUp(ft.top);
+  // the instruction line once per slide (not when the slide already has one)
+  const hasInstr = /ظلل/.test([...pkg.files.slide.matchAll(/<a:t[^>]*>([^<]*)<\/a:t>/g)].map(m => m[1]).join(''));
+  const head = o.instr === false || hasInstr ? '' : instrX(kind, W, top0 + INSTR_UP, ar);
+  const top = head ? top0 + INSTR_UP + INSTR_GAP : top0;
   let t;
   if (kind === 'tf') {
     t = tfTable(W, top, { rtl, ar, rows: [0, 1, 2].map(k => ({ pics: [], paras: '<a:p>' + numPPr(n0 + k + 1, rtl) + runX(rtl ? 'اكتب العبارة هنا.' : 'Statement', rtl) + endX(rtl) + '</a:p>' })) });
@@ -3190,7 +3223,7 @@ function insert(pkg, kind, o) {
       stem: '<a:p>' + numPPr(n0 + 1, rtl) + runX(rtl ? 'اكتب نص السؤال هنا؟' : 'Question', rtl) + endX(rtl) + '</a:p>',
       choices: [0, 1, 2, 3].map(k => ({ rtl, paras: '<a:p>' + choicePPr(k, rtl, ar) + runX(ph, rtl) + endX(rtl) + '</a:p>' })) });
   }
-  return finish(pkg, doc, t, [], { top, rtl, ar });
+  return finish(pkg, doc, t, [], { top, rtl, ar, head });
 }
 
 // ---------- the selection into a table ----------
@@ -3397,6 +3430,8 @@ function finish(pkg, doc, t, keep, o) {
   }
   const tree = U.spTreeOf(doc);
   const add = x => { const el = doc.importNode(UR.parseXml('<w ' + XMLNS() + '>' + x + '</w>').documentElement.firstElementChild, true); tree.appendChild(el); return el; };
+  const hEls = [];
+  if (o.head) { const w = UR.parseXml('<w ' + XMLNS() + '>' + o.head + '</w>').documentElement; for (const c of [...w.children]) { const el = doc.importNode(c, true); tree.appendChild(el); hEls.push(el); } }
   const tEl = add(xml);
   const cEls = t.circles.map(c => add(circleX(c.letter, c.x, c.y)));
   // the pictures above the table (drawn after it)
@@ -3404,7 +3439,7 @@ function finish(pkg, doc, t, keep, o) {
   const all = U.topItems(doc);
   const idx = el => all.indexOf(el);
   UR.markNames(doc);
-  return { xml: UR.serialize(doc), table: idx(tEl), circles: cEls.map(idx), circlesFB: t.circles.map(c => c.fromBottom), pics: keep.map(idx), rowsH: t.rowsH, h: t.h, top: o.top, rtl: o.rtl, ar: o.ar,
+  return { xml: UR.serialize(doc), table: idx(tEl), circles: cEls.map(idx), circlesFB: t.circles.map(c => c.fromBottom), pics: keep.map(idx), head: hEls.map(idx), rowsH: t.rowsH, h: t.h, top: o.top, rtl: o.rtl, ar: o.ar,
     fits: o.top + t.h <= pkg.slideH - UR.FOOT };
 }
 
@@ -4737,7 +4772,7 @@ $('numAll').addEventListener('click', async () => {
 
 // ---------- templates ----------
 const SW = { header: '1F71DD', topic: '000000', body: 'FFFFFF', bullets: 'FFFFFF', cols: 'FFFFFF', pill: '1F71DC', qhead: 'FF0000', question: 'FF0000', qa: '1F71DE', answer: '1F71DE', qqr: 'FF0000', mcq: 'FF0000', problem: '00B050', other: 'FBEBD3',
-  note: 'FBEBD3', quote: 'E2F0D9', formula: 'D3E4F5', activity: 'F1F1F1', mars: 'F1F1F1', cancelled: 'FFC000', table: 'CAD0D8', tableMain: 'DAE0E9', solTable: 'CAD0D8', grid: 'D3D8E0', practice: 'EBE6FE' };
+  note: 'FBEBD3', quote: 'E2F0D9', formula: 'D3E4F5', activity: 'F1F1F1', mars: 'F1F1F1', cancelled: 'FFC000', table: 'CAD0D8', tableMain: 'DAE0E9', solTable: 'DAE0E9', grid: 'D3D8E0', practice: 'EBE6FE' };
 // frame buttons wear the frame's own colours, as it looks in the booklet
 const TINT = { note: ['FBEBD3', 'E9C79A'], quote: ['E2F0D9', '2AB672'], def: ['E2F0D9', '2AB672'], formula: ['D3E4F5', '9DC3E6'], other: ['FBEBD3', 'E9C79A'],
   activity: ['F1F1F1', 'C9CDD2'], mars: ['F1F1F1', 'C9CDD2'], cancelled: ['FFFFFF', 'FFC000'], practice: ['F2F2F2', 'C9BFF5'] };
@@ -4781,7 +4816,7 @@ function iconHtml(id, col) {
     case 'table': return tbl('CAD0D8');
     case 'tableMain': return tbl('CAD0D8', 'DAE0E9');
     case 'tablePlain': return tbl(null);
-    case 'solTable': return tbl('CAD0D8', null);
+    case 'solTable': return tbl('F1F1F1', 'DAE0E9');
     case 'tfTable': return '<i class="ic"><svg viewBox="0 0 14 12" width="14" height="12"><rect x=".5" y=".5" width="13" height="11" fill="#fff" stroke="#9aa3ad"/><rect x=".5" y=".5" width="13" height="3.7" fill="#F1F1F1"/><rect x=".5" y="7.8" width="13" height="3.7" fill="#F1F1F1"/><path d="M.5 4.2h13M.5 7.8h13M3 .5v11M5.5 .5v11" stroke="#9aa3ad" stroke-width=".6"/><path d="M12.4 2.3h-5M12.4 6h-5M12.4 9.7h-5" stroke="#FF0000" stroke-width=".9"/></svg></i>';
     case 'mcqTable': return '<i class="ic"><svg viewBox="0 0 14 12" width="14" height="12"><rect x=".5" y=".5" width="13" height="11" fill="#fff" stroke="#9aa3ad"/><rect x=".5" y=".5" width="13" height="5.5" fill="#F1F1F1"/><path d="M.5 6h13M3.75 6v5.5M7 6v5.5M10.25 6v5.5" stroke="#9aa3ad" stroke-width=".6"/><path d="M12.4 3.2h-9" stroke="#FF0000" stroke-width=".9"/><circle cx="12" cy="8.8" r="1" fill="none" stroke="#595959" stroke-width=".6"/><circle cx="8.7" cy="8.8" r="1" fill="none" stroke="#595959" stroke-width=".6"/><circle cx="5.5" cy="8.8" r="1" fill="none" stroke="#595959" stroke-width=".6"/><circle cx="2.2" cy="8.8" r="1" fill="none" stroke="#595959" stroke-width=".6"/></svg></i>';
     case 'ab': return '';   // the name itself is the sign: «ⓐ ⓑ»
@@ -5281,7 +5316,7 @@ async function objPress(kind) {
       const H = pkg.slideH / PT, W = pkg.slideW / PT;
       const rects = sh.items.map((s, k) => ({ key: k, x: s.left * PT, y: s.top * PT, w: s.width * PT, h: s.height * PT,
         fixed: /^UULA (Footer|Watermark)|^CustomPageNumber_/.test((s.name || '').replace(/ #ur\d+$/, '')) || s.top > H - 54 || s.left + s.width <= 0 || s.left >= W }));
-      const group = [tk, ...r.circles.map(i => byIdx[i]), ...r.pics.map(i => byIdx[i])].filter(k => k != null);
+      const group = [tk, ...r.circles.map(i => byIdx[i]), ...r.pics.map(i => byIdx[i]), ...(r.head || []).map(i => byIdx[i])].filter(k => k != null);
       const mv = UR.reflow(rects, group, { keepX: true, keepY: true, push: true });
       for (const [k, m] of Object.entries(mv)) if (m.y != null) sh.items[+k].top = m.y / PT;
       await ctx.sync();
@@ -5457,7 +5492,7 @@ const MERGED = [
     { id: 'table', ar: 'جدول برأس', en: 'Table with header', col: 'CAD0D8', role: 'table', tpl: 'table' },
     { id: 'tableMain', ar: 'رأس وعمود رئيسي', en: 'Header + main column', col: 'DAE0E9', role: 'tableMain', tpl: 'tableMain' },
     { id: 'tablePlain', ar: 'جدول بلا رأس', en: 'No header', col: 'F1F1F1', role: 'tablePlain' },
-    { id: 'solTable', ar: 'جدول الحل', en: 'Answer table', col: 'CAD0D8', tpl: 'solTable' },
+    { id: 'solTable', ar: 'جدول الحل', en: 'Answer table', col: 'DAE0E9', tpl: 'solTable' },
     { id: 'grid', ar: 'شبكة بيانية', en: 'Graph grid', col: 'D3D8E0', tpl: 'grid' }] },
   { g: 'نهاية الدرس', ge: 'End of lesson', items: [
     { id: 'practice', ar: 'تدرب وتفوق', en: 'Practice & excel', col: 'EBE6FE', tpl: 'practice' },

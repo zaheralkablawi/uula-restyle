@@ -99,6 +99,7 @@ git add -A && git commit -m "…" && git pull --rebase && git push
    node tests/objective.js tests/fixtures/objective.pptx /tmp/out tfTable auto @TFBox   # جدول صح وخطأ من المحدد
    node tests/objective.js tests/fixtures/objective.pptx /tmp/out mcqTable auto,lat @GStem @GL @GC   # خيارات 2×2 بنفس ترتيبها
    node tests/objective.js tests/fixtures/objective.pptx /tmp/out mcqTable ltr,lat @LStem @LCh   # من اليسار بحروف a b ومعادلات (الاتجاه,الحروف)
+   node tests/objective.js tests/fixtures/objective_vertical.pptx /tmp/out mcqTable auto,lat @VBox   # خيارات تحت بعضها ← خيار في كل صف
    node tests/flip.js tests/fixtures/objective.pptx /tmp/out mcqTable rtl,ar ltr @QStem @QPic @QCh   # تحويل ثم قلب الجدول المحدد
    ```
    ثم افحص XML الشرائح الناتجة (`unzip -p /tmp/out/s01.pptx 'ppt/slides/*.xml'`).
@@ -238,6 +239,7 @@ git add -A && git commit -m "…" && git pull --rebase && git push
   - العبارات: كل فقرة صف.
   - السؤال: الفقرات قبل أول خيار. والخيارات هي الفقرات التي تبدأ بحرف، وإلا فما بعد المربع الأول.
   - **الخيارات في عدة أسطر من المربعات (مثل 2×2):** تبقى في الجدول بنفس ترتيبها على الشريحة تمامًا (صف لكل سطر، والخلايا من اليسار لليمين كما هي). طلب زاهر 2026-12-10.
+  - **الخيارات تحت بعضها** (مربع واحد بأسطر، أو مربعات كل واحد في سطر): خيار في كل صف بعرض الجدول، والصفوف رمادي (السؤال) ثم أبيض ثم رمادي… بالتناوب. طلب زاهر 2026-12-10.
   - **حرف كل خيار:** المكتوب قبله، أو الدائرة/مربع الحرف بجانبه في نفس السطر، وإلا ترتيبه.
   - **كل خيار يُقرأ من جهته:** النص العربي من اليمين، والمعادلة أو الإنجليزي من اليسار، وحرفه أو دائرته في بداية الخلية من نفس الجهة.
   - يُحذف الحرف والرقم المكتوبان في بداية النص، والدوائر والمربعات التي فيها حرف فقط.

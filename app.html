@@ -3377,6 +3377,14 @@ function convert(pkg, kind, o) {
         });
       }
     }
+    // choices one under another (one box of lines, or boxes each on its own line): one choice per row, as on the slide
+    // (Zaher 2026-12-10: the rows alternate gray question, white, gray, white …)
+    if (!grid && choiceU.length >= 2) {
+      const sorted = [...boxes].sort((a, b) => a.g.y - b.g.y);
+      const stacked = boxes.length === 1 || (boxes.length === choiceU.length && sorted.every((t, i) => !i || t.g.y >= sorted[i - 1].g.y + sorted[i - 1].g.h * 0.7));
+      if (stacked) grid = choiceU.map((u, i) => i).sort((i, j) => boxes.length === 1 ? i - j : choiceU[i].t.g.y - choiceU[j].t.g.y)
+        .map(i => [{ k: ck[i], paras: choices[i].paras, rtl: choices[i].rtl }]);
+    }
     // pictures: under the question's text, side by side, with no written choices → the choices; otherwise beside the question
     const stemBottom = stemU.length ? Math.max(...stemU.map(u => u.t.g.y + u.t.g.h)) : minY;
     const low = pics.filter(p => p.g.y + p.g.h / 2 > stemBottom);

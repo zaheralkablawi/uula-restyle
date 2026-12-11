@@ -1128,7 +1128,6 @@ const MERGED = [
     { id: 'tableMain', ar: 'رأس وعمود رئيسي', en: 'Header + main column', col: 'DAE0E9', role: 'tableMain', tpl: 'tableMain' },
     { id: 'tablePlain', ar: 'جدول بلا رأس', en: 'No header', col: 'F1F1F1', role: 'tablePlain' },
     { id: 'solTable', ar: 'جدول الحل', en: 'Answer table', col: 'DAE0E9', tpl: 'solTable' },
-    { id: 'match', ar: 'جدول توصيل', en: 'Matching table', col: 'CAD0D8' },
     { id: 'grid', ar: 'شبكة بيانية', en: 'Graph grid', col: 'D3D8E0', tpl: 'grid' }] },
   { g: 'نهاية الدرس', ge: 'End of lesson', items: [
     { id: 'practice', ar: 'تدرب وتفوق', en: 'Practice & excel', col: 'EBE6FE', tpl: 'practice' },

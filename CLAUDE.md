@@ -105,7 +105,6 @@ git add -A && git commit -m "…" && git pull --rebase && git push
    node tests/objective.js tests/fixtures/objective_tf_pending.pptx /tmp/out tfTable auto,lat @TFBox   # عبارة «معلق» بلا حرفين
    node tests/objective.js tests/fixtures/objective_letters.pptx /tmp/out mcqTable rtl,lat @LQ   # دوائر الحروف بين الخيارات ← كل خيار بحرفه
    node tests/objective.js tests/fixtures/objective_vertical.pptx /tmp/out mcqTable auto,lat @VBox   # خيارات تحت بعضها ← خيار في كل صف
-   node tests/press.js tests/fixtures/two_columns.pptx /tmp/out cols2 @ColR @ColL      # خط فاصل بين عمودين (منتصف الصفحة)؛ @Work @Sub ← خط عمل جانبي
    node tests/press.js tests/fixtures/blank_uula.pptx /tmp/st solTable && node tests/press.js /tmp/st/s01.pptx /tmp/out suspNote   # ملاحظة المعلق
    node tests/press.js tests/fixtures/blank_uula.pptx /tmp/out match                   # جدول توصيل
    node tests/objective.js tests/fixtures/old_tables.pptx /tmp/out tfTable auto @OldTF   # جدول صح وخطأ قديم ← الجديد (وكذلك match @OldMatch، وpress solTable @OldSol)
@@ -281,6 +280,7 @@ git add -A && git commit -m "…" && git pull --rebase && git push
 - **الإجابات:** في «جدول الحل» في آخر الأسئلة، لا داخل هذين الجدولين. لذلك لا يعمل «الخيار الصحيح» داخلهما.
 
 ### من ملف MA12S2_138 (طلب زاهر 2026-12-10: «استنتج التصاميم الجديدة وعدّل المختلف»)
+- **زرا «عنوان مثال» و«عمودان بفاصل» حُذفا من الواجهة بطلب زاهر (2026-12-11)**؛ كودهما باقٍ (`exHead`، `cols2`، `URT.divider`، `dividerPress`) بلا أزرار. وصفهما:
 - **«عنوان مثال»** (صف الأسئلة العام): «مثال 1 & حاول أن تحل 1 ، أوجد:» أحمر عريض 11، والـQR (512064×594360) يمينه عند الهامش وبأعلاه، وبينهما 122611. إدراج فقط.
 - **«عمودان بفاصل»** (صف الأسئلة العام):
   - ○: المثال يمينًا و«حاول أن تحل» يسارًا (كل عمود من الهامش حتى 12pt من منتصف الصفحة)، وتحت كلٍّ «اكتب الحل هنا»، وخط في منتصف الصفحة من أعلى الأسئلة حتى أسفل الحلول + 4 أسطر.
@@ -317,6 +317,7 @@ git add -A && git commit -m "…" && git pull --rebase && git push
   - تحويل كل الخيارات الصحيحة دفعة واحدة عند الضغط بلا تحديد: صار رسالة «حدّد الخيار الصحيح أولًا».
   - الدائرة المرسومة بالتقدير، والحرف المملوء الكبير 🅑، والتظليل كطريقة أساسية: كلها رُفضت، والمعتمد هو الدائرة المقاسة. التظليل احتياط فقط.
 - **الاستبدال التلقائي للصور البيانية بالشبكة** دون تعليم يدوي.
+- **زرا «عنوان مثال» و«عمودان بفاصل» (2026-12-11، بطلب زاهر).**
 - **صف «اختياري» القديم في «تنسيق وإدراج» (2026-12-10، بطلب زاهر لأن جداول الموضوعي تكفي):** «خيارات أفقية» و«خيارات عمودية» و«الخيار الصحيح» و«ⓐ ⓑ».
   - «الخيار الصحيح» باقٍ في تبويب «الحلول».
   - كودها باقٍ في `app.js` و`engine.js` (`arrangeChoices`، `abPress`…) لكن بلا أزرار.

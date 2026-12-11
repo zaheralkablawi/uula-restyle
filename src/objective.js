@@ -14,7 +14,7 @@ const U = UR.util;
 const { kid, kids, desc } = U;
 const AR = /[؀-ۿݐ-ݿﭐ-﷿ﹰ-﻿]/;
 // the question row of every choice table (and a suspended question): its own shade, apart from the choices (Zaher 2026-12-10)
-const QHEAD = 'F1F1F1';   // CBD0D7 tried 2026-12-10 and put back on hold by Zaher until he decides
+const QHEAD = 'CBD0D7';   // the question row: approved by Zaher 2026-12-11 (was F1F1F1)
 const LAT = ['a', 'b', 'c', 'd', 'e', 'f'], ARL = ['أ', 'ب', 'ج', 'د', 'هـ', 'و'], CIRL = ['ⓐ', 'ⓑ', 'ⓒ', 'ⓓ', 'ⓔ', 'ⓕ'];
 const ROWH = 255600, CHOICE_H = 255600, PAD = 36000, CIRC_D = 129600;
 const LETTER_W = 0.1026;

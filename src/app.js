@@ -1107,8 +1107,8 @@ const MERGED = [
     { label: 'مقالي', le: 'Essay', items: [
       { id: 'problem', ar: 'مسألة', en: 'Problem', col: '00B050', tpl: 'problem' },
       { id: 'qqr', ar: 'سؤال مع QR', en: 'Question + QR', col: 'FF0000', tpl: 'qqr' },
-      { id: 'answer', ar: 'حل السؤال', en: 'Solution', col: '1F71DE', role: 'answer', tpl: 'answer' },
-      { id: 'graph', ar: 'حل بياني', en: 'Graph solution', col: 'A0A8B4', role: 'graph' }] },
+      { id: 'answer', ar: 'حل السؤال', en: 'Solution', col: '1F71DE', role: 'answer', tpl: 'answer' }] },
+    // («حل بياني» removed from here by Zaher 2026-12-11; it stays in the «الحلول» tab)
     // (the old option buttons — options in a row / in a column, correct choice, ⓐ ⓑ — were removed: the tables replace them;
     // «الخيار الصحيح» stays in the Solutions tab)
     { label: 'موضوعي', le: 'Objective', dir: true, letters: true, items: [

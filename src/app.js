@@ -897,7 +897,7 @@ async function objPress(kind) {
     slideId = await currentId();
     if (!slideId) { say(L('حدّد شريحة أولًا.', 'Select a slide first.')); return; }
     await snapOp([slideId]);
-    if (selNow && kind !== 'match') {
+    if (selNow) {
       await clearSel(slideId);              // old selection marks (from an earlier version) must not count as selected
       marked = await run(async ctx => {
         const shapes = ctx.presentation.getSelectedShapes(); shapes.load('items/name'); await ctx.sync();
@@ -911,9 +911,10 @@ async function objPress(kind) {
     let r;
     if (marked) {
       r = UOBJ.convert(pkg, kind, { dir: mcqDir, letters: objLet, prevNum: pv.n, prevXml: pv.xml });
-      if (!r.count) {
+      if (!r.count && r.why === 'insert') { await clearSel(slideId); marked = false; r = UOBJ.insert(await UR.openPackage(await exportSlide(slideId)), kind, { dir: mcqDir, letters: objLet, prevNum: pv.n, prevXml: pv.xml }); }
+      if (marked && !r.count) {
         await clearSel(slideId); slideId = null;
-        say(r.why === 'table' ? L('هذا جدول بالفعل: حدّد مربعات النص (السؤال والخيارات أو العبارات).', 'That is a table already: select the text boxes (question and options, or statements).')
+        say(r.why === 'table' ? L('لم أجد في الجدول المحدد ما يناسب ' + nm + ' !', 'Nothing in the selected table fits a ' + nm + ' !')
           : L('حدّد ' + (kind === 'tf' ? 'العبارات' : 'السؤال وخياراته') + ' أولًا', 'Select the ' + (kind === 'tf' ? 'statements' : 'question and its options') + ' first') + ' !');
         return;
       }
@@ -958,7 +959,7 @@ async function objPress(kind) {
     await unmark(newId);
     const look = (r.ar ? L(' (حروف أ ب', ' (letters أ ب') : L(' (حروف a b', ' (letters a b')) + (r.rtl ? L('، من اليمين)', ', from the right)') : L('، من اليسار)', ', from the left)'));
     const many = (r.parts || []).length > 1;
-    if (r.restyled) { say(L('صُمِّم ' + (many ? r.parts.length + ' جداول' : 'الجدول') + ' بتصميم جدول الاختيارات', (many ? r.parts.length + ' tables were' : 'The table was') + ' restyled as choice tables') + look + '.'); return; }
+    if (r.restyled) { say(L('صُمِّم ' + (many ? r.parts.length + ' جداول' : 'الجدول') + ' بتصميم ' + nm, (many ? r.parts.length + ' tables were' : 'The table was') + ' restyled as a ' + nm) + look + '.'); return; }
     say((marked ? (many ? L('حُوِّل المحدد إلى ' + r.parts.length + ' جداول اختيارات', 'The selection became ' + r.parts.length + ' choice tables') : L('حُوِّل المحدد إلى ' + nm, 'The selection became a ' + nm)) : L('تمت إضافة ' + nm + ' في الأسفل', 'A ' + nm + ' was added at the bottom')) + look
       + (over ? L('، لكنه تجاوز أسفل الصفحة.', ', but it goes past the bottom of the page.') : '.'));
   } catch (e) { if (slideId && marked) await clearSel(slideId); say(L('تعذّر: ', 'Could not: ') + errText(e)); }
@@ -1141,8 +1142,8 @@ function tplName(tid) { const it = ALL_ITEMS.find(x => x.tpl === tid); return it
 // the tip of a button: one short line (● = something selected, ○ = nothing selected)
 const SHORT_TIP = {
   qrlink: ['QR ← 1.42×1.65 سم عند الهامش الأيسر + رابط بالضغط · يُحذف النص', 'QR → 1.42×1.65 cm at the left margin + click link · text removed'],
-  tfTable: ['● عبارات ← جدول صح وخطأ مرقّم · ○ ← جدول جديد', '● statements → numbered true/false table · ○ → new table'],
-  mcqTable: ['● سؤال أو عدة أسئلة ← جدول لكل سؤال (و«معلق» صف رمادي) · ○ ← جدول جديد', '● one or more questions → a table each («suspended»: one gray row) · ○ → new table'],
+  tfTable: ['● عبارات أو جدول قديم ← جدول صح وخطأ مرقّم · ○ ← جدول جديد', '● statements or old table → numbered true/false table · ○ → new table'],
+  mcqTable: ['● سؤال أو أسئلة أو جداول قديمة ← جدول لكل سؤال · ○ ← جدول جديد', '● one or more questions → a table each («suspended»: one gray row) · ○ → new table'],
   ab: ['○ ← مربعا ⓐ ⓑ · ● دوائر مرسومة ← تُستبدل في مكانها', '○ → ⓐ ⓑ boxes · ● drawn circles → replaced in place'],
   mcq: ['● مربعات ← خيارات في صف (حسب الاتجاه) · ○ ← قالب جديد', '● boxes → options in a row (by direction) · ○ → new block'],
   mcqV: ['● مربعات ← خيارات عمودية (حسب الاتجاه) · ○ ← قالب جديد', '● boxes → options in a column (by direction) · ○ → new block'],
@@ -1152,7 +1153,8 @@ const SHORT_TIP = {
   exHead: ['＋ «مثال 1 & حاول أن تحل 1 ، أوجد:» أحمر + QR يمينه', '＋ red «Example 1 & Try 1, find:» + QR on its right'],
   cols2: ['● عناصر ← خط أزرق في أعرض فراغ بينها · ○ ← مثال | حاول أن تحل بعمودين', '● objects → blue line in the widest gap between them · ○ → example | try, two columns'],
   suspNote: ['＋ «ملاحظة: التمرين الموضوعي n معلق» فوق جدول الحل (الأرقام الناقصة منه)', '＋ «Note: exercise n suspended» above the answer table (its missing numbers)'],
-  match: ['＋ «اختر من القائمة (2)…» + جدول (1) | (2) مرقّم', '＋ «Choose from list (2)…» + numbered (1) | (2) table'],
+  match: ['● جدول قديم ← تصميم التوصيل · ○ ＋ «اختر من القائمة (2)…» + جدول (1) | (2)', '● old table → matching design · ○ ＋ «Choose from list (2)…» + (1) | (2) table'],
+  solTable: ['● جدول حل قديم ← التصميم الجديد · ○ ＋ جدول الحل', '● old answer table → new design · ○ ＋ answer table'],
   practice: ['＋ «تدرب وتفوق» بعد آخر عنصر', '＋ «Practice & excel» after the last object']
 };
 function mergedTip(it) {
@@ -1183,6 +1185,7 @@ async function mergedPress(id) {
   if (id === 'qrlink') return qrPress();
   if (id === 'tfTable' || id === 'mcqTable') return objPress(id === 'tfTable' ? 'tf' : 'mcq');
   if (id === 'match') return objPress('match');
+  if (id === 'solTable' && selNow) return pinRole('table', false, 'solTable');      // an old answer table selected → the new answer-table design
   if (id === 'suspNote') return suspNotePress();
   if (id === 'cols2' && selNow > 1) return dividerPress();
   if ((id === 'mcq' || id === 'mcqV') && (await selCount()) > 1) return arrangeSelected(id === 'mcq' ? 'row' : 'column');
@@ -1644,7 +1647,7 @@ async function correctAll() {
   } catch (e) { say(L('تعذّر: ', 'Could not: ') + errText(e)); }
   finally { busy = false; lock(); }
 }
-async function pinRole(role, keepColour) {
+async function pinRole(role, keepColour, label) {
   if (busy || !supported) return;
   if (role === 'correct') {
     const n = await run(async ctx => { const ss = ctx.presentation.getSelectedShapes(); ss.load('items'); await ctx.sync(); return ss.items.length; }).catch(() => 0);
@@ -1751,7 +1754,7 @@ async function pinRole(role, keepColour) {
     rsay(role === 'given' ? L('عُلِّم كشكل من السؤال: يبقى ظاهرًا عند إخفاء الحلول.', 'Marked as part of the question: it stays when solutions are hidden.')
       : role === 'correct' ? L('عُلِّم كخيار صحيح (أزرق عريض): يتحول للأسود عند إخفاء الحلول.', 'Marked as the correct choice (bold blue): it turns black when solutions are hidden.')
       : role === 'choice' ? L('حُوِّل إلى خيارات.', 'Turned into options.')
-      : ITEM[role] ? L('حُوِّل إلى «' + ITEM[role].ar + '».', 'Turned into «' + ITEM[role].en + '».') : L('تم.', 'Done.'));
+      : ITEM[label || role] ? L('حُوِّل إلى «' + ITEM[label || role].ar + '».', 'Turned into «' + ITEM[label || role].en + '».') : L('تم.', 'Done.'));
   } catch (e) { if (slideId) await clearSel(slideId); rsay(L('تعذّر التحويل: ', 'Could not restyle: ') + errText(e)); }
   finally { busy = false; lock(); }
 }

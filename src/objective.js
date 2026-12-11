@@ -154,11 +154,11 @@ function pendTable(W, y, paras) {
 // (white / F1F1F1 / white …); the answers of list (2) in one merged cell beside them, one under another
 const MATCH_W = 0.2415, MATCH_HEAD = 339291;
 function matchTable(W, y, st) {
-  const X = M, CW = W - 2 * M, ws = widths(CW, st.rtl ? [MATCH_W, 1 - MATCH_W] : [1 - MATCH_W, MATCH_W]);
+  const X = st.x0 != null ? st.x0 : M, CW = st.cw || W - 2 * M, ws = widths(CW, st.rtl ? [MATCH_W, 1 - MATCH_W] : [1 - MATCH_W, MATCH_W]);
   const head = [tcX(ctrP('(2)', true).replace('<a:rPr lang="ar-KW" sz="1100" b="0"', '<a:rPr lang="ar-KW" sz="1100" b="1"'), 'CAD0D8'), tcX(ctrP('(1)', true).replace('<a:rPr lang="ar-KW" sz="1100" b="0"', '<a:rPr lang="ar-KW" sz="1100" b="1"'), 'CAD0D8')];
   let trs = '<a:tr h="' + MATCH_HEAD + '">' + (st.rtl ? head.join('') : head.reverse().join('')) + '</a:tr>';
   const n = st.items.length;
-  const optP = st.opts.map((t, k) => '<a:p><a:pPr marL="0" indent="0" algn="ctr" rtl="' + (st.rtl ? 1 : 0) + '">' + SPC + '<a:buNone/></a:pPr>' + runX((st.ar ? ARL[k] + ') ' : CIRL[k] + ' ') + t, st.rtl) + endX(st.rtl) + '</a:p>').join('');
+  const optP = st.optParas ? st.optParas.join('') : st.opts.map((t, k) => '<a:p><a:pPr marL="0" indent="0" algn="ctr" rtl="' + (st.rtl ? 1 : 0) + '">' + SPC + '<a:buNone/></a:pPr>' + runX((st.ar ? ARL[k] + ') ' : CIRL[k] + ' ') + t, st.rtl) + endX(st.rtl) + '</a:p>').join('');
   const rowsH = [MATCH_HEAD]; let h = MATCH_HEAD;
   st.items.forEach((paras, k) => {
     const fill = k % 2 ? 'F1F1F1' : 'FFFFFF';
@@ -344,10 +344,13 @@ function convert(pkg, kind, o) {
   });
   const sel = items.filter(t => / #ursel$/.test(t.name));
   if (!sel.length) return { count: 0 };
+  if (kind === 'match' && !sel.some(t => t.c.localName === 'graphicFrame' && desc(t.c, 'a', 'tbl').length)) return { count: 0, why: 'insert' };
   if (sel.some(t => t.c.localName === 'graphicFrame' && desc(t.c, 'a', 'tbl').length)) {
     // an old table selected: «جدول اختيارات» restyles it into the choice-table design, its text, number and the order of
     // its choices kept (Zaher 2026-12-10: tables are treated like text boxes)
-    if (kind !== 'mcq') return { count: 0, why: 'table' };
+    // (2026-12-11, Zaher: «حدد جدولًا أو أكثر واضغط الأيقونة ← التصميم الجديد») the same for «صح وخطأ» and «جدول توصيل»
+    if (kind === 'tf') return restyleTF(pkg, doc, items, sel, o);
+    if (kind === 'match') return restyleMatch(pkg, doc, items, sel, o);
     return restyleTables(pkg, doc, items, sel, o);
   }
   // the layout follows the selected text itself when the switch is «auto»
@@ -627,6 +630,105 @@ function restyleTables(pkg, doc, items, sel, o) {
   const r = finishMany(pkg, doc, list, { top: tbls[0].g.y, rtl: lookOf(pkg.files.slide, { dir: o.dir }).rtl, ar });
   return Object.assign(r, { count: list.length, restyled: true, kind: 'mcq' });
 }
+// ---------- old tables into the new designs (Zaher 2026-12-11) ----------
+const cellsOf = tr => kids(tr, 'tc', 'a').filter(tc => !tc.getAttribute('hMerge') && !tc.getAttribute('vMerge'));
+const parasOf = tc => desc(tc, 'a', 'p').filter(p => paraTxt(p).trim() || desc(p, 'm', 'oMath').length);
+const cellTxt = tc => desc(tc, 'a', 'p').map(paraTxt).join(' ').replace(/[\s‏‎]+/g, ' ').trim();
+// a cell that is only an answer mark of «صح وخطأ» (or empty): a b / أ ب / ⓐ ⓑ / صح خطأ / ✓ ✗ …
+const MARK_RE = /^[\s()]*(?:[ⓐⓑ]|[abAB]|أ|ب|صح|صحيحة|خطأ|خاطئة|✓|✔|✗|✘|×|T|F)?[\s().]*$/;
+const HEAD_RE = /^(?:العبارة|العبارات|الرقم|م|رقم|صح|خطأ|السؤال|Statement|No\.?)$/;
+// a written number at the start of the first paragraph is cut; else the number of its list (or the box's list)
+function numbered(ps, n0, ar, extra) {
+  let num = 0;
+  const out = ps.map((p0, k) => { const p = keepSz(p0.cloneNode(true), p0);
+    if (k === 0) { const m = cutLead(p, NUM_RE); num = numOf(p0, 0) || (m ? digits(m[1] || m[2]) : 0) || extra || n0 + 1; return { xml: reP(p, numPPr(num, ar)), pend: PEND_RE.test(paraTxt(p)) }; }
+    return { xml: reP(p, contPPr(ar)), pend: false }; });
+  return { num, xml: out.map(x => x.xml).join(''), pend: out.length === 1 && out[0].pend };
+}
+// «صح وخطأ»: every row with a statement becomes a row of the new table (number kept), the letters written anew
+function restyleTF(pkg, doc, items, sel, o) {
+  const W = pkg.slideW;
+  const tbls = sel.filter(t => t.c.localName === 'graphicFrame' && desc(t.c, 'a', 'tbl').length).sort((a, b) => a.g.y - b.g.y);
+  const ar = lookOf(pkg.files.slide, { letters: o.letters }).ar;
+  let n0 = lastNumBefore(doc, tbls) || o.prevNum || 0;
+  const list = [];
+  for (const t of tbls) {
+    const tbl = desc(t.c, 'a', 'tbl')[0];
+    const rtl = lookOf(UR.serialize(t.el), { dir: o.dir }).rtl;
+    const rows = [];
+    for (const tr of kids(tbl, 'tr', 'a')) {
+      const cs = cellsOf(tr);
+      if (cs.every(tc => HEAD_RE.test(cellTxt(tc)) || !cellTxt(tc))) continue;              // a header row
+      const numCell = cs.find(tc => /^[0-9٠-٩]{1,3}[.\-)]?$/.test(cellTxt(tc)));
+      const body = cs.filter(tc => tc !== numCell && cellTxt(tc) && !MARK_RE.test(cellTxt(tc)));
+      if (!body.length) continue;
+      // the statement: the cell with the most text (its other text cells follow it as more lines)
+      body.sort((a, b) => cellTxt(b).length - cellTxt(a).length);
+      const ps = body.flatMap(parasOf);
+      const r = numbered(ps, n0, rtl, numCell ? digits(cellTxt(numCell).replace(/\D/g, '') || '0') : 0);
+      n0 = r.num; rows.push({ paras: r.xml, pend: r.pend, pics: [] });
+    }
+    if (!rows.length) continue;
+    const built = tfTable(W, t.g.y, { rtl, ar, rows, x0: t.g.x, cw: t.g.w });
+    built.math = /<a14:m\b/.test(built.xml);
+    t.el.parentNode.removeChild(t.el);
+    list.push({ t: built, keep: [] });
+  }
+  if (!list.length) return { count: 0, why: 'table' };
+  const r = finishMany(pkg, doc, list, { top: tbls[0].g.y, rtl: lookOf(pkg.files.slide, { dir: o.dir }).rtl, ar });
+  return Object.assign(r, { count: list.length, restyled: true, kind: 'tf' });
+}
+// «جدول توصيل»: the column of list (1) (header «(1)», else the wider column) gives the numbered exercises, the other
+// column every answer of list (2), one under another, lettered anew
+function restyleMatch(pkg, doc, items, sel, o) {
+  const W = pkg.slideW;
+  const tbls = sel.filter(t => t.c.localName === 'graphicFrame' && desc(t.c, 'a', 'tbl').length).sort((a, b) => a.g.y - b.g.y);
+  const ar = lookOf(pkg.files.slide, { letters: o.letters }).ar;
+  let n0 = lastNumBefore(doc, tbls) || o.prevNum || 0;
+  const list = [];
+  for (const t of tbls) {
+    const tbl = desc(t.c, 'a', 'tbl')[0], trs = kids(tbl, 'tr', 'a');
+    const rtl = lookOf(UR.serialize(t.el), { dir: o.dir }).rtl;
+    const gcs = kids(kid(tbl, 'tblGrid', 'a'), 'gridCol', 'a').map(g => +g.getAttribute('w') || 0);
+    if (gcs.length < 2) continue;
+    // cells by grid column (merged cells counted where they start)
+    const colOf = tr => { const out = []; let ci = 0; for (const tc of kids(tr, 'tc', 'a')) { out.push({ tc, ci, merged: !!(tc.getAttribute('hMerge') || tc.getAttribute('vMerge')) }); ci += +(tc.getAttribute('gridSpan') || 1); } return out; };
+    const head = trs.length ? colOf(trs[0]) : [];
+    let c1 = head.findIndex(x => /\(?\s*[1١]\s*\)?/.test(cellTxt(x.tc)) && cellTxt(x.tc).length <= 8);
+    let c2 = head.findIndex(x => /\(?\s*[2٢]\s*\)?/.test(cellTxt(x.tc)) && cellTxt(x.tc).length <= 8);
+    const hasHead = c1 >= 0 && c2 >= 0;
+    if (!hasHead) { c1 = gcs.indexOf(Math.max(...gcs)); c2 = c1 === 0 ? 1 : 0; } else { c1 = head[c1].ci; c2 = head[c2].ci; }
+    const itemsX = [], optPs = [];
+    for (const tr of trs.slice(hasHead ? 1 : 0)) for (const x of colOf(tr)) {
+      if (x.merged) continue;
+      if (x.ci === c1) { const ps = parasOf(x.tc); if (ps.length) { const r = numbered(ps, n0, rtl); n0 = r.num; itemsX.push(r.xml); } }
+      else if (x.ci === c2) optPs.push(...parasOf(x.tc));
+    }
+    // answers written as separate boxes over the old column (as in the booklet's own matching table): taken, top-down;
+    // letter circles over the table (old answer marks) go: the answers belong in the answer table
+    const gsum = gcs.reduce((a, b) => a + b, 0) || 1, cx0 = t.g.x + gcs.slice(0, c2).reduce((a, b) => a + b, 0) / gsum * t.g.w, cx1 = cx0 + gcs[c2] / gsum * t.g.w;
+    const over = items.filter(it => it !== t && it.el.parentNode && it.g.y >= t.g.y - PT && it.g.y + it.g.h <= t.g.y + t.g.h + PT && it.g.x >= t.g.x - PT && it.g.x + it.g.w <= t.g.x + t.g.w + PT);
+    if (!optPs.length) {
+      const boxes = over.filter(it => it.tb && it.text.trim() && it.prst !== 'ellipse' && it.g.x + it.g.w / 2 >= cx0 && it.g.x + it.g.w / 2 <= cx1).sort((a, b) => a.g.y - b.g.y);
+      for (const b of boxes) { optPs.push(...kids(b.tb, 'p', 'a').filter(p => paraTxt(p).trim() || desc(p, 'm', 'oMath').length)); }
+      for (const b of boxes) b.el.parentNode.removeChild(b.el);
+    }
+    for (const it of over) if (it.prst === 'ellipse' && isLetterOnly(it.text || '') && it.el.parentNode) it.el.parentNode.removeChild(it.el);
+    if (!optPs.length) continue;
+    const optParas = optPs.map((p0, k) => { const p = keepSz(p0.cloneNode(true), p0); cutLead(p, LET_RE);
+      const tx = paraTxt(p), cr = tx.trim() ? AR.test(tx) : rtl;
+      return reP(p, '<a:pPr marL="0" indent="0" algn="ctr" rtl="' + (cr ? 1 : 0) + '">' + SPC + '<a:buNone/></a:pPr>').replace('</a:pPr>', '</a:pPr>' + runX(ar ? (ARL[k] || ARL[0]) + ') ' : (CIRL[k] || String.fromCharCode(0x24D0 + k)) + ' ', cr)); });
+    if (!itemsX.length) continue;
+    const built = matchTable(W, t.g.y, { rtl, ar, items: itemsX, optParas, x0: t.g.x, cw: t.g.w });
+    built.math = /<a14:m\b/.test(built.xml);
+    t.el.parentNode.removeChild(t.el);
+    list.push({ t: built, keep: [] });
+  }
+  if (!list.length) return { count: 0, why: 'table' };
+  const r = finishMany(pkg, doc, list, { top: tbls[0].g.y, rtl: lookOf(pkg.files.slide, { dir: o.dir }).rtl, ar });
+  return Object.assign(r, { count: list.length, restyled: true, kind: 'match' });
+}
+
 function finish(pkg, doc, t, keep, o) { return finishMany(pkg, doc, [{ t, keep }], o); }
 const QGAP = 85039;                       // between two question tables (the booklet)
 function finishMany(pkg, doc, list, o) {

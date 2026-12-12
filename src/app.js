@@ -1860,7 +1860,8 @@ async function distributeSlide(id, only) {
     const lim = H - 54, G2 = 13.39, Y0 = 22.58;
     const isFixed = s => /^UULA (Footer|Watermark)|^CustomPageNumber_/.test(s.name || '') || s.top >= lim || s.left + s.width <= 0 || s.left >= W || s.top + s.height <= 0 || (s.width > W * 0.85 && s.height > H * 0.6);
     const all = sh.items.filter(s => !isFixed(s));
-    const free = all.filter(s => !only || only.includes(s.id));
+    const tallLine = s => s.width < 3 && s.height > H * 0.4 || /^UULA Column Divider/.test(s.name || '');
+    const free = all.filter(s => (!only || only.includes(s.id)) && !tallLine(s));
     if (!free.length) return { status: 'none' };
     // bands
     const bands = [];
@@ -1871,7 +1872,7 @@ async function distributeSlide(id, only) {
     }
     // the room: from the top margin (or, with a selection, from the first selected object) down to the footer,
     // or to the first unselected object that sits under the selection
-    let top = only ? bands[0].top : Math.min(bands[0].top, Y0), floor = lim - G2 / 2;
+    let top = only ? bands[0].top : Math.min(bands[0].top, Y0), floor = Y0 + Math.floor((lim - Y0) / G2 + 1e-6) * G2;
     // something fixed at the top of the page (a header) keeps its place: the content starts under it
     if (!only) for (const s of sh.items) if (isFixed(s) && s.top < bands[0].top && s.top + s.height > top && s.top + s.height <= bands[0].top && s.left < W && s.left + s.width > 0 && s.top < lim) top = s.top + s.height + G2;
     if (only) {
@@ -1881,28 +1882,21 @@ async function distributeSlide(id, only) {
     }
     const lift = Math.max(0, bands[0].top - top);
     const room = floor - (bands[bands.length - 1].bottom - lift);
-    // the free space goes into the gaps between the parts (the last part ends at the bottom of the room), in half
-    // page-grid steps; only real gaps get it (a question and the next one, a question and its options…), not lines
-    // that sit tight together (the options of one question), so the look of each part stays as it is
-    const G = G2 / 2, units = Math.max(0, Math.floor((room + 0.3) / G));
+    // Zaher 2026-12-12: every part gets the same room under it, the last one too (its room reaches the last line of
+    // the page), so each problem has the same space for its solution. Only real gaps count (a question and the next
+    // one…), not lines that sit tight together (the options of one question), so the look of each part stays as it is.
     const gaps = bands.slice(0, -1).map((b, k) => ({ k, g: bands[k + 1].top - b.bottom }));
     let cand = gaps.filter(x => x.g >= G2 * 0.75);
     if (!cand.length) cand = gaps;
-    if (lift < 0.5 && (!cand.length || units < 1)) return { status: 'full' };
+    const total = cand.reduce((t, x) => t + x.g, 0) + room;
+    const want = total / (cand.length + 1);
+    if (want < -0.5 || (lift < 0.5 && cand.every(x => Math.abs(x.g - want) < 0.5) && Math.abs(room - want) < 0.5)) return { status: 'full' };
     const add = new Array(bands.length).fill(0);
-    if (cand.length) {
-      const per = Math.floor(units / cand.length); let rem = units - per * cand.length;
-      cand.forEach(x => { add[x.k] = per; });
-      // what is left over goes to the widest gaps first (between questions rather than inside one)
-      for (const x of cand.slice().sort((p, q) => q.g - p.g || p.k - q.k)) { if (rem <= 0) break; add[x.k]++; rem--; }
-    }
-    // too little room for a half step in every gap: every gap gets the same small share instead (fair before on-grid)
-    const step = cand.length && units < cand.length ? Math.max(0, room) / cand.length / G : 1;
-    if (step !== 1) cand.forEach(x => { add[x.k] = 1; });
+    cand.forEach(x => { add[x.k] = Math.max(0, want) - x.g; });
     let dy = -lift;
-    bands.forEach((b, k) => { if (Math.abs(dy) > 0.2) b.items.forEach(s => { s.top = s.top + dy; }); dy += add[k] * G * step; });
+    bands.forEach((b, k) => { if (Math.abs(dy) > 0.2) b.items.forEach(s => { s.top = s.top + dy; }); dy += add[k]; });
     await ctx.sync();
-    return { status: 'ok', pts: Math.round(units * G), gaps: cand.length };
+    return { status: 'ok', pts: Math.round(want), gaps: cand.length + 1 };
   }).then(async r => { await frameTop(id); return r; });
 }
 // horizontal: to the right / left margin (selected objects only, if any are selected on the current slide)
@@ -1958,7 +1952,7 @@ async function spacingRun(kind) {
     if (over.length && over.length === ids.length) { say(BIG + '.'); return; }
     if (kind === 'd') {
       const all = await allIds(), num = i => all.indexOf(i) + 1;
-      if (spread.length) line('ok', L('✓ وُزّعت المساحة الفارغة بالتساوي على المسافات بين أجزاء الشريحة.', '✓ The free space was shared out evenly between the parts of the slide.'));
+      if (spread.length) line('ok', L('✓ نفس المسافة تحت كل جزء، والأخير حتى آخر خط في الصفحة.', '✓ The same space under every part, the last one down to the last line of the page.'));
       const why = { full: L('لا توجد مساحة فارغة', 'no free space'), none: L('فارغة', 'empty') };
       for (const w of ['full', 'none']) { const list = skipped.filter(x => x.why === w).map(x => x.id); if (list.length) line('', '• ' + why[w] + ': ' + slideLinks(list, num)); }
     }

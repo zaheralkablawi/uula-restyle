@@ -163,7 +163,7 @@ h1 .sub{color:#9aa3b0;font-size:13px;line-height:15px;font-weight:500}
     <div id="roles" style="display:grid;gap:4px"></div>
     <div class="sep"></div>
     <div class="sprow" style="display:flex;gap:6px;align-items:center"><span class="splab gt2" style="white-space:nowrap" data-en="Spacing">تنسيق المسافات</span>
-      <button type="button" class="sec ico" id="spD" title="يوزّع الفراغ بالتساوي على الشريحة · ● بين المحدد فقط" data-ar-title="يوزّع الفراغ بالتساوي على الشريحة · ● بين المحدد فقط" data-en-title="Shares the free space evenly · ● selection only"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 2h10M3 14h10"/><rect x="5" y="5" width="6" height="2" rx=".5"/><rect x="5" y="9" width="6" height="2" rx=".5"/></svg></button>
+      <button type="button" class="sec ico" id="spD" title="نفس المسافة تحت كل جزء حتى آخر خط · ● بين المحدد فقط" data-ar-title="نفس المسافة تحت كل جزء حتى آخر خط · ● بين المحدد فقط" data-en-title="Same space under every part, to the last line · ● selection only"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 2h10M3 14h10"/><rect x="5" y="5" width="6" height="2" rx=".5"/><rect x="5" y="9" width="6" height="2" rx=".5"/></svg></button>
       <button type="button" class="sec ico" id="spV" title="↕ مسافات رأسية على شبكة الصفحة · ● بين المحدد فقط" data-ar-title="↕ مسافات رأسية على شبكة الصفحة · ● بين المحدد فقط" data-en-title="↕ Vertical gaps on the page grid · ● selection only"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M8 2v12M5 4.5 8 1.8l3 2.7M5 11.5 8 14.2l3-2.7"/></svg></button>
       <button type="button" class="sec ico" id="spH" title="↔ محاذاة أفقية حسب الاختيار · الإطار يرجع لعرض الصفحة" data-ar-title="↔ محاذاة أفقية حسب الاختيار · الإطار يرجع لعرض الصفحة" data-en-title="↔ Horizontal alignment as chosen · frames back to page width"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2 8h12M4.5 5 1.8 8l2.7 3M11.5 5l2.7 3-2.7 3"/></svg></button>
       <div class="seg seg3 icoseg" id="hAlign">
@@ -6781,7 +6781,8 @@ async function distributeSlide(id, only) {
     const lim = H - 54, G2 = 13.39, Y0 = 22.58;
     const isFixed = s => /^UULA (Footer|Watermark)|^CustomPageNumber_/.test(s.name || '') || s.top >= lim || s.left + s.width <= 0 || s.left >= W || s.top + s.height <= 0 || (s.width > W * 0.85 && s.height > H * 0.6);
     const all = sh.items.filter(s => !isFixed(s));
-    const free = all.filter(s => !only || only.includes(s.id));
+    const tallLine = s => s.width < 3 && s.height > H * 0.4 || /^UULA Column Divider/.test(s.name || '');
+    const free = all.filter(s => (!only || only.includes(s.id)) && !tallLine(s));
     if (!free.length) return { status: 'none' };
     // bands
     const bands = [];
@@ -6792,7 +6793,7 @@ async function distributeSlide(id, only) {
     }
     // the room: from the top margin (or, with a selection, from the first selected object) down to the footer,
     // or to the first unselected object that sits under the selection
-    let top = only ? bands[0].top : Math.min(bands[0].top, Y0), floor = lim - G2 / 2;
+    let top = only ? bands[0].top : Math.min(bands[0].top, Y0), floor = Y0 + Math.floor((lim - Y0) / G2 + 1e-6) * G2;
     // something fixed at the top of the page (a header) keeps its place: the content starts under it
     if (!only) for (const s of sh.items) if (isFixed(s) && s.top < bands[0].top && s.top + s.height > top && s.top + s.height <= bands[0].top && s.left < W && s.left + s.width > 0 && s.top < lim) top = s.top + s.height + G2;
     if (only) {
@@ -6802,28 +6803,21 @@ async function distributeSlide(id, only) {
     }
     const lift = Math.max(0, bands[0].top - top);
     const room = floor - (bands[bands.length - 1].bottom - lift);
-    // the free space goes into the gaps between the parts (the last part ends at the bottom of the room), in half
-    // page-grid steps; only real gaps get it (a question and the next one, a question and its options…), not lines
-    // that sit tight together (the options of one question), so the look of each part stays as it is
-    const G = G2 / 2, units = Math.max(0, Math.floor((room + 0.3) / G));
+    // Zaher 2026-12-12: every part gets the same room under it, the last one too (its room reaches the last line of
+    // the page), so each problem has the same space for its solution. Only real gaps count (a question and the next
+    // one…), not lines that sit tight together (the options of one question), so the look of each part stays as it is.
     const gaps = bands.slice(0, -1).map((b, k) => ({ k, g: bands[k + 1].top - b.bottom }));
     let cand = gaps.filter(x => x.g >= G2 * 0.75);
     if (!cand.length) cand = gaps;
-    if (lift < 0.5 && (!cand.length || units < 1)) return { status: 'full' };
+    const total = cand.reduce((t, x) => t + x.g, 0) + room;
+    const want = total / (cand.length + 1);
+    if (want < -0.5 || (lift < 0.5 && cand.every(x => Math.abs(x.g - want) < 0.5) && Math.abs(room - want) < 0.5)) return { status: 'full' };
     const add = new Array(bands.length).fill(0);
-    if (cand.length) {
-      const per = Math.floor(units / cand.length); let rem = units - per * cand.length;
-      cand.forEach(x => { add[x.k] = per; });
-      // what is left over goes to the widest gaps first (between questions rather than inside one)
-      for (const x of cand.slice().sort((p, q) => q.g - p.g || p.k - q.k)) { if (rem <= 0) break; add[x.k]++; rem--; }
-    }
-    // too little room for a half step in every gap: every gap gets the same small share instead (fair before on-grid)
-    const step = cand.length && units < cand.length ? Math.max(0, room) / cand.length / G : 1;
-    if (step !== 1) cand.forEach(x => { add[x.k] = 1; });
+    cand.forEach(x => { add[x.k] = Math.max(0, want) - x.g; });
     let dy = -lift;
-    bands.forEach((b, k) => { if (Math.abs(dy) > 0.2) b.items.forEach(s => { s.top = s.top + dy; }); dy += add[k] * G * step; });
+    bands.forEach((b, k) => { if (Math.abs(dy) > 0.2) b.items.forEach(s => { s.top = s.top + dy; }); dy += add[k]; });
     await ctx.sync();
-    return { status: 'ok', pts: Math.round(units * G), gaps: cand.length };
+    return { status: 'ok', pts: Math.round(want), gaps: cand.length + 1 };
   }).then(async r => { await frameTop(id); return r; });
 }
 // horizontal: to the right / left margin (selected objects only, if any are selected on the current slide)
@@ -6879,7 +6873,7 @@ async function spacingRun(kind) {
     if (over.length && over.length === ids.length) { say(BIG + '.'); return; }
     if (kind === 'd') {
       const all = await allIds(), num = i => all.indexOf(i) + 1;
-      if (spread.length) line('ok', L('✓ وُزّعت المساحة الفارغة بالتساوي على المسافات بين أجزاء الشريحة.', '✓ The free space was shared out evenly between the parts of the slide.'));
+      if (spread.length) line('ok', L('✓ نفس المسافة تحت كل جزء، والأخير حتى آخر خط في الصفحة.', '✓ The same space under every part, the last one down to the last line of the page.'));
       const why = { full: L('لا توجد مساحة فارغة', 'no free space'), none: L('فارغة', 'empty') };
       for (const w of ['full', 'none']) { const list = skipped.filter(x => x.why === w).map(x => x.id); if (list.length) line('', '• ' + why[w] + ': ' + slideLinks(list, num)); }
     }

@@ -5036,6 +5036,25 @@ async function unmark(slideId) {
 }
 // a frame (note, formulas, definition…) that is the first thing on the page, near the top: its top edge goes up to the
 // top edge of the slide (its bottom and everything inside it stay where they are)
+// «تدرب وتفوق» (Zaher 2026-12-12): the box and everything on it (trophy, title, line, QR) is one block that the spacing
+// buttons move whole and never resize or rearrange. The box: a wide shape named …Practice… or holding a text «تدرب».
+// items: loaded shapes (name,type,left,top,width,height); returns the set of their indexes in such blocks
+async function practiceKeys(ctx, items, W) {
+  const out = new Set();
+  const wide = items.map((s, k) => k).filter(k => { const s = items[k]; return s.width >= W * 0.85 && s.height < 160 && s.type !== 'Table'; });
+  if (!wide.length) return out;
+  const tr = items.map(s => { if (s.type === 'Image' || s.type === 'Table' || s.type === 'Group') return null; try { const r = s.textFrame.textRange; r.load('text'); return r; } catch (e) { return null; } });
+  await ctx.sync().catch(() => {});
+  const txt = k => { try { return tr[k] ? tr[k].text || '' : ''; } catch (e) { return ''; } };
+  const inside = (o, b) => { const cx = o.left + o.width / 2, cy = o.top + o.height / 2; return cx >= b.left && cx <= b.left + b.width && cy >= b.top && cy <= b.top + b.height; };
+  for (const b of wide) {
+    const B = items[b];
+    const kids = items.map((o, k) => k).filter(k => k !== b && inside(items[k], B) && items[k].width < B.width * 0.95);
+    if (!/Practice/i.test(B.name || '') && !kids.some(k => /تـ*د+ـ*ر+ـ*ب/.test(txt(k)))) continue;
+    out.add(b); kids.forEach(k => out.add(k));
+  }
+  return out;
+}
 async function frameTop(slideId) {
   const { W, H } = await getSize().catch(() => ({ W: 0, H: 0 }));
   if (!W) return;
@@ -5043,7 +5062,8 @@ async function frameTop(slideId) {
     const sh = ctx.presentation.slides.getItem(slideId).shapes;
     sh.load('items/id,items/name,items/type,items/left,items/top,items/width,items/height'); await ctx.sync();
     const fixed = x => /^UULA (Footer|Watermark)|^CustomPageNumber_/.test(x.name || '') || x.top >= H - 54 || x.left + x.width <= 0 || x.left >= W || (x.width > W * 0.85 && x.height > H * 0.9);
-    const cand = sh.items.filter(x => x.type === 'GeometricShape' && x.width >= W * 0.85 && x.top > 0.3 && x.top <= 80 && !fixed(x) && !/Line$/.test(x.name || ''));
+    const prac = await practiceKeys(ctx, sh.items, W);
+    const cand = sh.items.filter(x => x.type === 'GeometricShape' && x.width >= W * 0.85 && x.top > 0.3 && x.top <= 80 && !fixed(x) && !prac.has(sh.items.indexOf(x)) && !/Line$/.test(x.name || ''));
     if (!cand.length) return;
     const fills = cand.map(x => { try { x.fill.load('type'); return x.fill; } catch (e) { return null; } });
     await ctx.sync();
@@ -6716,7 +6736,8 @@ async function spaceSlide(id, only) {
     const sh = ctx.presentation.slides.getItem(id).shapes;
     sh.load('items/id,items/name,items/type,items/left,items/top,items/width,items/height'); await ctx.sync();
     // text boxes take the height of their text (so the gaps are real)
-    for (const s of sh.items) if (s.type === 'TextBox' && (!only || only.includes(s.id))) { try { s.textFrame.autoSizeSetting = 'AutoSizeShapeToFitText'; } catch (e) {} }
+    const prac = await practiceKeys(ctx, sh.items, W);
+    for (const [k, s] of sh.items.entries()) if (s.type === 'TextBox' && !prac.has(k) && (!only || only.includes(s.id))) { try { s.textFrame.autoSizeSetting = 'AutoSizeShapeToFitText'; } catch (e) {} }
     await ctx.sync();
     const fills = sh.items.map(s => { try { s.fill.load('type'); return s.fill; } catch (e) { return null; } });
     sh.items.forEach(s => s.load('top,height'));
@@ -6733,8 +6754,25 @@ async function spaceSlide(id, only) {
     await ctx.sync().catch(() => {});
     rects.forEach((r, k) => { const s = sh.items[k]; let t = ''; try { t = txs[k] ? txs[k].text || '' : ''; } catch (e) {}
       r.okind = s.type === 'Table' ? 'tbl' : (/^UULA Objective Instruction/.test(s.name || '') || /^\s*ظلل/.test(t)) ? 'ins' : ''; });
-    const mine = only ? rects.filter(r => only.includes(sh.items[r.key].id)) : rects;
+    // «تدرب وتفوق»: one rigid block, measured by the box and all that sits on it (the trophy rises above the box)
+    const pracBox = [...prac].filter(k => rects[k].box || /Practice|Container/.test(sh.items[k].name || '') || sh.items[k].width >= W * 0.85);
+    const pracOf = new Map();
+    for (const b of pracBox) {
+      const B = sh.items[b], members = [...prac].filter(k => k !== b && !pracBox.includes(k) && sh.items[k].left + sh.items[k].width / 2 >= B.left && sh.items[k].left + sh.items[k].width / 2 <= B.left + B.width && sh.items[k].top + sh.items[k].height / 2 >= B.top && sh.items[k].top + sh.items[k].height / 2 <= B.top + B.height);
+      const all = [b, ...members], y0 = Math.min(...all.map(k => rects[k].y)), y1 = Math.max(...all.map(k => rects[k].y + rects[k].h));
+      pracOf.set(b, { members, y0, by: rects[b].y });
+      rects[b].box = false; rects[b].y = y0; rects[b].h = y1 - y0;
+      members.forEach(k => { rects[k].skip = true; });
+    }
+    const mine = (only ? rects.filter(r => only.includes(sh.items[r.key].id) || pracOf.has(r.key) && only.some(i => pracOf.get(r.key).members.some(k => sh.items[k].id === i))) : rects).filter(r => !r.skip);
     const mv = UR.spacing(mine, W * PT, H * PT, !only);
+    for (const [b, g] of pracOf) {
+      const m = mv[b]; if (!m) continue;
+      delete m.h;
+      if (m.y == null) continue;
+      const dy = m.y - g.y0; m.y = Math.round(g.by + dy);
+      for (const k of g.members) mv[k] = { y: Math.round(rects[k].y + dy) };
+    }
     objGaps(mine, mv);
     // with a selection, the others stay where they are but still count: a selected object that would land on one of
     // them goes under it (one grid row lower, on the page grid), and the selected ones after it follow by as much
@@ -6841,6 +6879,9 @@ async function alignSlide(id, mode, useSel) {
       let solid = false; try { solid = fills[k] && (fills[k].type === 'Solid' || fills[k].type === 'Gradient'); } catch (e) {}
       return { key: k, x: s.left * PT, y: s.top * PT, w: s.width * PT, h: s.height * PT, fixed, box: (s.type === 'GeometricShape' && solid && s.width > W * 0.5) || /Container$/.test(nm), kind: s.type === 'Line' ? 'line' : '' };
     });
+    // «تدرب وتفوق» stays exactly as it is (size and place of the box and all on it)
+    const prac = await practiceKeys(ctx, sh.items, W);
+    prac.forEach(k => { rects[k].fixed = true; });
     const only = selIds.length ? sh.items.map((s, k) => selIds.includes(s.id) ? k : -1).filter(k => k >= 0) : null;
     const mv = UR.align(rects, W * PT, mode, only);
     for (const [k, m] of Object.entries(mv)) { if (m.w != null) sh.items[+k].width = m.w / PT; if (m.x != null) sh.items[+k].left = m.x / PT; }

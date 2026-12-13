@@ -620,8 +620,11 @@ function restyleTables(pkg, doc, items, sel, o) {
     const tnm = (U.cnvOf(t.c) || { getAttribute: () => '' }).getAttribute('name') || '';
     if (/^UULA Choice Table/.test(tnm) && grid.length) {
       const cells = grid.flat().filter(Boolean).sort((a, b) => a.k - b.k);
-      if (grid.length > 1 && grid.every(r => r.filter(Boolean).length === 1)) grid.splice(0, grid.length, rtl ? cells.slice().reverse() : cells);
-      else if (grid.length === 1 && cells.length > 1) grid.splice(0, 1, ...cells.map(c => [c]));
+      // the cycle: one per row → all in one row → two per row (2×2) → one per row
+      const rowLR = r => rtl ? r.slice().reverse() : r;
+      if (grid.length > 1 && grid.every(r => r.filter(Boolean).length === 1)) grid.splice(0, grid.length, rowLR(cells));
+      else if (grid.length === 1 && cells.length > 2) { const pairs = []; for (let i = 0; i < cells.length; i += 2) pairs.push(rowLR(cells.slice(i, i + 2))); grid.splice(0, 1, ...pairs); }
+      else if (cells.length > 1) grid.splice(0, grid.length, ...cells.map(c => [c]));
     }
     const st = { rtl, ar, stem, choices: [], stemPics: [], choicePics: [], x0: t.g.x, cw: t.g.w, grid: grid.length ? grid : null };
     if (!st.grid) st.choices = [];

@@ -401,6 +401,22 @@ function convert(pkg, kind, o) {
   // «صح وخطأ»: a selected picture (or a group of the Q icon and a picture) on a line of its own is a statement too (Zaher 2026-12-13)
   const vOv = (a, b) => Math.min(a.g.y + a.g.h, b.g.y + b.g.h) - Math.max(a.g.y, b.g.y) > Math.min(a.g.h, b.g.h) * 0.3;
   const picStm = kind === 'tf' ? pics.filter(p => !texts.some(t => vOv(p, t))) : [];
+  // «جدول اختيارات» with no text at all (Zaher 2026-12-13): the question a picture (or a group of the Q icon and a picture),
+  // the answers pictures with no letters → the question picture after the red number, the answers in one row in the order
+  // of the direction, each with its letter
+  if (kind !== 'tf' && !texts.length && pics.length >= 3) {
+    const hasQ = p => p.c.localName === 'grpSp' && U.desc(p.c, 'a', 't').some(t => /^\s*Q\s*$/.test(t.textContent));
+    const q = pics.find(hasQ) || [...pics].sort((a, b) => a.g.y - b.g.y)[0];
+    const ans = pics.filter(p => p !== q).sort((a, b) => rtl ? (b.g.x + b.g.w / 2) - (a.g.x + a.g.w / 2) : (a.g.x + a.g.w / 2) - (b.g.x + b.g.w / 2));
+    const n1 = (lastNumBefore(doc, sel) || o.prevNum || 0) + 1, top0 = Math.round(Math.min(...sel.map(t => t.g.y)));
+    const qp = liftPic(q), cps = ans.map(p => liftPic(p));
+    const stem = '<a:p>' + numPPr(n1, rtl) + runX('\u00a0', rtl) + endX(rtl) + '</a:p>';
+    const t1 = mcqTable(W, top0, { rtl, ar, stem, choices: cps.map(() => ({ rtl, paras: null })), stemPics: [qp], choicePics: cps, picOnly: true });
+    for (const t of [...drop, ...empties]) if (t.el.parentNode) t.el.parentNode.removeChild(t.el);
+    for (const pa of t1.picAt) setXY(pa.p.t.el, pa.x, pa.y);
+    t1.count = 1;
+    return Object.assign(finish(pkg, doc, t1, [qp, ...cps].map(p => p.t.el), { top: top0, rtl, ar }), { count: 1, kind });
+  }
   if (!texts.length && !picStm.length) return { count: 0, why: 'text' };
   // reading order: boxes overlapping in height are one line; lines top-down; in a line from the right (Arabic) or the left
   const lines = [];

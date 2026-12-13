@@ -134,7 +134,8 @@ function mcqTable(W, y, st) {
       // each choice reads from its own side: Arabic from the right, an equation or English from the left (as the booklets)
       const cr = c.rtl != null ? c.rtl : st.rtl;
       tr += tcX(c.paras || ('<a:p>' + choicePPr(c.k, cr, st.ar) + endX(cr) + '</a:p>'), fill, { dm: 1 });
-      if (c.pic) picAt.push({ x: cr ? cx + (w - 252000 - c.pic.w) / 2 : cx + 252000 + (w - 252000 - c.pic.w) / 2, y: ry + (h - c.pic.h) / 2, p: c.pic });
+      // a picture answer starts beside its letter, as a text answer does
+      if (c.pic) picAt.push({ x: cr ? cx + w - 252000 - 36000 - c.pic.w : cx + 252000 + 36000, y: ry + (h - c.pic.h) / 2, p: c.pic });
       // Arabic letters: each in a drawn circle at the start of its cell (the right side, or the left side in left-to-right);
       // fromBottom: where its middle is, measured from the bottom of the table (the question row may grow in PowerPoint)
       if (st.ar) circles.push({ letter: ARL[c.k] || ARL[0], x: cr ? cx + w - 72000 - CIRC_D : cx + 72000, y: ry + (h - CIRC_D) / 2, fromBottom: (y + total) - (ry + h / 2) });
@@ -343,7 +344,12 @@ function convert(pkg, kind, o) {
     const c = U.core(el), n = U.cnvOf(c), name = n ? n.getAttribute('name') || '' : '';
     let tb = c.localName === 'sp' ? kid(c, 'txBody', 'p') : null;
     // a group holding one text box (a question with its Q icon, Zaher 2026-12-13): its text is the group's text
-    if (c.localName === 'grpSp') { const tbs = desc(c, 'p', 'txBody').filter(x => paraTxtAll(x).trim()); if (tbs.length === 1) tb = tbs[0]; }
+    if (c.localName === 'grpSp') {
+      const tbs = desc(c, 'p', 'txBody').filter(x => paraTxtAll(x).trim());
+      // the Q icon may be a small red circle with «Q» in it: not the question's text
+      const big = tbs.filter(x => { const sp = x.parentNode, g = U.geomOf(sp, pkg); return !(g && g.w < 30 * 12700 && g.h < 30 * 12700) && !/^\s*Q\s*$/.test(paraTxtAll(x)); });
+      if (big.length === 1) tb = big[0]; else if (tbs.length === 1) tb = tbs[0];
+    }
     const geo = (kid(c, 'spPr', 'p') && desc(kid(c, 'spPr', 'p'), 'a', 'prstGeom')[0]) || null;
     return { el, c, name, tb, g: U.geomOf(el, pkg) || { x: 0, y: 0, w: 0, h: 0 }, prst: geo ? geo.getAttribute('prst') : '', text: tb ? paraTxtAll(tb) : '' };
   });
@@ -615,7 +621,8 @@ function restyleTables(pkg, doc, items, sel, o) {
     const cellsOf = tr => kids(tr, 'tc', 'a').filter(tc => !tc.getAttribute('hMerge') && !tc.getAttribute('vMerge'));
     const parasOf = tc => desc(tc, 'a', 'p').filter(p => paraTxt(p).trim() || desc(p, 'm', 'oMath').length);
     const txt = U.desc(tbl, 'a', 't').map(x => x.textContent).join(' ');
-    const rtl = lookOf(UR.serialize(t.el), { dir: o.dir }).rtl;
+    // a table with no Arabic words (numbers only, the question a picture): the direction of the slide
+    const rtl = lookOf(AR.test(txt) ? UR.serialize(t.el) : pkg.files.slide, { dir: o.dir }).rtl;
     // the question: every paragraph of the first row
     const sp = rows.length ? cellsOf(rows[0]).flatMap(parasOf) : [];
     let num = 0;
@@ -625,10 +632,27 @@ function restyleTables(pkg, doc, items, sel, o) {
       return reP(p, contPPr(stemAr)); }).join('') || '<a:p>' + numPPr((num = n0 + 1), stemAr) + endX(stemAr) + '</a:p>';
     n0 = num;
     // the choices, row by row, left to right as they are
-    const crow = rows.slice(1).map(tr => cellsOf(tr).map(tc => ({ ps: parasOf(tc) })));
-    const flat = []; crow.forEach((r, ri) => { const order = rtl ? r.map((c, i) => i).reverse() : r.map((c, i) => i); order.forEach(i => { if (r[i].ps.length) flat.push(r[i]); }); });
+    const crow = rows.slice(1).map(tr => cellsOf(tr).map(tc => ({ ps: parasOf(tc), p0: desc(tc, 'a', 'p')[0] })));
+    // pictures (and groups) lying over the table stay with their cells (Zaher 2026-12-13: a picture answer, or the question
+    // as a group, was lost or fell under the table when the layout changed): the question row → its pictures, a choice cell → its picture
+    const gcs0 = kids(kid(tbl, 'tblGrid', 'a'), 'gridCol', 'a').map(g => +g.getAttribute('w') || 0), gs0 = gcs0.reduce((a, b) => a + b, 0) || 1;
+    const rhs = rows.map(tr => +tr.getAttribute('h') || 0), rs0 = rhs.reduce((a, b) => a + b, 0) || 1;
+    const over = items.filter(it => it !== t && !sel.some(q => q === it && q.c.localName === 'graphicFrame') && (it.c.localName === 'pic' || it.c.localName === 'grpSp' || (it.c.localName === 'graphicFrame' && !desc(it.c, 'a', 'tbl').length))
+      && it.g.x + it.g.w / 2 >= t.g.x && it.g.x + it.g.w / 2 <= t.g.x + t.g.w && it.g.y + it.g.h / 2 >= t.g.y && it.g.y + it.g.h / 2 <= t.g.y + t.g.h);
+    const qPicsT = [], keepEls = [];
+    for (const it of over) {
+      const cx = it.g.x + it.g.w / 2 - t.g.x, cy = it.g.y + it.g.h / 2 - t.g.y;
+      let ri = 0, acc = 0; for (let j = 0; j < rhs.length; j++) { acc += rhs[j] / rs0 * t.g.h; if (cy < acc) { ri = j; break; } ri = j; }
+      let ci = 0; acc = 0; for (let j = 0; j < gcs0.length; j++) { acc += gcs0[j] / gs0 * t.g.w; if (cx < acc) { ci = j; break; } ci = j; }
+      const pic = { t: it, w: it.g.w, h: it.g.h };
+      if (ri === 0) qPicsT.push(pic);
+      else { const r = crow[ri - 1]; const cell = r && r[Math.min(ci, r.length - 1)]; if (!cell || cell.pic) continue; cell.pic = pic; }
+      keepEls.push(it.el);
+    }
+    const flat = []; crow.forEach((r, ri) => { const order = rtl ? r.map((c, i) => i).reverse() : r.map((c, i) => i); order.forEach(i => { if (r[i].ps.length || r[i].pic) flat.push(r[i]); }); });
     flat.forEach((c, i) => {
-      const p0 = c.ps[0], bc = desc(p0, 'a', 'buChar')[0], ch = bc ? bc.getAttribute('char') : '';
+      const p0 = c.ps[0] || c.p0, bc = p0 && desc(p0, 'a', 'buChar')[0], ch = bc ? bc.getAttribute('char') : '';
+      if (!p0) { c.k = -1; return; }
       const lm = /^[\s\u200f\u200e(]*([ⓐ-ⓩ]|[a-fA-F]|أ|ب|جـ|ج|د|هـ)[\s\)\-–\.]/.exec(paraTxt(p0) + ' ');
       c.k = /[ⓐ-ⓩ]/.test(ch) ? ch.charCodeAt(0) - 0x24D0 : -1;
       if (c.k < 0 && lm && LET_RE.test(paraTxt(p0))) { const L = lm[1]; c.k = /[ⓐ-ⓩ]/.test(L) ? L.charCodeAt(0) - 0x24D0 : LAT.indexOf(L.toLowerCase()) >= 0 ? LAT.indexOf(L.toLowerCase()) : ARL.indexOf(L === 'جـ' ? 'ج' : L); }
@@ -645,6 +669,7 @@ function restyleTables(pkg, doc, items, sel, o) {
     const used = new Set(flat.map(c => c.k).filter(k => k >= 0));
     let nx = 0; flat.forEach(c => { if (c.k < 0) { while (used.has(nx)) nx++; c.k = nx; used.add(nx); } });
     const grid = crow.map(r => r.map(c => {
+      if (!c.ps.length && c.pic) return { k: c.k, paras: null, rtl, pic: c.pic };
       if (!c.ps.length) return null;
       const first = keepSz(c.ps[0].cloneNode(true), c.ps[0]); cutLead(first, LET_RE);
       const tx = paraTxt(first), cr = tx.trim() ? AR.test(tx) : rtl;
@@ -661,15 +686,16 @@ function restyleTables(pkg, doc, items, sel, o) {
       else if (grid.length === 1 && cells.length > 2) { const pairs = []; for (let i = 0; i < cells.length; i += 2) pairs.push(rowLR(cells.slice(i, i + 2))); grid.splice(0, 1, ...pairs); }
       else if (cells.length > 1) grid.splice(0, grid.length, ...cells.map(c => [c]));
     }
-    const st = { rtl, ar, stem, choices: [], stemPics: [], choicePics: [], x0: t.g.x, cw: t.g.w, grid: grid.length ? grid : null };
+    const st = { rtl, ar, stem, choices: [], stemPics: qPicsT, choicePics: [], x0: t.g.x, cw: t.g.w, grid: grid.length ? grid : null, picOnly: !sp.length && qPicsT.length > 0 };
     if (!st.grid) st.choices = [];
     const built = grid.length ? mcqTable(W, t.g.y, st) : pendTable(W, t.g.y, stem);
+    for (const pa of built.picAt || []) setXY(pa.p.t.el, pa.x, pa.y);
     built.math = /<a14:m\b/.test(built.xml);
     // the old table goes, and so do its drawn letter circles (the new table brings its own)
     for (const it of items) { const cn = U.cnvOf(U.core(it.el)); const nm = cn ? cn.getAttribute('name') || '' : '';
       if (/^UULA Choice Circle/.test(nm) && it.g.x >= t.g.x - CIRC_D && it.g.x <= t.g.x + t.g.w && it.g.y >= t.g.y - CIRC_D && it.g.y <= t.g.y + t.g.h + CIRC_D && it.el.parentNode) it.el.parentNode.removeChild(it.el); }
     t.el.parentNode.removeChild(t.el);
-    list.push({ t: built, keep: [] });
+    list.push({ t: built, keep: keepEls });
   }
   if (!list.length) return { count: 0, why: 'table' };
   const r = finishMany(pkg, doc, list, { top: tbls[0].g.y, rtl: lookOf(pkg.files.slide, { dir: o.dir }).rtl, ar });

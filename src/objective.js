@@ -83,6 +83,8 @@ function tfTable(W, y, st) {
     const rh = Math.max(ROWH, textH(r.paras, sw - 144000 - picW), ...r.pics.map(p => p.h + 2 * PAD));
     // the pictures of a statement: in its cell, on the side away from the text
     let px = st.rtl ? sx + PAD : sx + sw - PAD;
+    // a statement that is only a picture: right after the red number, at the start of the cell
+    if (r.picOnly) px = st.rtl ? sx + sw - 420000 - picW + PAD : sx + 420000 + picW;
     for (const p of r.pics) { if (!st.rtl) px -= p.w; picAt.push({ x: px, y: y + h + (rh - p.h) / 2, p }); if (st.rtl) px += p.w + PAD; else px -= PAD; }
     // a suspended statement («n. معلق»): no letters — one cell across the whole row (Zaher 2026-12-10)
     if (r.pend) {
@@ -339,6 +341,26 @@ function reP(p, pPrXml) {
 const RPR_ORDER = ['ln', 'noFill', 'solidFill', 'gradFill', 'blipFill', 'pattFill', 'grpFill', 'effectLst', 'effectDag', 'highlight', 'uLnTx', 'uLn', 'uFillTx', 'uFill', 'latin', 'ea', 'cs', 'sym', 'hlinkClick', 'hlinkMouseOver', 'rtl', 'extLst'];
 function sortRPr(r) { const ch = [...r.children].sort((a, b) => RPR_ORDER.indexOf(a.localName) - RPR_ORDER.indexOf(b.localName)); ch.forEach(x => r.appendChild(x)); }
 
+// a picture statement: { t, w, h } for the table. A group of the Q icon and one picture: the picture comes out of the group
+// (in slide coordinates) and the group goes, since the table brings its own red number
+function liftPic(p) {
+  if (p.c.localName !== 'grpSp') return { t: p, w: p.g.w, h: p.g.h };
+  const xf = U.xfrmOf(p.c), off = kid(xf, 'off', 'a'), ext = kid(xf, 'ext', 'a'), co = kid(xf, 'chOff', 'a'), ce = kid(xf, 'chExt', 'a');
+  const n = (e, a) => +(e && e.getAttribute(a)) || 0;
+  const sx = n(ce, 'cx') ? n(ext, 'cx') / n(ce, 'cx') : 1, sy = n(ce, 'cy') ? n(ext, 'cy') / n(ce, 'cy') : 1;
+  const parts = [...p.c.children].filter(k => ['pic', 'sp', 'grpSp', 'graphicFrame', 'AlternateContent'].includes(k.localName)).map(k => ({ k, g: U.geomOf(k, { layouts: [] }) })).filter(x => x.g);
+  const big = parts.filter(x => !(x.g.w * sx < 30 * 12700 && x.g.h * sy < 30 * 12700) && !/^\s*Q\s*$/.test(U.desc(U.core(x.k), 'a', 't').map(t => t.textContent).join('')));
+  if (big.length !== 1) return { t: p, w: p.g.w, h: p.g.h };
+  const k = big[0].k, g = big[0].g;
+  const ag = { x: n(off, 'x') + (g.x - n(co, 'x')) * sx, y: n(off, 'y') + (g.y - n(co, 'y')) * sy, w: g.w * sx, h: g.h * sy };
+  for (const c of k.localName === 'AlternateContent' ? [...kids(k, 'Choice', 'mc'), ...kids(k, 'Fallback', 'mc')].map(c => c.firstElementChild).filter(Boolean) : [k]) {
+    const x = U.xfrmOf(c); if (!x) continue;
+    const o2 = kid(x, 'off', 'a'), e2 = kid(x, 'ext', 'a');
+    o2.setAttribute('x', Math.round(ag.x)); o2.setAttribute('y', Math.round(ag.y)); e2.setAttribute('cx', Math.round(ag.w)); e2.setAttribute('cy', Math.round(ag.h));
+  }
+  p.el.parentNode.insertBefore(k, p.el); p.el.parentNode.removeChild(p.el);
+  return { t: { el: k, c: U.core(k), g: ag }, w: ag.w, h: ag.h };
+}
 // kind: 'tf' | 'mcq'; o: { dir, prevNum }
 function convert(pkg, kind, o) {
   const W = pkg.slideW, doc = UR.parseXml(pkg.files.slide);
@@ -351,7 +373,8 @@ function convert(pkg, kind, o) {
       const tbs = desc(c, 'p', 'txBody').filter(x => paraTxtAll(x).trim());
       // the Q icon may be a small red circle with «Q» in it: not the question's text
       const big = tbs.filter(x => { const sp = x.parentNode, g = U.geomOf(sp, pkg); return !(g && g.w < 30 * 12700 && g.h < 30 * 12700) && !/^\s*Q\s*$/.test(paraTxtAll(x)); });
-      if (big.length === 1) tb = big[0]; else if (tbs.length === 1) tb = tbs[0];
+      // only the Q icon has text (a question that is a picture, Zaher 2026-12-13): no text, the group is a picture
+      if (big.length === 1) tb = big[0]; else if (tbs.length === 1 && !/^\s*Q\s*$/.test(paraTxtAll(tbs[0]))) tb = tbs[0];
     }
     const geo = (kid(c, 'spPr', 'p') && desc(kid(c, 'spPr', 'p'), 'a', 'prstGeom')[0]) || null;
     return { el, c, name, tb, g: U.geomOf(el, pkg) || { x: 0, y: 0, w: 0, h: 0 }, prst: geo ? geo.getAttribute('prst') : '', text: tb ? paraTxtAll(tb) : '' };
@@ -369,13 +392,16 @@ function convert(pkg, kind, o) {
   }
   // the layout follows the selected text itself when the switch is «auto»
   const selXml = sel.map(t => UR.serialize(t.el)).join('');
-  const rtl = lookOf(selXml, { dir: o.dir }).rtl, ar = lookOf(pkg.files.slide, { letters: o.letters }).ar;
+  const rtl = lookOf(selXml.replace(/<a:t>\s*Q\s*<\/a:t>/g, ''), { dir: o.dir }).rtl, ar = lookOf(pkg.files.slide, { letters: o.letters }).ar;
   // drawn letter circles and boxes holding only a letter: dropped (the table brings its own letters)
   const drop = sel.filter(t => (t.tb && isLetterOnly(t.text)) || (t.c.localName === 'sp' && t.g.w < 40 * 12700 && t.g.h < 40 * 12700 && normL(t.text).trim().length <= 2 && normL(t.text).trim().length > 0 && t.prst !== 'rect'));
   const texts = sel.filter(t => !drop.includes(t) && t.tb && t.text.trim());
   const pics = sel.filter(t => !drop.includes(t) && !texts.includes(t) && !(t.tb && !t.text.trim() && t.c.localName === 'sp' && !kid(t.c, 'blipFill', 'p')));
   const empties = sel.filter(t => !drop.includes(t) && !texts.includes(t) && !pics.includes(t));
-  if (!texts.length) return { count: 0, why: 'text' };
+  // «صح وخطأ»: a selected picture (or a group of the Q icon and a picture) on a line of its own is a statement too (Zaher 2026-12-13)
+  const vOv = (a, b) => Math.min(a.g.y + a.g.h, b.g.y + b.g.h) - Math.max(a.g.y, b.g.y) > Math.min(a.g.h, b.g.h) * 0.3;
+  const picStm = kind === 'tf' ? pics.filter(p => !texts.some(t => vOv(p, t))) : [];
+  if (!texts.length && !picStm.length) return { count: 0, why: 'text' };
   // reading order: boxes overlapping in height are one line; lines top-down; in a line from the right (Arabic) or the left
   const lines = [];
   for (const t of [...texts].sort((a, b) => (a.g.y + a.g.h / 2) - (b.g.y + b.g.h / 2))) {
@@ -408,15 +434,21 @@ function convert(pkg, kind, o) {
     return { x0: null, cw: 0, y: bottom + QGAP, under: true, bottom: 0, side: ps };
   };
   if (kind === 'tf') {
+    // the statements top-down: the paragraphs of the text boxes, and the pictures on lines of their own (the Q icon goes)
+    const src = units.map((u, i) => ({ y: u.t.g.y, i, u }));
+    picStm.forEach((p, i) => src.push({ y: p.g.y, i: units.length + i, pic: liftPic(p) }));
+    src.sort((a, b) => a.y - b.y || a.i - b.i);
     const rows = [];
-    for (const u of units) {
-      const m = cutLead(u.p, NUM_RE);
-      const num = u.n || (m ? digits(m[1] || m[2]) : 0) || (rows.length ? rows[rows.length - 1].num + 1 : n0 + 1);
+    for (const e of src) {
+      const prev = rows.length ? rows[rows.length - 1].num + 1 : n0 + 1;
+      if (e.pic) { rows.push({ num: prev, pend: false, paras: '<a:p>' + numPPr(prev, rtl) + runX('\u00a0', rtl) + endX(rtl) + '</a:p>', pics: [e.pic], picOnly: true, math: false }); continue; }
+      const u = e.u, m = cutLead(u.p, NUM_RE);
+      const num = u.n || (m ? digits(m[1] || m[2]) : 0) || prev;
       rows.push({ num, u, pend: PEND_RE.test(paraTxt(u.p)), paras: reP(u.p, numPPr(num, rtl)), pics: [], math: u.math });
     }
     // pictures never move nor change (Zaher 2026-12-10): they stay where they are, the table beside them (or under them)
-    const sp = sidePlace(pics, units, top);
-    taken = sp.side;
+    const sp = sidePlace(pics.filter(p => !picStm.includes(p)), units, top);
+    taken = sp.side.concat(rows.filter(r => r.picOnly).map(r => r.pics[0].t));
     tbl = tfTable(W, sp.y, { rtl, ar, rows, x0: sp.x0, cw: sp.cw });
     tbl.math = rows.some(r => r.math);
     tbl.count = rows.length;
@@ -442,7 +474,7 @@ function convert(pkg, kind, o) {
       const stem = stemU.map((u, k) => {
         if (k === 0) { const m = cutLead(u.p, NUM_RE); num = u.n || (m ? digits(m[1] || m[2]) : 0) || n0 + 1; return reP(u.p, numPPr(num, stemAr)); }
         return reP(u.p, contPPr(stemAr));
-      }).join('') || '<a:p>' + numPPr(n0 + 1, true) + endX(true) + '</a:p>';
+      }).join('') || '<a:p>' + numPPr(n0 + 1, rtl) + runX('\u00a0', rtl) + endX(rtl) + '</a:p>';
       // the letter of each choice: written before it, or a drawn circle / letter box beside it on the same line, or its place in the order
       const letterIdx = s0 => { const m = /^[\s\u200f\u200e(]*([ⓐ-ⓩ]|[a-fA-F]|أ|ب|جـ|ج|د|هـ)/.exec(normL(s0)); if (!m) return -1; const c = m[1];
         if (/[ⓐ-ⓩ]/.test(c)) return c.charCodeAt(0) - 0x24D0; if (/[a-fA-F]/.test(c)) return c.toLowerCase().charCodeAt(0) - 97; return { 'أ': 0, 'ب': 1, 'ج': 2, 'جـ': 2, 'د': 3, 'هـ': 4 }[c]; };
@@ -632,7 +664,7 @@ function restyleTables(pkg, doc, items, sel, o) {
     const stemAr = rtl;
     const stem = sp.map((p0, k) => { const p = keepSz(p0.cloneNode(true), p0);
       if (k === 0) { const m = cutLead(p, NUM_RE); num = numOf(p0, 0) || (m ? digits(m[1] || m[2]) : 0) || n0 + 1; return reP(p, numPPr(num, stemAr)); }
-      return reP(p, contPPr(stemAr)); }).join('') || '<a:p>' + numPPr((num = n0 + 1), stemAr) + endX(stemAr) + '</a:p>';
+      return reP(p, contPPr(stemAr)); }).join('') || '<a:p>' + numPPr((num = n0 + 1), stemAr) + runX('\u00a0', stemAr) + endX(stemAr) + '</a:p>';
     n0 = num;
     // the choices, row by row, left to right as they are
     const crow = rows.slice(1).map(tr => cellsOf(tr).map(tc => ({ ps: parasOf(tc), p0: desc(tc, 'a', 'p')[0] })));
@@ -963,8 +995,10 @@ function flip(pkg, dir, opt) {
           setXY(o, Math.round(rtl ? x0 + cw - lead - og.w : x0 + lead), og.y);
           continue;
         }
+        // a true/false statement that is only a picture: at the start of its cell, after the red number (Zaher 2026-12-13)
+        const tfPicOnly = isTF && rows0[rowAt(cy)] && !U.desc(rows0[rowAt(cy)], 'a', 't').map(t => t.textContent).join('').replace(/[\sأبab\u2063]/g, '');
         // the question only a picture: at the start of the row, after the red number
-        if (isChoice && !stemTxt) { const want0 = rtl ? cx > g.x + g.w / 2 : cx < g.x + g.w / 2; if (!want0) setXY(o, g.x + g.w - (og.x - g.x) - og.w, og.y); continue; }
+        if ((isChoice && !stemTxt) || tfPicOnly) { const want0 = rtl ? cx > g.x + g.w / 2 : cx < g.x + g.w / 2; if (!want0) setXY(o, g.x + g.w - (og.x - g.x) - og.w, og.y); continue; }
         const want = rtl ? cx < g.x + g.w / 2 : cx > g.x + g.w / 2;      // already on the side away from the text
         if (!want) setXY(o, g.x + g.w - (og.x - g.x) - og.w, og.y);
       }

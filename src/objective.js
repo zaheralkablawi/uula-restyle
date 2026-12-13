@@ -114,6 +114,8 @@ function mcqTable(W, y, st) {
   const hs = grid.map(r => Math.max(CHOICE_H, ...r.map(c => c && c.paras ? textH(c.paras, cw - 182880 - (st.ar ? 180000 : 171450)) : 0), ...r.map(c => c && c.pic ? c.pic.h + 2 * PAD : 0)));
   const picAt = [], circles = [];
   let px = st.rtl ? X + PAD : X + CW - PAD;
+  // the question is only a picture: it sits right after the red number, at the start of the row
+  if (st.picOnly) px = st.rtl ? X + CW - 420000 - picW + PAD : X + 420000 + picW;
   for (const p of st.stemPics) { if (!st.rtl) px -= p.w; picAt.push({ x: px, y: y + (h0 - p.h) / 2, p }); if (st.rtl) px += p.w + PAD; else px -= PAD; }
   const cellX = i => X + ws.slice(0, i).reduce((a, b) => a + b, 0);
   const total = h0 + hs.reduce((a, b) => a + b, 0);
@@ -277,7 +279,8 @@ function cutLead(p, re) {
   return m;
 }
 function inMath(el) { for (let e = el.parentNode; e; e = e.parentNode) if (e.namespaceURI === NS.m || (e.localName === 'm' && e.namespaceURI === NS.a14)) return true; return false; }
-const isLetterOnly = s => /^[\s‏‎]*(?:[ⓐ-ⓩ]|\(?(?:[a-fA-F]|أ|ب|جـ|ج|د|هـ)\)?)[\s‏‎\.\-\)]*$/.test(s);
+const normL = s => (s || '').normalize('NFKC').replace(/[\u0640\u200c\u200d]/g, '');
+const isLetterOnly = s0 => { const s = normL(s0); return /^[\s‏‎]*(?:[ⓐ-ⓩ]|\(?(?:[a-fA-F]|أ|ب|جـ|ج|د|هـ)\)?)[\s‏‎\.\-\)]*$/.test(s); };
 // a paragraph's own number (its auto number or a number written before it), or 0
 function numOf(p, idx) {
   const pPr = kid(p, 'pPr', 'a');
@@ -338,7 +341,9 @@ function convert(pkg, kind, o) {
   NID = U.maxId(doc) + 700;
   const items = U.topItems(doc).map(el => {
     const c = U.core(el), n = U.cnvOf(c), name = n ? n.getAttribute('name') || '' : '';
-    const tb = c.localName === 'sp' ? kid(c, 'txBody', 'p') : null;
+    let tb = c.localName === 'sp' ? kid(c, 'txBody', 'p') : null;
+    // a group holding one text box (a question with its Q icon, Zaher 2026-12-13): its text is the group's text
+    if (c.localName === 'grpSp') { const tbs = desc(c, 'p', 'txBody').filter(x => paraTxtAll(x).trim()); if (tbs.length === 1) tb = tbs[0]; }
     const geo = (kid(c, 'spPr', 'p') && desc(kid(c, 'spPr', 'p'), 'a', 'prstGeom')[0]) || null;
     return { el, c, name, tb, g: U.geomOf(el, pkg) || { x: 0, y: 0, w: 0, h: 0 }, prst: geo ? geo.getAttribute('prst') : '', text: tb ? paraTxtAll(tb) : '' };
   });
@@ -357,7 +362,7 @@ function convert(pkg, kind, o) {
   const selXml = sel.map(t => UR.serialize(t.el)).join('');
   const rtl = lookOf(selXml, { dir: o.dir }).rtl, ar = lookOf(pkg.files.slide, { letters: o.letters }).ar;
   // drawn letter circles and boxes holding only a letter: dropped (the table brings its own letters)
-  const drop = sel.filter(t => (t.tb && isLetterOnly(t.text)) || (t.prst === 'ellipse' && t.text.trim().length <= 2));
+  const drop = sel.filter(t => (t.tb && isLetterOnly(t.text)) || (t.c.localName === 'sp' && t.g.w < 40 * 12700 && t.g.h < 40 * 12700 && normL(t.text).trim().length <= 2 && normL(t.text).trim().length > 0 && t.prst !== 'rect'));
   const texts = sel.filter(t => !drop.includes(t) && t.tb && t.text.trim());
   const pics = sel.filter(t => !drop.includes(t) && !texts.includes(t) && !(t.tb && !t.text.trim() && t.c.localName === 'sp' && !kid(t.c, 'blipFill', 'p')));
   const empties = sel.filter(t => !drop.includes(t) && !texts.includes(t) && !pics.includes(t));
@@ -413,9 +418,15 @@ function convert(pkg, kind, o) {
     const minY = top; let tbl, taken;
       // the question: the paragraphs before the first choice; the choices: paragraphs that start with a letter, or
       // (no letters) every paragraph after the first box's
-      let first = units.findIndex(u => LET_RE.test(paraTxt(u.p)));
+      // the question as a picture (an equation picture, Zaher 2026-12-13): a picture above all the text → the question row
+      const tTop = Math.min(...units.map(u => u.t.g.y));
+      // only when the text is all choices (letters written or drawn beside it, or short answers), never a question's text
+      const topU = units.filter(u => u.t.g.y < tTop + ROWH / 2);
+      const choicesOnly = LET_RE.test(paraTxt(units[0].p)) || drop.some(m => topU.some(u => Math.min(m.g.y + m.g.h, u.t.g.y + u.t.g.h) - Math.max(m.g.y, u.t.g.y) > 0)) || units.every(u => paraTxt(u.p).trim().length <= 25);
+      const qPics = choicesOnly ? pics.filter(p => p.g.y + p.g.h <= tTop + ROWH / 2) : [];
+      let first = qPics.length ? 0 : units.findIndex(u => LET_RE.test(paraTxt(u.p)));
       if (first < 0) { const b0 = units[0].t; first = units.findIndex(u => u.t !== b0); if (first < 0) first = units.length > 1 ? 1 : units.length; }
-      if (first === 0) first = units.length > 1 && !LET_RE.test(paraTxt(units[0].p)) ? 1 : 0;
+      if (first === 0 && !qPics.length) first = units.length > 1 && !LET_RE.test(paraTxt(units[0].p)) ? 1 : 0;
       const stemU = units.slice(0, first), choiceU = units.slice(first);
       const stemAr = rtl;
       let num = 0;
@@ -424,7 +435,7 @@ function convert(pkg, kind, o) {
         return reP(u.p, contPPr(stemAr));
       }).join('') || '<a:p>' + numPPr(n0 + 1, true) + endX(true) + '</a:p>';
       // the letter of each choice: written before it, or a drawn circle / letter box beside it on the same line, or its place in the order
-      const letterIdx = s0 => { const m = /^[\s\u200f\u200e(]*([ⓐ-ⓩ]|[a-fA-F]|أ|ب|جـ|ج|د|هـ)/.exec(s0 || ''); if (!m) return -1; const c = m[1];
+      const letterIdx = s0 => { const m = /^[\s\u200f\u200e(]*([ⓐ-ⓩ]|[a-fA-F]|أ|ب|جـ|ج|د|هـ)/.exec(normL(s0)); if (!m) return -1; const c = m[1];
         if (/[ⓐ-ⓩ]/.test(c)) return c.charCodeAt(0) - 0x24D0; if (/[a-fA-F]/.test(c)) return c.toLowerCase().charCodeAt(0) - 97; return { 'أ': 0, 'ب': 1, 'ج': 2, 'جـ': 2, 'د': 3, 'هـ': 4 }[c]; };
       const marks = drop.map(t => ({ g: t.g, k: letterIdx(t.text) })).filter(m => m.k >= 0);
       // the letter of each choice: written before it; otherwise the drawn circle / letter box on its line nearest to the
@@ -436,19 +447,34 @@ function convert(pkg, kind, o) {
         if (cks[k] >= 0) return;
         const g = u.t.g, tx = paraTxt(u.p);
         const arOnly = AR.test(tx) && !/[A-Za-z]|[\u{1D400}-\u{1D7FF}]/u.test(tx) && !desc(u.p, 'm', 'oMath').length;
-        const edge = arOnly ? g.x + g.w : g.x;
+        const edge = arOnly ? g.x + g.w : g.x, other = arOnly ? g.x : g.x + g.w;
         marks.forEach((m, j) => {
           if (Math.min(m.g.y + m.g.h, g.y + g.h) - Math.max(m.g.y, g.y) <= Math.min(m.g.h, g.h) * 0.3) return;
-          pairs.push({ k, j, d: Math.abs(m.g.x + m.g.w / 2 - edge) });
+          // the start side of the choice first; the other side counts too, a little farther (a number beside its circle on the
+          // right in an Arabic booklet, Zaher 2026-12-13)
+          const cx = m.g.x + m.g.w / 2;
+          pairs.push({ k, j, d: Math.min(Math.abs(cx - edge), Math.abs(cx - other) * 1.5) });
         });
       });
+      // a picture on the line of the choices (an equation picture between the letter circles, Zaher 2026-12-13) is a choice
+      // too: it goes into its cell with its letter (the pictures beside the question still never move)
+      const vOver = (a, b) => Math.min(a.g.y + a.g.h, b.g.y + b.g.h) - Math.max(a.g.y, b.g.y) > Math.min(a.g.h, b.g.h) * 0.3;
+      const stemB0 = stemU.length ? Math.max(...stemU.map(u => u.t.g.y + u.t.g.h)) : minY;
+      const cBoxes = [...new Set(choiceU.map(u => u.t))];
+      const pch = choiceU.length ? pics.filter(p => p.g.y + p.g.h / 2 > stemB0 && p.g.h < 80 * 12700 && (cBoxes.some(b => vOver(p, b)) || marks.some(m => vOver(p, m)))) : [];
+      const pks = pch.map(() => -1);
+      pch.forEach((p, k) => marks.forEach((m, j) => { if (!vOver(m, p)) return; const cx = m.g.x + m.g.w / 2;
+        pairs.push({ pk: k, j, d: Math.min(Math.abs(cx - p.g.x), Math.abs(cx - p.g.x - p.g.w)) }); }));
       const usedM = new Set(), usedL = new Set(cks.filter(k => k >= 0));
       for (const pr of pairs.sort((a, b) => a.d - b.d)) {
-        if (cks[pr.k] >= 0 || usedM.has(pr.j) || usedL.has(marks[pr.j].k)) continue;
-        cks[pr.k] = marks[pr.j].k; usedM.add(pr.j); usedL.add(marks[pr.j].k);
+        if (usedM.has(pr.j) || usedL.has(marks[pr.j].k)) continue;
+        if (pr.pk != null) { if (pks[pr.pk] >= 0) continue; pks[pr.pk] = marks[pr.j].k; }
+        else { if (cks[pr.k] >= 0) continue; cks[pr.k] = marks[pr.j].k; }
+        usedM.add(pr.j); usedL.add(marks[pr.j].k);
       }
-      const used = new Set(cks.filter(k => k >= 0));
+      const used = new Set([...cks, ...pks].filter(k => k >= 0));
       let nextK = 0; const ck = cks.map(k => { if (k >= 0) return k; while (used.has(nextK)) nextK++; used.add(nextK); return nextK; });
+      const pk = pks.map(k => { if (k >= 0) return k; while (used.has(nextK)) nextK++; used.add(nextK); return nextK; });
       const choices = choiceU.map((u, k) => { cutLead(u.p, LET_RE); const cr = paraTxt(u.p).trim() ? AR.test(paraTxt(u.p)) : rtl; return { rtl: cr, paras: reP(u.p, choicePPr(ck[k], cr, ar)) }; });
       // choices in several lines of boxes (2 × 2 …): the table keeps them exactly as they lie on the slide
       let grid = null;
@@ -480,13 +506,22 @@ function convert(pkg, kind, o) {
         if (stacked) grid = choiceU.map((u, i) => i).sort((i, j) => boxes.length === 1 ? i - j : choiceU[i].t.g.y - choiceU[j].t.g.y)
           .map(i => [{ k: ck[i], paras: choices[i].paras, rtl: choices[i].rtl }]);
       }
+      if (pch.length) {
+        const all = [...cBoxes.map(t => { const i = choiceU.findIndex(u => u.t === t); return { g: t.g, cell: { k: ck[i], paras: choiceU.filter(u => u.t === t).length > 1 ? null : choices[i].paras, rtl: choices[i].rtl } }; }),
+          ...pch.map((p, i) => ({ g: p.g, cell: { k: pk[i], paras: null, rtl, pic: picOf(p) } }))];
+        const ls = [];
+        for (const it of all.sort((a, b) => (a.g.y + a.g.h / 2) - (b.g.y + b.g.h / 2))) { const ln = ls.find(l => l.some(q => vOver(q, it))); if (ln) ln.push(it); else ls.push([it]); }
+        const C = Math.max(...ls.map(l => l.length));
+        grid = ls.map(l => { const r = l.sort((a, b) => a.g.x - b.g.x).map(x => x.cell); while (r.length < C) r.push(null); return r; });
+        pics = pics.filter(p => !pch.includes(p));
+      }
       // pictures: under the question's text, side by side, with no written choices → the choices; otherwise beside the question
       const stemBottom = stemU.length ? Math.max(...stemU.map(u => u.t.g.y + u.t.g.h)) : minY;
       const low = pics.filter(p => p.g.y + p.g.h / 2 > stemBottom);
       // pictures never move nor change (Zaher 2026-12-10): with written choices, every selected picture stays where it is,
       // and the table takes the room beside it (the side = the page half the picture is on, since a text box may span the
       // whole width); no room beside it → the table under the pictures
-      const side = choiceU.length ? pics.slice() : [];
+      const side = choiceU.length ? pics.filter(p => !qPics.includes(p)) : [];
       const sp = sidePlace(side, units, top), x0 = sp.x0, cwS = sp.cw;
     pics = pics.filter(p => !side.includes(p));
     let choicePics = [], stemPics = pics.map(picOf);
@@ -495,12 +530,12 @@ function convert(pkg, kind, o) {
         choicePics = lp.map(picOf); stemPics = pics.filter(p => !low.includes(p)).map(picOf);
         while (choices.length < lp.length) choices.push({ rtl, paras: '<a:p>' + choicePPr(choices.length, rtl, ar) + endX(rtl) + '</a:p>' });
       }
-      taken = pics.concat(sp.side);
+      taken = pics.concat(sp.side, pch);
       const byK = []; choices.forEach((c, i) => { byK[ck[i] != null ? ck[i] : i] = c; });
       for (let k = 0; k < byK.length; k++) if (!byK[k]) byK[k] = { rtl, paras: '<a:p>' + choicePPr(k, rtl, ar) + endX(rtl) + '</a:p>' };
       // beside a picture: the table at the question's own top (not the picture's)
     const yT = sp.y;
-    tbl = mcqTable(W, yT, { rtl, ar, stem, choices: byK, stemPics, choicePics, grid, x0, cw: cwS });
+    tbl = mcqTable(W, yT, { rtl, ar, stem, choices: byK, stemPics, choicePics, grid, x0, cw: cwS, picOnly: !stemU.length && stemPics.length > 0 });
     tbl.y0 = yT;
     tbl.sideBottom = sp.bottom;
       tbl.math = units.some(u => u.math);

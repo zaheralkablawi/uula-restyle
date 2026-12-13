@@ -1160,7 +1160,7 @@ function tplName(tid) { const it = ALL_ITEMS.find(x => x.tpl === tid); return it
 const SHORT_TIP = {
   qrlink: ['QR ← 1.42×1.65 سم عند الهامش الأيسر + رابط بالضغط · يُحذف النص', 'QR → 1.42×1.65 cm at the left margin + click link · text removed'],
   tfTable: ['● عبارات أو جدول قديم ← جدول صح وخطأ مرقّم · ○ ← جدول جديد', '● statements or old table → numbered true/false table · ○ → new table'],
-  mcqTable: ['● سؤال أو أسئلة أو جداول قديمة ← جدول لكل سؤال · ○ ← جدول جديد', '● one or more questions → a table each («suspended»: one gray row) · ○ → new table'],
+  mcqTable: ['● سؤال أو جدول ← جدول لكل سؤال · ● جدولنا مرة أخرى ← أفقي/عمودي · ○ ← جدول جديد', '● questions or tables → a table each · ● our table again → horizontal/vertical · ○ → new table'],
   ab: ['○ ← مربعا ⓐ ⓑ · ● دوائر مرسومة ← تُستبدل في مكانها', '○ → ⓐ ⓑ boxes · ● drawn circles → replaced in place'],
   mcq: ['● مربعات ← خيارات في صف (حسب الاتجاه) · ○ ← قالب جديد', '● boxes → options in a row (by direction) · ○ → new block'],
   mcqV: ['● مربعات ← خيارات عمودية (حسب الاتجاه) · ○ ← قالب جديد', '● boxes → options in a column (by direction) · ○ → new block'],

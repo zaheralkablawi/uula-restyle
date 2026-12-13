@@ -616,6 +616,13 @@ function restyleTables(pkg, doc, items, sel, o) {
       const paras = reP(first, choicePPr(c.k, cr, ar)) + c.ps.slice(1).map(p0 => reP(keepSz(p0.cloneNode(true), p0), contPPr(cr))).join('');
       return { k: c.k, paras, rtl: cr, pic: null };
     })).filter(r => r.some(Boolean));
+    // a table already in the new design, pressed again (Zaher 2026-12-13): one choice per row ↔ all choices in one row
+    const tnm = (U.cnvOf(t.c) || { getAttribute: () => '' }).getAttribute('name') || '';
+    if (/^UULA Choice Table/.test(tnm) && grid.length) {
+      const cells = grid.flat().filter(Boolean).sort((a, b) => a.k - b.k);
+      if (grid.length > 1 && grid.every(r => r.filter(Boolean).length === 1)) grid.splice(0, grid.length, rtl ? cells.slice().reverse() : cells);
+      else if (grid.length === 1 && cells.length > 1) grid.splice(0, 1, ...cells.map(c => [c]));
+    }
     const st = { rtl, ar, stem, choices: [], stemPics: [], choicePics: [], x0: t.g.x, cw: t.g.w, grid: grid.length ? grid : null };
     if (!st.grid) st.choices = [];
     const built = grid.length ? mcqTable(W, t.g.y, st) : pendTable(W, t.g.y, stem);

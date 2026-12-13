@@ -106,6 +106,7 @@ git add -A && git commit -m "…" && git pull --rebase && git push
    node tests/objective.js tests/fixtures/objective_tf_pending.pptx /tmp/out tfTable auto,lat @TFBox   # عبارة «معلق» بلا حرفين
    node tests/objective.js tests/fixtures/objective_letters.pptx /tmp/out mcqTable rtl,lat @LQ   # دوائر الحروف بين الخيارات ← كل خيار بحرفه
    node tests/objective.js tests/fixtures/objective_vertical.pptx /tmp/out mcqTable auto,lat @VBox   # خيارات تحت بعضها ← خيار في كل صف
+   node tests/objective.js /tmp/out/s01.pptx /tmp/out2 mcqTable auto,lat "@UULA Choice Table"   # ضغطة ثانية على الجدول ← خيارات أفقية (وثالثة ← ترجع)
    node tests/objective.js tests/fixtures/old_tables.pptx /tmp/out tfTable auto @OldTF   # جدول صح وخطأ قديم ← الجديد (وكذلك press solTable @OldSol)
    node tests/flip.js tests/fixtures/objective.pptx /tmp/out mcqTable rtl,ar ltr @QStem @QPic @QCh   # تحويل ثم قلب الجدول المحدد
    ```
@@ -266,6 +267,7 @@ git add -A && git commit -m "…" && git pull --rebase && git push
     - «جدول توصيل» (زره محذوف 2026-12-11، الكود باقٍ): `restyleMatch`. عمود (1) = رأسه «(1)»، وإلا العمود الأعرض. خيارات (2) = فقرات العمود الآخر، أو مربعات النص فوقه (كجدول المذكرة)، تُحذف ويُكتب حرفها من جديد. دوائر الحروف فوق الجدول (إجابات قديمة) تُحذف. توصيل مع تحديد غير جدول ← إدراج جديد.
     - «جدول الحل»: جدول حل قديم محدد ← `pinRole('table')` (تنسيق جدول الحل في `styleTable`: صف الأرقام F1F1F1، «السؤال/الإجابة» DAE0E9، حروف زرقاء a).
     - الاختبار: `tests/fixtures/old_tables.pptx` (`@OldTF` بـ`tfTable`، `@OldMatch` بـ`match`، `@OldSol` بـ`press solTable`).
+  - **ضغط «جدول اختيارات» مرة أخرى على جدول بالتصميم الجديد** (`UULA Choice Table`، طلب زاهر 2026-12-13): خيار في كل صف ← كل الخيارات في صف واحد أفقي (أ/a في بداية جهة القراءة)، والضغط مرة أخرى يرجعها خيارًا في كل صف. الجدول القديم (غير `UULA Choice Table`) يبقى بترتيبه في أول ضغطة. الاختبار: `objective_vertical.pptx … mcqTable auto,ar @VBox` ثم `"@UULA Choice Table"` على الناتج ← صف من 4 خلايا.
   - **السؤال المعلّق** («n. معلق» بلا خيارات): جدول من صف واحد بلون صف السؤال (CBD0D7) فيه الرقم الأحمر و«معلق»، وحده أو بين الأسئلة.
   - **العبارة المعلّقة في «صح وخطأ»:** بلا حرفين: الصف كله خلية واحدة (`gridSpan=3`) بلون صفه، فلا فاصل (طلب زاهر 2026-12-10). القلب يغيّر جهة النص فقط.
   - **الخيارات تحت بعضها** (مربع واحد بأسطر، أو مربعات كل واحد في سطر): خيار في كل صف بعرض الجدول، والصفوف رمادي (السؤال) ثم أبيض ثم رمادي… بالتناوب. طلب زاهر 2026-12-10.

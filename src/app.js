@@ -443,8 +443,10 @@ async function gridOverShape(ctx, sh, p, W, made) {
   const lines = [];
   // each line a very thin filled rectangle (a zero-wide line is tilted by PowerPoint for Mac)
   const add = (l, t, ww, hh) => { const ln = sh.addGeometricShape('Rectangle', { left: l, top: t, width: ww, height: hh }); ln.fill.setSolidColor('#A0A8B4'); ln.lineFormat.visible = false; ln.name = 'UULA Graph Grid Line'; lines.push(ln); made.push(ln); };
-  for (let x = (w / 2) % step; x <= w + 0.01; x += step) add(x0 + Math.min(x, w - T), y0, T, h);
-  for (let y = (h / 2) % step; y <= h + 0.01; y += step) add(x0, y0 + Math.min(y, h - T), w, T);
+  // whole square cells, centred on the object, every line ending on the outer frame
+  const f = gridFit(w, h, step), gx = x0 + f.ox, gy = y0 + f.oy;
+  for (let k = 0; k <= f.nx; k++) add(gx + Math.min(Math.max(k * f.s - T / 2, 0), f.gw - T), gy, T, f.gh);
+  for (let k = 0; k <= f.ny; k++) add(gx, gy + Math.min(Math.max(k * f.s - T / 2, 0), f.gh - T), f.gw, T);
   lines.forEach(l => l.load('id')); await ctx.sync();
   const g = sh.addGroup(lines.map(l => l.id)); g.name = 'UULA SolView UULA:graph ' + base; g.load('id');
   await ctx.sync();
@@ -2021,6 +2023,11 @@ $('spD').addEventListener('click', () => spacingRun('d'));
 
 // ---------- hide / show the solutions ----------
 // an empty grid from a graph picture: the coloured drawing is removed and the grid lines / axes it covered are drawn again
+// whole square cells of about one step fitted in w×h and centred: { nx, ny, s, gw, gh, ox, oy }
+function gridFit(w, h, step) {
+  const nx = Math.max(1, Math.round(w / step)), ny = Math.max(1, Math.round(h / step)), s = Math.min(w / nx, h / ny);
+  return { nx, ny, s, gw: nx * s, gh: ny * s, ox: (w - nx * s) / 2, oy: (h - ny * s) / 2 };
+}
 // the UULA empty grid (lines A0A8B4, clear in print, on a clear background, cells of two page-grid steps), cut to w×h points
 function gridPicture(wPt, hPt) {
   const S = 4, cell = 13.39 * 1.75, cv = document.createElement('canvas');
@@ -2028,11 +2035,12 @@ function gridPicture(wPt, hPt) {
   const g = cv.getContext('2d');
   g.strokeStyle = '#A0A8B4'; g.lineWidth = 0.75 * S;
   const step = cell * S;
-  // the lines run off the edges, as a grid cut out of a bigger sheet; the cut is centred on the picture
-  const ox = ((cv.width / 2) % step), oy = ((cv.height / 2) % step);
+  // whole square cells centred on the picture, every line ending on the outer frame
+  const f = gridFit(cv.width, cv.height, step), hw = g.lineWidth / 2;
+  const at = (v, lo, hi) => Math.min(Math.max(v, lo + hw), hi - hw);
   g.beginPath();
-  for (let x = ox; x <= cv.width; x += step) { g.moveTo(Math.round(x) + 0.5, 0); g.lineTo(Math.round(x) + 0.5, cv.height); }
-  for (let y = oy; y <= cv.height; y += step) { g.moveTo(0, Math.round(y) + 0.5); g.lineTo(cv.width, Math.round(y) + 0.5); }
+  for (let k = 0; k <= f.nx; k++) { const x = at(f.ox + k * f.s, f.ox, f.ox + f.gw); g.moveTo(x, f.oy); g.lineTo(x, f.oy + f.gh); }
+  for (let k = 0; k <= f.ny; k++) { const y = at(f.oy + k * f.s, f.oy, f.oy + f.gh); g.moveTo(f.ox, y); g.lineTo(f.ox + f.gw, y); }
   g.stroke();
   return cv.toDataURL('image/png').split(',')[1];
 }

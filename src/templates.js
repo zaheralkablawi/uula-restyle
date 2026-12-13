@@ -163,7 +163,7 @@ function spec(id, W) {
       return { gap: 1, rows: [{ cells: [{ t: 'table', rows: [head, ans], o: { sol: true, name: 'UULA Solution Table', widths: [...Array(n).fill(0.74 / n), 0.26] } }] }] };
     }
     // the UULA empty graph grid (the same as a hidden solution graph): cells of two page-grid steps, lines A0A8B4 0.75pt (clear in print)
-    case 'grid': return { gap: 1, rows: [{ cells: [{ t: 'grid', cols: 8, rows: 7 }] }] };
+    case 'grid': return { gap: 1, rows: [{ cells: [{ t: 'grid', cols: 9, rows: 8 }] }] };
     // the same as in the booklet: box 75pt, the tall trophy rising above the box on the right, the title and the line
     // close together, the QR on the left (measured from the booklet page)
     case 'practice': return { gap: 2, box: { grad: true, name: 'Practice', h: 75 * PT, exact: true }, rows: [
@@ -212,12 +212,12 @@ function build(id, W, top, rels) {
   }));
   return { xml, shapes, spec: s };
 }
-// one shape drawing all the lines; they run half a cell past the outer lines, as a grid cut from a sheet
+// one shape drawing all the lines: cols × rows square cells, every line ends on the outer frame (no loose ends)
 function gridX(cols, rows) {
-  const S = Math.round(ROW * 1.75), w = (cols + 1) * S, h = (rows + 1) * S, half = Math.round(S / 2);   // 75% wider than the page grid step: room to draw
+  const S = ROW, w = cols * S, h = rows * S;   // the same cell as place() gives it
   let path = '';
-  for (let k = 0; k <= cols; k++) { const x = Math.round(half + k * S); path += '<a:moveTo><a:pt x="' + x + '" y="0"/></a:moveTo><a:lnTo><a:pt x="' + x + '" y="' + h + '"/></a:lnTo>'; }
-  for (let k = 0; k <= rows; k++) { const y = Math.round(half + k * S); path += '<a:moveTo><a:pt x="0" y="' + y + '"/></a:moveTo><a:lnTo><a:pt x="' + w + '" y="' + y + '"/></a:lnTo>'; }
+  for (let k = 0; k <= cols; k++) { const x = Math.round(k * S); path += '<a:moveTo><a:pt x="' + x + '" y="0"/></a:moveTo><a:lnTo><a:pt x="' + x + '" y="' + h + '"/></a:lnTo>'; }
+  for (let k = 0; k <= rows; k++) { const y = Math.round(k * S); path += '<a:moveTo><a:pt x="0" y="' + y + '"/></a:moveTo><a:lnTo><a:pt x="' + w + '" y="' + y + '"/></a:lnTo>'; }
   return '<p:sp><p:nvSpPr><p:cNvPr id="' + nid() + '" name="UULA Graph Grid"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="' + w + '" cy="' + h + '"/></a:xfrm>'
     + '<a:custGeom><a:avLst/><a:gdLst/><a:ahLst/><a:cxnLst/><a:rect l="0" t="0" r="r" b="b"/><a:pathLst><a:path w="' + w + '" h="' + h + '" fill="none">' + path + '</a:path></a:pathLst></a:custGeom>'
     + '<a:noFill/><a:ln w="9525"><a:solidFill><a:srgbClr val="A0A8B4"/></a:solidFill></a:ln></p:spPr></p:sp>';
@@ -263,7 +263,7 @@ function place(id, W, top, built, heights) {
         out[k] = { x: c.x != null ? c.x : M, y: yy, w: c.w, h: c.h };
         rb = Math.max(rb, yy + c.h);
       } else if (c.t === 'grid') {
-        const gw = (c.cols + 1) * ROW, gh = (c.rows + 1) * ROW;
+        const gw = c.cols * ROW, gh = c.rows * ROW;
         out[k] = { x: Math.round((W - gw) / 2), y: yy, w: gw, h: gh };
         rb = Math.max(rb, yy + gh);
       } else if (c.t === 'table') {

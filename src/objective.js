@@ -100,6 +100,8 @@ function tfTable(W, y, st) {
 // st.grid (optional): the choice rows as they lie on the slide, each a list of cells from left to right { paras, k (letter) };
 // without it the choices make one row, from the right (rtl) or from the left (ltr)
 function mcqTable(W, y, st) {
+  // every row of choices in the order of its letters, from the right (rtl) or from the left (ltr) (Zaher 2026-12-13)
+  if (st.grid) st.grid = st.grid.map(r => { const cs = r.filter(Boolean).sort((a, b) => st.rtl ? b.k - a.k : a.k - b.k); let j = 0; return r.map(c => c ? cs[j++] : null); });
   // st.x0 / st.cw: a narrower table beside a picture (the picture stays where it is)
   const X = st.x0 != null ? st.x0 : M, CW = st.cw || W - 2 * M;
   let grid = st.grid;
@@ -132,7 +134,8 @@ function mcqTable(W, y, st) {
       const c = row[i], cx = cellX(i), w = ws[i];
       if (!c) { tr += tcX('<a:p>' + endX(st.rtl) + '</a:p>', fill, { dm: 1 }); continue; }
       // each choice reads from its own side: Arabic from the right, an equation or English from the left (as the booklets)
-      const cr = c.rtl != null ? c.rtl : st.rtl;
+      // Arabic letters (drawn circles): every letter at the start of the chosen direction, whatever the answer is (Zaher 2026-12-13)
+      const cr = st.ar ? st.rtl : c.rtl != null ? c.rtl : st.rtl;
       tr += tcX(c.paras || ('<a:p>' + choicePPr(c.k, cr, st.ar) + endX(cr) + '</a:p>'), fill, { dm: 1 });
       // a picture answer starts beside its letter, as a text answer does
       if (c.pic) picAt.push({ x: cr ? cx + w - 252000 - 36000 - c.pic.w : cx + 252000 + 36000, y: ry + (h - c.pic.h) / 2, p: c.pic });
@@ -481,7 +484,7 @@ function convert(pkg, kind, o) {
       const used = new Set([...cks, ...pks].filter(k => k >= 0));
       let nextK = 0; const ck = cks.map(k => { if (k >= 0) return k; while (used.has(nextK)) nextK++; used.add(nextK); return nextK; });
       const pk = pks.map(k => { if (k >= 0) return k; while (used.has(nextK)) nextK++; used.add(nextK); return nextK; });
-      const choices = choiceU.map((u, k) => { cutLead(u.p, LET_RE); const cr = paraTxt(u.p).trim() ? AR.test(paraTxt(u.p)) : rtl; return { rtl: cr, paras: reP(u.p, choicePPr(ck[k], cr, ar)) }; });
+      const choices = choiceU.map((u, k) => { cutLead(u.p, LET_RE); const cr = ar ? rtl : paraTxt(u.p).trim() ? AR.test(paraTxt(u.p)) : rtl; return { rtl: cr, paras: reP(u.p, choicePPr(ck[k], cr, ar)) }; });
       // choices in several lines of boxes (2 × 2 …): the table keeps them exactly as they lie on the slide
       let grid = null;
       const boxes = [...new Set(choiceU.map(u => u.t))];
@@ -672,7 +675,7 @@ function restyleTables(pkg, doc, items, sel, o) {
       if (!c.ps.length && c.pic) return { k: c.k, paras: null, rtl, pic: c.pic };
       if (!c.ps.length) return null;
       const first = keepSz(c.ps[0].cloneNode(true), c.ps[0]); cutLead(first, LET_RE);
-      const tx = paraTxt(first), cr = tx.trim() ? AR.test(tx) : rtl;
+      const tx = paraTxt(first), cr = ar ? rtl : tx.trim() ? AR.test(tx) : rtl;
       const paras = reP(first, choicePPr(c.k, cr, ar)) + c.ps.slice(1).map(p0 => reP(keepSz(p0.cloneNode(true), p0), contPPr(cr))).join('');
       return { k: c.k, paras, rtl: cr, pic: null };
     })).filter(r => r.some(Boolean));
@@ -890,9 +893,10 @@ function flip(pkg, dir, opt) {
       for (const t of U.desc(tbl, 'a', 't')) if (t.textContent.includes(MARKC)) t.textContent = t.textContent.split(MARKC).join('');
       // each paragraph reads from the side of its own text (Arabic from the right, an equation or Latin text from the left),
       // as when converting: flipping changes the order of the cells, never an Arabic question into left-to-right
+      let forceDir = false;
       const setDir = tc => { for (const p of desc(tc, 'a', 'p')) { const pp = kid(p, 'pPr', 'a'); if (!pp) continue;
         const own = desc(p, 'a', 't').filter(t => !inMath(t)).map(t => t.textContent).join('');
-        const r = own.trim() ? AR.test(own) : rtl;
+        const r = forceDir || !own.trim() ? rtl : AR.test(own);
         if (pp.getAttribute('algn') !== 'ctr') pp.setAttribute('algn', r ? 'r' : 'l'); pp.setAttribute('rtl', r ? '1' : '0'); } };
       if (isTF) {
         // letters on the left (rtl) or on the right (ltr); statement on the other side
@@ -930,13 +934,16 @@ function flip(pkg, dir, opt) {
           // the choices: from the right (rtl) or from the left (ltr), each paragraph from that side
           const rev = ci0 === 0 ? (flipped[ri] = rowRtl(tcs, bands[ri - 1]) !== rtl) : flipped[ri];
           if (rev) tcs.slice().reverse().forEach(x => tr.appendChild(x));
-          tcs.forEach(setDir);
+          // Arabic letters (drawn circles): every answer from the chosen side, beside its letter (Zaher 2026-12-13)
+          forceDir = circles.length > 0; tcs.forEach(setDir); forceDir = false;
         });
       }
     }
     // pictures lying on the table (a figure beside the question or the statement): mirrored to the other side of the table
-    if (only < 0 || only === 0) {
-      const rows0H = rows0.map(tr => +tr.getAttribute('h') || 0);
+    const rows0H = rows0.map(tr => +tr.getAttribute('h') || 0), rsum = rows0H.reduce((a, b) => a + b, 0) || 1;
+    const rowAt = cy => { let acc = g.y; for (let j = 0; j < rows0H.length; j++) { acc += rows0H[j] / rsum * g.h; if (cy < acc) return j; } return rows0H.length - 1; };
+    const stemTxt = rows0.length ? U.desc(rows0[0], 'a', 't').filter(t => !inMath(t)).map(t => t.textContent).join('').replace(MARKC, '').trim() + (desc(rows0[0], 'm', 'oMath').length ? 'm' : '') : '';
+    {
       for (const o of items) {
         if (o === el || targets.includes(o)) continue;
         const oc = U.core(o), cn = U.cnvOf(oc), nm = cn ? cn.getAttribute('name') || '' : '';
@@ -945,6 +952,19 @@ function flip(pkg, dir, opt) {
         const cx = og.x + og.w / 2, cy = og.y + og.h / 2;
         if (cx < g.x || cx > g.x + g.w || cy < g.y || cy > g.y + g.h) continue;
         if (only === 0 && cy > g.y + rows0H[0] * 1.5) continue;
+        // a choice table: a picture in a choice row moves with its cell, to the start of the cell beside its letter
+        // (Zaher 2026-12-13: two answer pictures fell into one cell)
+        const ri = isChoice ? rowAt(cy) : 0;
+        if (only >= 0 && ri !== only) continue;
+        if (isChoice && ri > 0) {
+          if (!flipped[ri]) continue;
+          const i = Math.min(nCol - 1, Math.max(0, Math.floor((cx - g.x) / cw))), j = nCol - 1 - i, x0 = g.x + j * cw;
+          const lead = 252000 + 36000;
+          setXY(o, Math.round(rtl ? x0 + cw - lead - og.w : x0 + lead), og.y);
+          continue;
+        }
+        // the question only a picture: at the start of the row, after the red number
+        if (isChoice && !stemTxt) { const want0 = rtl ? cx > g.x + g.w / 2 : cx < g.x + g.w / 2; if (!want0) setXY(o, g.x + g.w - (og.x - g.x) - og.w, og.y); continue; }
         const want = rtl ? cx < g.x + g.w / 2 : cx > g.x + g.w / 2;      // already on the side away from the text
         if (!want) setXY(o, g.x + g.w - (og.x - g.x) - og.w, og.y);
       }

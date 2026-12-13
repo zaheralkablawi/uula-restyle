@@ -251,6 +251,19 @@ async function doConvert() {
 
 // ---------- page numbers ----------
 function docSettings() { try { return Office.context.document.settings; } catch (e) { return null; } }
+// a switch of the objective tables (direction, letters) stays as long as the file is open (Zaher 2026-12-13): in the file's
+// settings, and on this device for this file (reopening the pane, or settings that could not be saved)
+const optKey = k => 'ur-opt:' + k + ':' + (() => { try { return Office.context.document.url || ''; } catch (e) { return ''; } })();
+function keepOpt(k, v) {
+  try { localStorage.setItem(optKey(k), v); } catch (e) {}
+  const st = docSettings(); if (st) try { st.set(k, v); st.saveAsync(() => {}); } catch (e) {}
+}
+function readOpt(k) {
+  const st = docSettings(); let v = null;
+  try { v = st && st.get(k); } catch (e) {}
+  if (!v) try { v = localStorage.getItem(optKey(k)); } catch (e) {}
+  return v;
+}
 // «Hide solutions» stays on for the slides it ran on (kept in the file), even where nothing was marked yet:
 // whatever is marked there later is hidden at once. «Show solutions» turns it off for those slides.
 function hideModeGet() { const st = docSettings(); try { const v = st && st.get('urHideMode'); return Array.isArray(v) ? v : []; } catch (e) { return []; } }
@@ -745,7 +758,7 @@ function letSeg() {
 function setObjLet(v, store) {
   objLet = v;
   document.querySelectorAll('.letseg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === v)));
-  if (store) { const st = docSettings(); if (st) { st.set('urObjLet', v); st.saveAsync(); } }
+  if (store) keepOpt('urObjLet', v);
 }
 // «ⓐ ⓑ»: the answer circles as text — two text boxes «ⓐ» and «ⓑ», as far apart as four spaces. Nothing selected: inserted under the
 // last object; drawn shapes selected: replaced by it in their place (one box per line of shapes)
@@ -1082,8 +1095,9 @@ async function flipSelected(dir) {
 }
 function setMcqDir(v, store) {
   mcqDir = v; URT.setOpt({ mcqDir: v });
-  document.querySelectorAll('.dirseg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === v)));
-  if (store) { const st = docSettings(); if (st) { st.set('urMcqDir', v); st.saveAsync(); } }
+  // only the direction switch (the letters switch shares the look class dirseg: pressing a direction cleared the letters, Zaher 2026-12-13)
+  document.querySelectorAll('.dirseg:not(.letseg) button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === v)));
+  if (store) keepOpt('urMcqDir', v);
 }
 function buildRoleList() {
   const host = $('roles'); host.innerHTML = '';
@@ -2634,8 +2648,8 @@ ready.then(info => {
   const s = docSettings();
   if (s) {
     const st = s.get('urNumStart'); if (st) $('numStart').value = st;
-    const md = s.get('urMcqDir'); if (md) setMcqDir(md);
-    const ol = s.get('urObjLet'); if (ol) setObjLet(ol);
+    const md = readOpt('urMcqDir'); if (md) setMcqDir(md);
+    const ol = readOpt('urObjLet'); if (ol) setObjLet(ol);
     const on = s.get('urNum'); if (on === false) $('numChk').checked = false;
   }
   $('numRow').style.opacity = $('numChk').checked ? '' : '.5';

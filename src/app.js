@@ -1251,7 +1251,7 @@ $('roles').addEventListener('click', e => { const b = e.target.closest('.tbtn');
 // the same solution buttons beside «Hide solutions»
 function buildSolRoles() {
   const host = $('solRoles'); if (!host) return; host.innerHTML = '';
-  for (const [id, nameAr, col] of [['answer', 'حل السؤال', '1F71DE'], ['graph', 'حل بياني', 'A0A8B4'], ['correct', 'الخيار الصحيح', '2070DF'], ['given', 'جزء من السؤال', 'A6A6A6']]) {
+  for (const [id, nameAr, col] of [['answer', 'حل السؤال', '1F71DE'], ['graph', 'حل بياني', 'A0A8B4'], ['given', 'جزء من السؤال', 'A6A6A6']]) {
     const name = L(nameAr, ROLE_EN[id]);
     const b = document.createElement('button'); b.type = 'button'; b.className = 'tbtn'; b.dataset.role = id;
     b.title = L(SOL_TIP[id][0], SOL_TIP[id][1]); b.innerHTML = iconHtml(id, col) + '<span>' + name + '</span>'; tint(b, id);
@@ -2582,7 +2582,7 @@ function setTab(t) {
 }
 $('tabs').addEventListener('click', e => { const b = e.target.closest('button[data-tab]'); if (b) setTab(b.dataset.tab); });
 $('wtabs').addEventListener('click', e => { const b = e.target.closest('button[data-tab]'); if (b) setTab(b.dataset.tab); });
-setTab((t => t === 'conv' || t === 'spc' ? 'obj' : t)(load('ur-tab', 'obj')));  // the old تحويل and تنسيق المسافات tabs are now inside تنسيق
+setTab((t => t === 'conv' || t === 'spc' ? 'obj' : t === 'set' ? 'ins' : t)(load('ur-tab', 'obj')));  // the old تحويل and تنسيق المسافات tabs are now inside تنسيق; الحلول is inside أدوات
 // language
 function applyLang() {
   document.documentElement.lang = lang; document.documentElement.dir = lang === 'en' ? 'ltr' : 'rtl';

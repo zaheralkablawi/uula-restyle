@@ -1129,10 +1129,10 @@ function buildRoleList() {
 // ---------- Format & Insert in one list ----------
 // a box selected → it becomes the type pressed (role); nothing selected → a new one is added at the bottom (template)
 const MERGED = [
-  { g: 'عناوين', ge: 'Headings', items: [
-    { id: 'lesson', ar: 'عنوان الدرس', en: 'Lesson title', col: '1F71DD', role: 'lesson', tpl: 'header' },
-    { id: 'topic', ar: 'عنوان موضوع', en: 'Topic heading', col: '000000', role: 'topic', tpl: 'topic' }] },
+  // «عناوين» and «نصوص» merged into one card «نصوص» (Zaher 2026-12-15)
   { g: 'نصوص', ge: 'Text', items: [
+    { id: 'lesson', ar: 'عنوان الدرس', en: 'Lesson title', col: '1F71DD', role: 'lesson', tpl: 'header' },
+    { id: 'topic', ar: 'عنوان موضوع', en: 'Topic heading', col: '000000', role: 'topic', tpl: 'topic' },
     { id: 'body', ar: 'فقرة شرح', en: 'Paragraph', col: 'FFFFFF', role: 'body', tpl: 'body' },
     { id: 'bullets', ar: 'نقاط مرقّمة', en: 'Bullet list', col: 'FFFFFF', role: 'bullets', tpl: 'bullets' },
     { id: 'cols', ar: 'نقاط بأعمدة', en: 'Bullet columns', col: 'FFFFFF', tpl: 'cols' },

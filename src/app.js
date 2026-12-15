@@ -1115,6 +1115,8 @@ function buildRoleList() {
         r.items.forEach(it => tg.appendChild(mergedBtn(it)));
         if (r.dir) tg.appendChild(dirSeg());
         if (r.letters) tg.appendChild(letSeg());
+        // a row with more than 4 cells keeps them all in one row (they only shrink, never wrap)
+        if (tg.children.length > 4) tg.style.gridTemplateColumns = 'repeat(' + tg.children.length + ',minmax(0,1fr))';
         row.appendChild(lab); row.appendChild(tg); grid.appendChild(row);
       }
     }
@@ -1149,7 +1151,8 @@ const MERGED = [
     // «الخيار الصحيح» stays in the Solutions tab)
     { label: 'موضوعي', le: 'Objective', dir: true, letters: true, items: [
       { id: 'tfTable', ar: 'صح وخطأ', en: 'True / false', col: 'FF0000' },
-      { id: 'mcqTable', ar: 'جدول اختيارات', en: 'Choice table', col: 'FF0000' }] }] },
+      { id: 'mcqTable', ar: 'جدول اختيارات', en: 'Choice table', col: 'FF0000' },
+      { id: 'solTable', ar: 'جدول الحل', en: 'Answer table', col: 'DAE0E9', tpl: 'solTable' }] }] },
   { g: 'إطارات', ge: 'Frames', items: [
     { id: 'note', ar: 'ملاحظة', en: 'Note', role: 'note', tpl: 'note' },
     { id: 'quote', ar: 'نص مقتطف', en: 'Quote', role: 'quote', tpl: 'quote' },
@@ -1163,7 +1166,7 @@ const MERGED = [
     { id: 'table', ar: 'جدول برأس', en: 'Table with header', col: 'CAD0D8', role: 'table', tpl: 'table' },
     { id: 'tableMain', ar: 'رأس وعمود رئيسي', en: 'Header + main column', col: 'DAE0E9', role: 'tableMain', tpl: 'tableMain' },
     { id: 'tablePlain', ar: 'جدول بلا رأس', en: 'No header', col: 'F1F1F1', role: 'tablePlain' },
-    { id: 'solTable', ar: 'جدول الحل', en: 'Answer table', col: 'DAE0E9', tpl: 'solTable' },
+    // («جدول الحل» moved to the «موضوعي» row by Zaher 2026-12-15)
     { id: 'grid', ar: 'شبكة بيانية', en: 'Graph grid', col: 'D3D8E0', tpl: 'grid' }] },
   { g: 'نهاية الدرس', ge: 'End of lesson', items: [
     { id: 'practice', ar: 'تدرب وتفوق', en: 'Practice & excel', col: 'EBE6FE', tpl: 'practice' },

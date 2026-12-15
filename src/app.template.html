@@ -66,10 +66,12 @@ h1 .sub{color:#9aa3b0;font-size:13px;line-height:15px;font-weight:500}
 .subrow{display:contents}
 .sublab{font-size:.66rem;color:var(--muted);font-weight:600;white-space:nowrap}
 .dirseg{width:auto!important;margin:0!important;height:24px;min-width:0}
+/* the direction and letters cycling buttons: one square button each, its sign = the current state (blue when not automatic) */
+.cyc{font:inherit;width:28px;height:24px;padding:0;display:grid;place-items:center;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--muted);cursor:pointer}
+.cyc[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent);border-color:var(--accent)}
+.cyc:hover{border-color:var(--accent)}
 .dirseg button{height:22px;min-width:0}
 .dirseg svg{max-width:100%}
-/* the direction/letters switches sit in grid cells: they take the cell's width, never a fixed 96px (it overlapped the next switch, Zaher 2026-12-15) */
-.tgroup .icoseg.dirseg{width:auto!important;margin:0!important}
 .tgroup .tbtn{white-space:nowrap!important;min-width:0;container-type:inline-size}
 .tgroup .tbtn span{text-overflow:ellipsis!important;min-width:0}
 @container (max-width: 62px){ .tbtn span{display:none} .tbtn i{margin-inline:auto} }

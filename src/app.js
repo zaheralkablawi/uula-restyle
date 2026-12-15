@@ -655,24 +655,28 @@ function mergedBtn(it) {
 // direction of multiple-choice options: auto / right-to-left / left-to-right (kept in the file)
 let mcqDir = 'auto';
 function dirSeg() {
-  const d = document.createElement('div'); d.className = 'seg seg3 icoseg dirseg';
-  const ic = { auto: '<svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.5l1.3 3.2 3.2 1.3-3.2 1.3L8 11.5 6.7 8.3 3.5 7l3.2-1.3z"/></svg>',
-    rtl: '<svg viewBox="0 0 18 14" width="17" height="13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="14" cy="7" r="3"/><path d="M9 7H2M4.5 4.5L2 7l2.5 2.5"/></svg>',
-    ltr: '<svg viewBox="0 0 18 14" width="17" height="13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="4" cy="7" r="3"/><path d="M9 7h7M13.5 4.5L16 7l-2.5 2.5"/></svg>' };
-  const tip = { auto: ['الاتجاه تلقائي: نص عربي ← من اليمين، إنجليزي ← من اليسار', 'Direction automatic: Arabic text → from the right, English → from the left'],
-    rtl: ['من اليمين: السؤال يمينًا والحرفان يسارًا', 'From the right: question on the right, letters on the left'], ltr: ['من اليسار: السؤال يسارًا والحرفان يمينًا', 'From the left: question on the left, letters on the right'] };
-  for (const v of ['auto', 'rtl', 'ltr']) {
-    const b = document.createElement('button'); b.type = 'button'; b.dataset.v = v; b.title = L(tip[v][0], tip[v][1]);
-    b.setAttribute('aria-pressed', String(v === mcqDir)); b.innerHTML = ic[v]; d.appendChild(b);
-  }
+  // one button that turns on each press: auto → right-to-left → left-to-right → auto (Zaher 2026-12-15: one button, not three)
+  const d = document.createElement('button'); d.type = 'button'; d.className = 'cyc dirseg';
   d.addEventListener('click', async e => {
-    e.stopPropagation(); const b = e.target.closest('button'); if (!b) return;
-    setMcqDir(b.dataset.v, true);
+    e.stopPropagation();
+    const v = DIR_ORDER[(DIR_ORDER.indexOf(mcqDir) + 1) % DIR_ORDER.length];
+    setMcqDir(v, true);
     // an objective table selected (or the cursor in one of its rows): it turns to this direction now
-    if (b.dataset.v !== 'auto') flipTablePress(b.dataset.v);
-    // options selected on the slide: they turn to this direction now (the same button for inserting and for formatting)
+    if (v !== 'auto') flipTablePress(v);
   });
-  return d;
+  paintCyc(d, mcqDir, DIR_IC, DIR_TIP); return d;
+}
+const DIR_ORDER = ['auto', 'rtl', 'ltr'];
+const AUTO_IC = '<svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.5l1.3 3.2 3.2 1.3-3.2 1.3L8 11.5 6.7 8.3 3.5 7l3.2-1.3z"/></svg>';
+const DIR_IC = { auto: AUTO_IC,
+  rtl: '<svg viewBox="0 0 18 14" width="17" height="13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="14" cy="7" r="3"/><path d="M9 7H2M4.5 4.5L2 7l2.5 2.5"/></svg>',
+  ltr: '<svg viewBox="0 0 18 14" width="17" height="13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="4" cy="7" r="3"/><path d="M9 7h7M13.5 4.5L16 7l-2.5 2.5"/></svg>' };
+const DIR_TIP = { auto: ['✦ الاتجاه تلقائي · اضغط ← من اليمين', '✦ Direction automatic · press → from the right'],
+  rtl: ['○← من اليمين · اضغط ← من اليسار', '○← From the right · press → from the left'], ltr: ['→○ من اليسار · اضغط ← تلقائي', '→○ From the left · press → automatic'] };
+// paint a cycling button with its current state: its sign, its tip, and blue when not automatic
+function paintCyc(b, v, ic, tip) {
+  b.dataset.v = v; b.innerHTML = ic[v]; b.title = L(tip[v][0], tip[v][1]);
+  b.setAttribute('aria-pressed', String(v !== 'auto'));
 }
 // flip an objective table: the whole table when it is selected, only the row of the cursor when typing in a choice row
 // the number of letters in all the table cells of a slide, as PowerPoint shows them; null if the API cannot read them
@@ -746,20 +750,18 @@ async function flipTablePress(dir) {
 // the letters of the objective tables: auto (as the booklet) / Arabic أ ب ج د / Latin a b c d — apart from the direction
 let objLet = 'auto';
 function letSeg() {
-  const d = document.createElement('div'); d.className = 'seg seg3 icoseg dirseg letseg';
-  const ic = { auto: '<svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.5l1.3 3.2 3.2 1.3-3.2 1.3L8 11.5 6.7 8.3 3.5 7l3.2-1.3z"/></svg>',
-    ar: '<b style="font-size:13px;font-weight:600">أ</b>', lat: '<b style="font-size:13px;font-weight:600">a</b>' };
-  const tip = { auto: ['حروف الخيارات تلقائي حسب المذكرة', 'Option letters automatic, as the booklet'], ar: ['حروف عربية: أ ب ج د', 'Arabic letters: أ ب ج د'], lat: ['حروف إنجليزية: a b c d', 'English letters: a b c d'] };
-  for (const v of ['auto', 'ar', 'lat']) {
-    const b = document.createElement('button'); b.type = 'button'; b.dataset.v = v; b.title = L(tip[v][0], tip[v][1]);
-    b.setAttribute('aria-pressed', String(v === objLet)); b.innerHTML = ic[v]; d.appendChild(b);
-  }
-  d.addEventListener('click', e => { e.stopPropagation(); const b = e.target.closest('button'); if (b) setObjLet(b.dataset.v, true); });
-  return d;
+  // one button that turns on each press: auto → أ → a → auto (Zaher 2026-12-15)
+  const d = document.createElement('button'); d.type = 'button'; d.className = 'cyc dirseg letseg';
+  d.addEventListener('click', e => { e.stopPropagation(); setObjLet(LET_ORDER[(LET_ORDER.indexOf(objLet) + 1) % LET_ORDER.length], true); });
+  paintCyc(d, objLet, LET_IC, LET_TIP); return d;
 }
+const LET_ORDER = ['auto', 'ar', 'lat'];
+const LET_IC = { auto: AUTO_IC, ar: '<b style="font-size:13px;font-weight:600">أ</b>', lat: '<b style="font-size:13px;font-weight:600">a</b>' };
+const LET_TIP = { auto: ['✦ الحروف تلقائي حسب المذكرة · اضغط ← أ ب ج د', '✦ Letters automatic · press → أ ب ج د'],
+  ar: ['أ ب ج د · اضغط ← a b c d', 'أ ب ج د · press → a b c d'], lat: ['a b c d · اضغط ← تلقائي', 'a b c d · press → automatic'] };
 function setObjLet(v, store) {
   objLet = v;
-  document.querySelectorAll('.letseg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === v)));
+  document.querySelectorAll('.letseg').forEach(b => paintCyc(b, v, LET_IC, LET_TIP));
   if (store) keepOpt('urObjLet', v);
 }
 // «ⓐ ⓑ»: the answer circles as text — two text boxes «ⓐ» and «ⓑ», as far apart as four spaces. Nothing selected: inserted under the
@@ -1097,8 +1099,8 @@ async function flipSelected(dir) {
 }
 function setMcqDir(v, store) {
   mcqDir = v; URT.setOpt({ mcqDir: v });
-  // only the direction switch (the letters switch shares the look class dirseg: pressing a direction cleared the letters, Zaher 2026-12-13)
-  document.querySelectorAll('.dirseg:not(.letseg) button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === v)));
+  // only the direction button (the letters button shares the class dirseg: pressing a direction cleared the letters, Zaher 2026-12-13)
+  document.querySelectorAll('.dirseg:not(.letseg)').forEach(b => paintCyc(b, v, DIR_IC, DIR_TIP));
   if (store) keepOpt('urMcqDir', v);
 }
 function buildRoleList() {
@@ -1112,11 +1114,12 @@ function buildRoleList() {
         const row = document.createElement('div'); row.className = 'subrow';
         const lab = document.createElement('span'); lab.className = 'sublab'; lab.textContent = r.label ? L(r.label, r.le) : '';
         const tg = document.createElement('div'); tg.className = 'tgrid';
-        r.items.forEach(it => tg.appendChild(mergedBtn(it)));
+        // the direction and letters buttons first, at the right (Zaher 2026-12-15), then the buttons, all in one row
         if (r.dir) tg.appendChild(dirSeg());
         if (r.letters) tg.appendChild(letSeg());
-        // a row with more than 4 cells keeps them all in one row (they only shrink, never wrap)
-        if (tg.children.length > 4) tg.style.gridTemplateColumns = 'repeat(' + tg.children.length + ',minmax(0,1fr))';
+        r.items.forEach(it => tg.appendChild(mergedBtn(it)));
+        const cols = [...tg.children].map(c => c.classList.contains('cyc') ? '28px' : 'minmax(0,1fr)');
+        if (cols.length > 4 || cols.includes('28px')) tg.style.gridTemplateColumns = cols.join(' ');
         row.appendChild(lab); row.appendChild(tg); grid.appendChild(row);
       }
     }

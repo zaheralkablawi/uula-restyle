@@ -312,7 +312,7 @@ function freeTop(pkg, gapRows, fixed) {
 
 // put a template on a slide package; returns the new slide XML + what is needed to refine it later
 // settings from the pane: the direction of multiple-choice options ('auto' | 'rtl' | 'ltr')
-const OPT = { mcqDir: 'auto', dirNow: 'rtl' };
+const OPT = { mcqDir: 'rtl', dirNow: 'rtl' };
 function setOpt(o) { Object.assign(OPT, o); }
 // «auto»: the question above (the lowest text on the slide) decides: Arabic → right-to-left, otherwise left-to-right
 function dirFor(pkg) {

@@ -66,9 +66,8 @@ h1 .sub{color:#9aa3b0;font-size:13px;line-height:15px;font-weight:500}
 .subrow{display:contents}
 .sublab{font-size:.66rem;color:var(--muted);font-weight:600;white-space:nowrap}
 .dirseg{width:auto!important;margin:0!important;height:24px;min-width:0}
-/* the direction and letters cycling buttons: one square button each, its sign = the current state (blue when not automatic) */
-.cyc{font:inherit;width:28px;height:24px;padding:0;display:grid;place-items:center;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--muted);cursor:pointer}
-.cyc[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent);border-color:var(--accent)}
+/* the direction and letters buttons: one square button each, its sign = the current state; a press turns it to the other */
+.cyc{font:inherit;width:28px;height:24px;padding:0;display:grid;place-items:center;border:1px solid var(--accent);border-radius:6px;background:var(--accent-soft);color:var(--accent);cursor:pointer}
 .cyc:hover{border-color:var(--accent)}
 .dirseg button{height:22px;min-width:0}
 .dirseg svg{max-width:100%}

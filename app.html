@@ -66,9 +66,8 @@ h1 .sub{color:#9aa3b0;font-size:13px;line-height:15px;font-weight:500}
 .subrow{display:contents}
 .sublab{font-size:.66rem;color:var(--muted);font-weight:600;white-space:nowrap}
 .dirseg{width:auto!important;margin:0!important;height:24px;min-width:0}
-/* the direction and letters cycling buttons: one square button each, its sign = the current state (blue when not automatic) */
-.cyc{font:inherit;width:28px;height:24px;padding:0;display:grid;place-items:center;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--muted);cursor:pointer}
-.cyc[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent);border-color:var(--accent)}
+/* the direction and letters buttons: one square button each, its sign = the current state; a press turns it to the other */
+.cyc{font:inherit;width:28px;height:24px;padding:0;display:grid;place-items:center;border:1px solid var(--accent);border-radius:6px;background:var(--accent-soft);color:var(--accent);cursor:pointer}
 .cyc:hover{border-color:var(--accent)}
 .dirseg button{height:22px;min-width:0}
 .dirseg svg{max-width:100%}
@@ -2985,7 +2984,7 @@ function freeTop(pkg, gapRows, fixed) {
 
 // put a template on a slide package; returns the new slide XML + what is needed to refine it later
 // settings from the pane: the direction of multiple-choice options ('auto' | 'rtl' | 'ltr')
-const OPT = { mcqDir: 'auto', dirNow: 'rtl' };
+const OPT = { mcqDir: 'rtl', dirNow: 'rtl' };
 function setOpt(o) { Object.assign(OPT, o); }
 // «auto»: the question above (the lowest text on the slide) decides: Arabic → right-to-left, otherwise left-to-right
 function dirFor(pkg) {
@@ -5718,30 +5717,28 @@ function mergedBtn(it) {
   tint(b, it.id); return b;
 }
 // direction of multiple-choice options: auto / right-to-left / left-to-right (kept in the file)
-let mcqDir = 'auto';
+let mcqDir = 'rtl';   // no «automatic» any more (Zaher 2026-12-15): right-to-left or left-to-right only
 function dirSeg() {
-  // one button that turns on each press: auto → right-to-left → left-to-right → auto (Zaher 2026-12-15: one button, not three)
+  // one button that turns on each press: right-to-left ⇄ left-to-right (Zaher 2026-12-15: one button, no automatic)
   const d = document.createElement('button'); d.type = 'button'; d.className = 'cyc dirseg';
   d.addEventListener('click', async e => {
     e.stopPropagation();
     const v = DIR_ORDER[(DIR_ORDER.indexOf(mcqDir) + 1) % DIR_ORDER.length];
     setMcqDir(v, true);
     // an objective table selected (or the cursor in one of its rows): it turns to this direction now
-    if (v !== 'auto') flipTablePress(v);
+    flipTablePress(v);
   });
   paintCyc(d, mcqDir, DIR_IC, DIR_TIP); return d;
 }
-const DIR_ORDER = ['auto', 'rtl', 'ltr'];
+const DIR_ORDER = ['rtl', 'ltr'];
 const AUTO_IC = '<svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.5l1.3 3.2 3.2 1.3-3.2 1.3L8 11.5 6.7 8.3 3.5 7l3.2-1.3z"/></svg>';
 const DIR_IC = { auto: AUTO_IC,
   rtl: '<svg viewBox="0 0 18 14" width="17" height="13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="14" cy="7" r="3"/><path d="M9 7H2M4.5 4.5L2 7l2.5 2.5"/></svg>',
   ltr: '<svg viewBox="0 0 18 14" width="17" height="13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="4" cy="7" r="3"/><path d="M9 7h7M13.5 4.5L16 7l-2.5 2.5"/></svg>' };
-const DIR_TIP = { auto: ['✦ الاتجاه تلقائي · اضغط ← من اليمين', '✦ Direction automatic · press → from the right'],
-  rtl: ['○← من اليمين · اضغط ← من اليسار', '○← From the right · press → from the left'], ltr: ['→○ من اليسار · اضغط ← تلقائي', '→○ From the left · press → automatic'] };
-// paint a cycling button with its current state: its sign, its tip, and blue when not automatic
+const DIR_TIP = { rtl: ['○← من اليمين · اضغط ← من اليسار', '○← From the right · press → from the left'], ltr: ['→○ من اليسار · اضغط ← من اليمين', '→○ From the left · press → from the right'] };
+// paint a cycling button with its current state: its sign and its tip
 function paintCyc(b, v, ic, tip) {
   b.dataset.v = v; b.innerHTML = ic[v]; b.title = L(tip[v][0], tip[v][1]);
-  b.setAttribute('aria-pressed', String(v !== 'auto'));
 }
 // flip an objective table: the whole table when it is selected, only the row of the cursor when typing in a choice row
 // the number of letters in all the table cells of a slide, as PowerPoint shows them; null if the API cannot read them
@@ -5813,18 +5810,18 @@ async function flipTablePress(dir) {
   finally { busy = false; lock(); }
 }
 // the letters of the objective tables: auto (as the booklet) / Arabic أ ب ج د / Latin a b c d — apart from the direction
-let objLet = 'auto';
+let objLet = 'ar';    // no «automatic» any more (Zaher 2026-12-15): أ or a only
 function letSeg() {
-  // one button that turns on each press: auto → أ → a → auto (Zaher 2026-12-15)
+  // one button that turns on each press: أ ⇄ a (Zaher 2026-12-15: no automatic)
   const d = document.createElement('button'); d.type = 'button'; d.className = 'cyc dirseg letseg';
   d.addEventListener('click', e => { e.stopPropagation(); setObjLet(LET_ORDER[(LET_ORDER.indexOf(objLet) + 1) % LET_ORDER.length], true); });
   paintCyc(d, objLet, LET_IC, LET_TIP); return d;
 }
-const LET_ORDER = ['auto', 'ar', 'lat'];
+const LET_ORDER = ['ar', 'lat'];
 const LET_IC = { auto: AUTO_IC, ar: '<b style="font-size:13px;font-weight:600">أ</b>', lat: '<b style="font-size:13px;font-weight:600">a</b>' };
-const LET_TIP = { auto: ['✦ الحروف تلقائي حسب المذكرة · اضغط ← أ ب ج د', '✦ Letters automatic · press → أ ب ج د'],
-  ar: ['أ ب ج د · اضغط ← a b c d', 'أ ب ج د · press → a b c d'], lat: ['a b c d · اضغط ← تلقائي', 'a b c d · press → automatic'] };
+const LET_TIP = { ar: ['أ ب ج د · اضغط ← a b c d', 'أ ب ج د · press → a b c d'], lat: ['a b c d · اضغط ← أ ب ج د', 'a b c d · press → أ ب ج د'] };
 function setObjLet(v, store) {
+  if (!LET_ORDER.includes(v)) v = 'ar';   // an old saved «auto» → أ
   objLet = v;
   document.querySelectorAll('.letseg').forEach(b => paintCyc(b, v, LET_IC, LET_TIP));
   if (store) keepOpt('urObjLet', v);
@@ -6163,6 +6160,7 @@ async function flipSelected(dir) {
   finally { busy = false; lock(); }
 }
 function setMcqDir(v, store) {
+  if (!DIR_ORDER.includes(v)) v = 'rtl';  // an old saved «auto» → right-to-left
   mcqDir = v; URT.setOpt({ mcqDir: v });
   // only the direction button (the letters button shares the class dirseg: pressing a direction cleared the letters, Zaher 2026-12-13)
   document.querySelectorAll('.dirseg:not(.letseg)').forEach(b => paintCyc(b, v, DIR_IC, DIR_TIP));

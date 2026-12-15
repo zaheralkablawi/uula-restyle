@@ -2302,7 +2302,7 @@ async function runDocx(already) {
   } catch (e) { prog(null); say(L('تعذّر الإدراج: ', 'Could not insert: ') + errText(e)); }
   finally { docxPending = null; busy = false; lock(); }
 }
-$('docxBtn').addEventListener('click', () => { if (!busy && supported) $('docxFile').click(); });
+$('docxBtn').addEventListener('click', () => { menu(false); if (!busy && supported && !isWord) $('docxFile').click(); });
 $('docxFile').addEventListener('change', async e => {
   const f = e.target.files[0]; e.target.value = '';
   if (!f || busy) return;
@@ -2654,7 +2654,7 @@ applyLang();
 const ready = (window.Office && Office.onReady) ? Office.onReady() : Promise.resolve({});
 ready.then(info => {
   if (info && info.host === Office.HostType.Word) {
-    isWord = true;
+    isWord = true; $('docxBtn').hidden = true;
     $('tabs').hidden = true; $('wtabs').hidden = false;
     let wt = load('ur-wtab', 'wtag'); if (!['wtag', 'wrev'].includes(wt)) wt = 'wtag';
     if (!Office.context.requirements.isSetSupported('WordApi', '1.3')) { setTab(wt); say(L('حدّث برنامج Word لاستخدام الأداة.', 'Update Word to use this tool.')); return; }

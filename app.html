@@ -9,7 +9,7 @@
   --accent:#1f71de; --accent-soft:#e7effc; --ok:#1f8a4c; --warn:#b4541a; --err:#c62828;
   --f:"UULA Sans",-apple-system,"Segoe UI",Tahoma,sans-serif; color-scheme:light}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--f);font-size:14px;line-height:1.6}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--f);font-size:12px;line-height:1.6}
 [hidden]{display:none!important}
 .wrap{padding:8px 10px 12px;display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
 header{display:flex;align-items:center;gap:8px}
@@ -25,46 +25,46 @@ h1 .sub{color:#9aa3b0;font-size:13px;line-height:15px;font-weight:500}
 @keyframes updp{50%{transform:scale(1.5);opacity:.5}}
 .appmenu{position:relative}
 .menu{position:absolute;inset-inline-end:0;top:calc(100% + 4px);z-index:40;min-width:190px;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 28px rgb(0 0 0 / .18);padding:5px}
-.menu button{display:block;width:100%;font:inherit;font-size:.86rem;text-align:start;background:none;border:0;border-radius:7px;padding:6px 10px;color:var(--ink);cursor:pointer}
+.menu button{display:block;width:100%;font:inherit;font-size:12px;text-align:start;background:none;border:0;border-radius:7px;padding:6px 10px;color:var(--ink);cursor:pointer}
 .menu button:hover{background:var(--accent-soft)}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 10px;display:grid;gap:6px}
-.label{font-size:.78rem;color:var(--muted);font-weight:600}
+.label{font-size:12px;color:var(--muted);font-weight:600}
 .seg{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line);border-radius:8px;overflow:hidden}
-.seg button{font:inherit;font-size:.8rem;height:28px;border:0;background:var(--panel);color:var(--muted);cursor:pointer}
+.seg button{font:inherit;font-size:12px;height:28px;border:0;background:var(--panel);color:var(--muted);cursor:pointer}
 .seg button+button{border-inline-start:1px solid var(--line)}
 .seg button[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent);font-weight:600}
-.big{font:inherit;font-size:.95rem;font-weight:700;height:36px;border:0;border-radius:10px;background:var(--accent);color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px}
+.big{font:inherit;font-size:12px;font-weight:700;height:36px;border:0;border-radius:10px;background:var(--accent);color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px}
 .big:hover{filter:brightness(1.07)}.big:disabled{background:#c7cfdb;cursor:not-allowed;filter:none}
 .big svg{width:20px;height:20px}
-.sprow{display:grid;grid-template-columns:auto 1fr 1fr;gap:6px;align-items:center}.splab{font-size:.8rem;font-weight:600;color:var(--muted)}
-.sprow2{display:grid;grid-template-columns:auto 1fr;gap:6px;align-items:center}.sprow2 .splab{font-weight:500;font-size:.74rem}
-.seg3{grid-template-columns:1fr 1fr 1fr}.seg3 button{height:24px;font-size:.74rem}
-.sec{display:inline-flex;align-items:center;justify-content:center;gap:5px;font:inherit;font-size:.82rem;font-weight:600;height:28px;border:1px solid var(--accent);border-radius:9px;background:var(--panel);color:var(--accent);cursor:pointer}
+.sprow{display:grid;grid-template-columns:auto 1fr 1fr;gap:6px;align-items:center}.splab{font-size:12px;font-weight:600;color:var(--muted)}
+.sprow2{display:grid;grid-template-columns:auto 1fr;gap:6px;align-items:center}.sprow2 .splab{font-weight:500;font-size:12px}
+.seg3{grid-template-columns:1fr 1fr 1fr}.seg3 button{height:24px;font-size:12px}
+.sec{display:inline-flex;align-items:center;justify-content:center;gap:5px;font:inherit;font-size:12px;font-weight:600;height:28px;border:1px solid var(--accent);border-radius:9px;background:var(--panel);color:var(--accent);cursor:pointer}
 .sec:hover{background:var(--accent-soft)}.sec:disabled{border-color:#c7cfdb;color:#9aa3b0;cursor:not-allowed;background:var(--panel)}
-.chead{display:flex;align-items:center;gap:7px;font-size:.95rem}.chead b{font-weight:600}.chead svg{color:var(--accent)}
+.chead{display:flex;align-items:center;gap:7px;font-size:12px}.chead b{font-weight:600}.chead svg{color:var(--accent)}
 .row{display:flex;align-items:center;gap:8px;justify-content:space-between}
-.chk{display:flex;align-items:center;gap:8px;font-size:.84rem;cursor:pointer}
+.chk{display:flex;align-items:center;gap:8px;font-size:12px;cursor:pointer}
 .mini{font:inherit;font-size:.75rem;border:1px solid var(--line);background:var(--panel);color:var(--accent);border-radius:6px;padding:1px 8px;cursor:pointer;height:26px;display:inline-flex;align-items:center;gap:5px}
 .mini:hover{border-color:var(--accent);background:var(--accent-soft)}
-.num{width:52px;font:inherit;font-size:.84rem;height:26px;border:1px solid var(--line);border-radius:6px;text-align:center}
-.tog{display:flex;align-items:center;gap:6px;width:100%;padding:0;border:0;background:none;color:var(--muted);font:inherit;font-size:.78rem;font-weight:600;cursor:pointer}
+.num{width:52px;font:inherit;font-size:12px;height:26px;border:1px solid var(--line);border-radius:6px;text-align:center}
+.tog{display:flex;align-items:center;gap:6px;width:100%;padding:0;border:0;background:none;color:var(--muted);font:inherit;font-size:12px;font-weight:600;cursor:pointer}
 .tog svg{transition:transform .15s}.tog[aria-expanded="false"] svg{transform:rotate(90deg)}
 .prog{height:6px;border-radius:3px;background:var(--line);overflow:hidden}.prog i{display:block;height:100%;width:0;background:var(--accent);transition:width .2s}
-.status{font-size:.82rem;color:var(--muted);min-height:1.2em}
-.res{display:grid;gap:4px;font-size:.84rem}
+.status{font-size:12px;color:var(--muted);min-height:1.2em}
+.res{display:grid;gap:4px;font-size:12px}
 .res .ln{display:flex;gap:6px;align-items:baseline}
 .res .ok{color:var(--ok)}.res .warn{color:var(--warn)}.res .err{color:var(--err)}
 .res a{color:var(--accent);cursor:pointer;text-decoration:underline;unicode-bidi:isolate}
-.note{font-size:.74rem;color:var(--muted)}
+.note{font-size:12px;color:var(--muted)}
 /* one card per group: the title on the side, then rows of 4 buttons that only get narrower (never move to another row);
    when a button is too narrow for its words, only its sign stays */
 .tgroup{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start;gap:6px;border:1px solid var(--line);border-radius:9px;padding:6px 7px;background:#fafbfc}
-.tgroup .gt{font-size:.7rem;color:var(--muted);font-weight:600;display:flex;align-items:center;gap:5px;white-space:nowrap;min-height:24px}
+.tgroup .gt{font-size:12px;color:var(--muted);font-weight:600;display:flex;align-items:center;gap:5px;white-space:nowrap;min-height:24px}
 .tgroup .tgrid{grid-template-columns:repeat(4,minmax(0,1fr))}
 .tgroup .subrows{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:4px;align-items:center;min-width:0}
 /* the row labels share one column as wide as the longest («موضوعي» / «Objective»), so none is covered and the buttons line up */
 .subrow{display:contents}
-.sublab{font-size:.66rem;color:var(--muted);font-weight:600;white-space:nowrap}
+.sublab{font-size:12px;color:var(--muted);font-weight:600;white-space:nowrap}
 .dirseg{width:auto!important;margin:0!important;height:24px;min-width:0}
 /* the direction and letters buttons: one square button each, its sign = the current state; a press turns it to the other */
 .cyc{font:inherit;width:28px;height:24px;padding:0;display:grid;place-items:center;border:1px solid var(--accent);border-radius:6px;background:var(--accent-soft);color:var(--accent);cursor:pointer}
@@ -79,7 +79,7 @@ h1 .sub{color:#9aa3b0;font-size:13px;line-height:15px;font-weight:500}
 .sec.ico{width:32px;padding:0}
 .icoseg{width:96px!important;margin-inline-start:auto}
 .icoseg button{display:grid;place-items:center;padding:0}
-.selhint{font-size:.76rem;color:var(--muted);background:#f3f5f8;border:1px solid var(--line);border-radius:8px;padding:5px 8px}
+.selhint{font-size:12px;color:var(--muted);background:#f3f5f8;border:1px solid var(--line);border-radius:8px;padding:5px 8px}
 .selhint b{color:#9aa3ad;font-weight:400}
 .selhint[data-on="1"]{color:#1f71de;background:#e7effc;border-color:#b9d0f5}
 .selhint[data-on="1"] b{color:#1f71de}
@@ -87,8 +87,8 @@ h1 .sub{color:#9aa3b0;font-size:13px;line-height:15px;font-weight:500}
 .selhint[data-on="need"] b{color:#c62828;font-weight:700}
 .tbtn[style*="background"]:hover{filter:brightness(.95)}
 .tgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
-.tbtn{font:inherit;font-size:.72rem;min-height:24px;padding:1px 5px;white-space:nowrap;overflow:hidden;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);cursor:pointer;text-align:start;display:flex;align-items:center;gap:4px;line-height:1.2}
-.drop{display:flex;align-items:center;gap:7px;width:100%;padding:0;border:0;background:none;color:var(--ink);font:inherit;font-size:.95rem;cursor:pointer;text-align:start}
+.tbtn{font:inherit;font-size:12px;min-height:24px;padding:1px 5px;white-space:nowrap;overflow:hidden;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);cursor:pointer;text-align:start;display:flex;align-items:center;gap:4px;line-height:1.2}
+.drop{display:flex;align-items:center;gap:7px;width:100%;padding:0;border:0;background:none;color:var(--ink);font:inherit;font-size:12px;cursor:pointer;text-align:start}
 .drop b{font-weight:600}.drop>svg:first-child{color:var(--accent)}
 .drop .chev{margin-inline-start:auto;color:var(--muted);transition:transform .15s}
 .drop[aria-expanded="false"] .chev{transform:rotate(90deg)}
@@ -103,17 +103,17 @@ h1 .sub{color:#9aa3b0;font-size:13px;line-height:15px;font-weight:500}
 #solRoles .tbtn span{text-overflow:clip}
 .modal{position:fixed;inset:0;z-index:60;background:rgb(0 0 0 / .35);display:grid;place-items:center;padding:16px}
 .mbox{background:var(--panel);border-radius:12px;max-width:420px;width:100%;max-height:80vh;overflow:auto;padding:14px 16px;box-shadow:0 16px 40px rgb(0 0 0 / .3)}
-.mbox h3{margin:0 0 8px;font-size:1rem}.mbox p{margin:6px 0}.mbox ul{margin:6px 0;padding-inline-start:1.2em}
-.mbox .foot{text-align:center;color:var(--muted);font-size:.8rem;margin-top:10px;border-top:1px solid var(--line);padding-top:8px}
+.mbox h3{margin:0 0 8px;font-size:12px}.mbox p{margin:6px 0}.mbox ul{margin:6px 0;padding-inline-start:1.2em}
+.mbox .foot{text-align:center;color:var(--muted);font-size:12px;margin-top:10px;border-top:1px solid var(--line);padding-top:8px}
 .tabs{display:grid;grid-template-columns:repeat(2,1fr);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:3px;gap:2px}
-.tabs button{font:inherit;font-size:.68rem;border:0;background:none;color:var(--muted);border-radius:7px;padding:4px 2px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:1px;line-height:1.2}
+.tabs button{font:inherit;font-size:12px;border:0;background:none;color:var(--muted);border-radius:7px;padding:4px 2px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:1px;line-height:1.2}
 .tabs button:hover{color:var(--accent)}
 .tabs button[aria-selected="true"]{background:var(--accent-soft);color:var(--accent);font-weight:600}
-.ib.lang{font:inherit;font-size:.72rem;font-weight:700;width:30px}
-.gt2{font-size:.84rem;font-weight:600}
+.ib.lang{font:inherit;font-size:12px;font-weight:700;width:30px}
+.gt2{font-size:12px;font-weight:600}
 .sep{height:1px;background:var(--line);margin:2px 0}
 .wlist{display:grid;gap:3px;max-height:340px;overflow:auto}
-.witem{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:7px;padding:3px 6px;font-size:.74rem;cursor:pointer;background:var(--panel)}
+.witem{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:7px;padding:3px 6px;font-size:12px;cursor:pointer;background:var(--panel)}
 .witem:hover{border-color:var(--accent);background:var(--accent-soft)}
 .witem i{flex:none;width:9px;height:9px;border-radius:2px}
 .witem b{flex:none;font-weight:600}
@@ -121,15 +121,15 @@ h1 .sub{color:#9aa3b0;font-size:13px;line-height:15px;font-weight:500}
 .witem .x{flex:none;border:0;background:none;color:var(--muted);cursor:pointer;font-size:.9rem;padding:0 2px;line-height:1}
 .witem .x:hover{color:var(--err)}
 .wsum{display:flex;flex-wrap:wrap;gap:4px}
-.wsum span{font-size:.7rem;border-radius:10px;padding:0 7px;background:var(--bg);border:1px solid var(--line)}
+.wsum span{font-size:12px;border-radius:10px;padding:0 7px;background:var(--bg);border:1px solid var(--line)}
 .btnrow{display:grid;grid-template-columns:1fr 1fr;gap:6px}
-.credit{text-align:center;font-size:.72rem;color:var(--muted);padding:6px 0 0}
-.splab.gt2{font-size:.84rem;font-weight:600;color:var(--ink)}
+.credit{text-align:center;font-size:12px;color:var(--muted);padding:6px 0 0}
+.splab.gt2{font-size:12px;font-weight:600;color:var(--ink)}
 /* compact buttons */
-.big{height:28px;font-size:.84rem;font-weight:600;border-radius:7px;padding:0 20px;justify-self:start;min-width:120px}
-.sec{height:24px;font-size:.76rem;border-radius:6px;padding:0 10px;justify-self:start}
+.big{height:28px;font-size:12px;font-weight:600;border-radius:7px;padding:0 20px;justify-self:start;min-width:120px}
+.sec{height:24px;font-size:12px;border-radius:6px;padding:0 10px;justify-self:start}
 .sec svg{width:14px;height:14px}
-.seg{border-radius:6px}.seg button{height:24px;font-size:.76rem}
+.seg{border-radius:6px}.seg button{height:24px;font-size:12px}
 .sprow{grid-template-columns:auto auto auto;justify-content:start}
 .sprow2{grid-template-columns:auto auto;justify-content:start}.sprow2 .seg3{width:186px}
 </style></head><body>
@@ -194,8 +194,8 @@ h1 .sub{color:#9aa3b0;font-size:13px;line-height:15px;font-weight:500}
     <div class="sep"></div>
     <span class="gt2" data-en="Page numbers">أرقام الصفحات</span>
     <label class="chk"><input type="checkbox" id="numChk" checked> <span data-en="Number the pages after each conversion">ترقيم الصفحات بعد كل تحويل</span></label>
-    <div class="row" id="numRow"><span style="font-size:.82rem" data-en="Numbering starts at slide">يبدأ الترقيم من الشريحة</span><span style="display:flex;gap:6px;align-items:center"><input type="number" min="1" class="num" id="numStart" value="1"><button type="button" class="mini" id="numHere" data-en="Current">الحالية</button></span></div>
-    <div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="mini" id="numAll" data-en="Update page numbers now">تحديث أرقام الصفحات الآن</button><button type="button" class="mini" id="numDel" data-en="Delete page numbers">حذف أرقام الصفحات</button></div>
+    <div class="row" id="numRow"><span style="font-size:12px" data-en="Numbering starts at slide">يبدأ الترقيم من الشريحة</span><span style="display:flex;gap:6px;align-items:center"><input type="number" min="1" class="num" id="numStart" value="1"><button type="button" class="mini" id="numHere" data-en="Current">الحالية</button></span></div>
+    <div style="display:flex;gap:6px;flex-wrap:nowrap"><button type="button" class="mini" id="numAll" data-en="Update numbers now" style="min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">تحديث الأرقام الآن</button><button type="button" class="mini" id="numDel" data-en="Delete numbers" style="min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">حذف الأرقام</button></div>
     <span class="note" data-en="The background, watermark and footer come from the slide layout; the tool leaves them as they are.">الخلفية والعلامة المائية والتذييل تأتي من تخطيط الشريحة (Layout)، والأداة لا تغيّرها.</span>
   </section>
 
@@ -215,7 +215,7 @@ h1 .sub{color:#9aa3b0;font-size:13px;line-height:15px;font-weight:500}
     <div class="row"><span class="gt2" data-en="Tagged parts">الأجزاء المميزة</span><button type="button" class="mini" id="wRefresh" data-en="Refresh">تحديث</button></div>
     <div class="wsum" id="wsum"></div>
     <div id="wwarn" hidden style="display:grid;gap:5px;border:1px solid #e8590c;background:#fff4e6;border-radius:8px;padding:6px 8px">
-      <span id="wwarnT" style="font-size:.78rem;color:#b4541a;font-weight:600"></span>
+      <span id="wwarnT" style="font-size:12px;color:#b4541a;font-weight:600"></span>
       <div class="btnrow"><button type="button" class="mini" id="wMark" data-en="Colour untagged">لوّن غير المميز</button><button type="button" class="mini" id="wUnmark" data-en="Remove colouring">إزالة التلوين</button></div>
     </div>
     <div class="wlist" id="wlist"></div>

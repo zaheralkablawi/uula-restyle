@@ -48,6 +48,7 @@ const LIST = [
   { g: 'إطارات', id: 'mars', name: 'من المريخ', en: 'From Mars', full: 'أسئلة من المريخ' },
   { g: 'إطارات', id: 'cancelled', name: 'محتوى معلّق', en: 'Suspended' },
   { g: 'جداول', id: 'table', name: 'جدول برأس', en: 'Table with header' },
+  { g: 'جداول', id: 'tablePlain', name: 'جدول بلا رأس', en: 'No header' },
   { g: 'جداول', id: 'tableMain', name: 'رأس وعمود رئيسي', en: 'Header + main column', full: 'جدول بعمود رئيسي' },
   { g: 'جداول', id: 'solTable', name: 'جدول الحل', en: 'Answer table', full: 'جدول حل التمارين الموضوعية' },
   { g: 'جداول', id: 'grid', name: 'شبكة بيانية', en: 'Graph grid', full: 'شبكة بيانية فارغة' },
@@ -154,6 +155,7 @@ function spec(id, W) {
       { gap: 0, cells: [txt(U.pX('اكتب المحتوى المعلّق هنا.', { c: 'FFC000' }))] }
     ] };
     case 'table': return { gap: 1, rows: [{ cells: [{ t: 'table', rows: [['العنوان', 'العنوان', 'العنوان'], ['', '', ''], ['', '', ''], ['', '', '']], o: {} }] }] };
+    case 'tablePlain': return { gap: 1, rows: [{ cells: [{ t: 'table', rows: [['', '', ''], ['', '', ''], ['', '', ''], ['', '', '']], o: { plain: true } }] }] };
     case 'tableMain': return { gap: 1, rows: [{ cells: [{ t: 'table', rows: [['العنوان', 'العنوان', 'العمود الرئيسي'], ['', '', 'البند'], ['', '', 'البند'], ['', '', 'البند']], o: { mainCol: true } }] }] };
     case 'solTable': {
       const n = 10;

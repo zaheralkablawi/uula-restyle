@@ -353,7 +353,7 @@ $('numAll').addEventListener('click', async () => {
 
 // ---------- templates ----------
 const SW = { header: '1F71DD', topic: '000000', body: 'FFFFFF', bullets: 'FFFFFF', cols: 'FFFFFF', pill: '1F71DC', qhead: 'FF0000', question: 'FF0000', qa: '1F71DE', answer: '1F71DE', qqr: 'FF0000', mcq: 'FF0000', problem: '00B050', other: 'FBEBD3',
-  note: 'FBEBD3', quote: 'E2F0D9', formula: 'D3E4F5', activity: 'F1F1F1', mars: 'F1F1F1', cancelled: 'FFC000', table: 'CBD0D7', tablePlain: 'F1F1F1', tableMain: 'DAE0E9', solTable: 'DAE0E9', grid: 'D3D8E0', practice: 'EBE6FE' };
+  note: 'FBEBD3', quote: 'E2F0D9', formula: 'D3E4F5', activity: 'F1F1F1', mars: 'F1F1F1', cancelled: 'FFC000', table: 'CAD0D8', tableMain: 'DAE0E9', solTable: 'DAE0E9', grid: 'D3D8E0', practice: 'EBE6FE' };
 // frame buttons wear the frame's own colours, as it looks in the booklet
 const TINT = { note: ['FBEBD3', 'E9C79A'], quote: ['E2F0D9', '2AB672'], def: ['E2F0D9', '2AB672'], formula: ['D3E4F5', '9DC3E6'], other: ['FBEBD3', 'E9C79A'],
   activity: ['F1F1F1', 'C9CDD2'], mars: ['F1F1F1', 'C9CDD2'], cancelled: ['FFFFFF', 'FFC000'], practice: ['F2F2F2', 'C9BFF5'] };
@@ -397,9 +397,9 @@ function iconHtml(id, col) {
     case 'exHead': return '<i class="ic"><svg viewBox="0 0 16 14" width="16" height="14"><path d="M9.5 3.5H1M7 7H1" stroke="#FF0000" stroke-width="1.4" stroke-linecap="round"/><rect x="11" y="1" width="4.5" height="5.5" rx=".8" fill="#1F71DE"/><rect x="11.9" y="1.9" width="2.7" height="2.7" fill="#fff"/></svg></i>';
     case 'cols2': return '<i class="ic"><svg viewBox="0 0 14 12" width="14" height="12"><path d="M7 .5v11" stroke="#4472C4" stroke-width="1.1"/><path d="M13 2h-4.5M13 5h-4.5M13 8h-3M5 2H1M5 5H1M5 8H2.5" stroke="#8C8C8C" stroke-width=".9"/><circle cx="13" cy="2" r=".9" fill="#FF0000"/><circle cx="5.5" cy="2" r=".9" fill="#FF0000"/></svg></i>';
     case 'suspNote': return '<i class="ic"><svg viewBox="0 0 14 12" width="14" height="12"><path d="M13 2H3" stroke="#FF0000" stroke-width="1.4" stroke-linecap="round"/><rect x=".5" y="5" width="13" height="6.5" fill="#fff" stroke="#9aa3ad"/><rect x="10" y="5" width="3.5" height="6.5" fill="#DAE0E9"/><path d="M.5 8.2h13" stroke="#9aa3ad" stroke-width=".6"/></svg></i>';
-    case 'match': return '<i class="ic"><svg viewBox="0 0 14 12" width="14" height="12"><rect x=".5" y=".5" width="13" height="11" fill="#fff" stroke="#9aa3ad"/><rect x=".5" y=".5" width="13" height="3" fill="#CBD0D7"/><rect x="4" y="6.1" width="9.5" height="2.6" fill="#F1F1F1"/><path d="M4 .5v11M4 6.1h9.5M4 8.7h9.5" stroke="#9aa3ad" stroke-width=".6"/><path d="M12.5 4.8h-3M12.5 7.4h-3M12.5 10.1h-3" stroke="#FF0000" stroke-width=".8"/></svg></i>';
-    case 'table': return tbl('CBD0D7');
-    case 'tableMain': return tbl('CBD0D7', 'DAE0E9');
+    case 'match': return '<i class="ic"><svg viewBox="0 0 14 12" width="14" height="12"><rect x=".5" y=".5" width="13" height="11" fill="#fff" stroke="#9aa3ad"/><rect x=".5" y=".5" width="13" height="3" fill="#CAD0D8"/><rect x="4" y="6.1" width="9.5" height="2.6" fill="#F1F1F1"/><path d="M4 .5v11M4 6.1h9.5M4 8.7h9.5" stroke="#9aa3ad" stroke-width=".6"/><path d="M12.5 4.8h-3M12.5 7.4h-3M12.5 10.1h-3" stroke="#FF0000" stroke-width=".8"/></svg></i>';
+    case 'table': return tbl('CAD0D8');
+    case 'tableMain': return tbl('CAD0D8', 'DAE0E9');
     case 'tablePlain': return tbl(null);
     case 'solTable': return tbl('F1F1F1', 'DAE0E9');
     case 'tfTable': return '<i class="ic"><svg viewBox="0 0 14 12" width="14" height="12"><rect x=".5" y=".5" width="13" height="11" fill="#fff" stroke="#9aa3ad"/><rect x=".5" y=".5" width="13" height="3.7" fill="#F1F1F1"/><rect x=".5" y="7.8" width="13" height="3.7" fill="#F1F1F1"/><path d="M.5 4.2h13M.5 7.8h13M3 .5v11M5.5 .5v11" stroke="#9aa3ad" stroke-width=".6"/><path d="M12.4 2.3h-5M12.4 6h-5M12.4 9.7h-5" stroke="#FF0000" stroke-width=".9"/></svg></i>';
@@ -610,7 +610,7 @@ const ROLES = [
   { g: 'أسئلة', ge: 'Questions', items: [['qhead', 'عنوان الأسئلة', 'FF0000'], ['question', 'نص السؤال', 'FF0000'], ['choice', 'خيارات السؤال', 'FFFFFF']] },
   { g: 'الحلول', ge: 'Solutions', items: [['answer', 'حل السؤال', '1F71DE'], ['correct', 'الخيار الصحيح', '2070DF']] },
   { g: 'إطارات حول المحدد', ge: 'Frames around the selection', items: [['note', 'ملاحظة', 'FBEBD3'], ['quote', 'نص مقتطف', 'E2F0D9'], ['def', 'تعريف', 'E2F0D9'], ['formula', 'قوانين', 'D3E4F5'], ['other', 'صيغة أخرى', 'FBEBD3'], ['activity', 'نشاط', 'F1F1F1'], ['mars', 'من المريخ', 'F1F1F1'], ['cancelled', 'معلّق', 'FFFFFF']] },
-  { g: 'تنسيق جدول محدد', ge: 'Selected table', items: [['table', 'جدول برأس', 'CBD0D7'], ['tableMain', 'رأس وعمود رئيسي', 'DAE0E9'], ['tablePlain', 'جدول بلا رأس', 'F1F1F1']] }
+  { g: 'تنسيق جدول محدد', ge: 'Selected table', items: [['table', 'جدول برأس', 'CAD0D8'], ['tableMain', 'رأس وعمود رئيسي', 'DAE0E9'], ['tablePlain', 'جدول بلا رأس', 'F1F1F1']] }
 ];
 // the same buttons beside «Hide solutions» only mark: the colour stays as it is (colours are set in «Format»)
 const SOL_TIP = {
@@ -1166,9 +1166,9 @@ const MERGED = [
     { id: 'mars', ar: 'من المريخ', en: 'From Mars', role: 'mars', tpl: 'mars' },
     { id: 'cancelled', ar: 'معلّق', en: 'Suspended', role: 'cancelled', tpl: 'cancelled' }] },
   { g: 'جداول', ge: 'Tables', items: [
-    { id: 'table', ar: 'جدول برأس', en: 'Table with header', col: 'CBD0D7', role: 'table', tpl: 'table' },
+    { id: 'table', ar: 'جدول برأس', en: 'Table with header', col: 'CAD0D8', role: 'table', tpl: 'table' },
     { id: 'tableMain', ar: 'رأس وعمود رئيسي', en: 'Header + main column', col: 'DAE0E9', role: 'tableMain', tpl: 'tableMain' },
-    { id: 'tablePlain', ar: 'جدول بلا رأس', en: 'No header', col: 'F1F1F1', role: 'tablePlain', tpl: 'tablePlain' },
+    { id: 'tablePlain', ar: 'جدول بلا رأس', en: 'No header', col: 'F1F1F1', role: 'tablePlain' },
     // («جدول الحل» moved to the «موضوعي» row by Zaher 2026-12-15)
     { id: 'grid', ar: 'شبكة بيانية', en: 'Graph grid', col: 'D3D8E0', tpl: 'grid' }] },
   { g: 'نهاية الدرس', ge: 'End of lesson', items: [

@@ -280,7 +280,7 @@ const REL_LINK = 'http://schemas.openxmlformats.org/officeDocument/2006/relation
 const C = {
   chapter: 'A6A6A6', lesson: '1F71DD', topic: '000000', body: '000000', qhead: 'FF0000', q: 'FF0000',
   answer: '1F71DE', answerOk: '2070DF', givens: '00B050', formula: 'FE00FE', otherform: 'C45A11',
-  pill: '1F71DC', grid: 'D9D9D9', head: 'CBD0D7', mainCol: 'DAE0E9', alt: 'F1F1F1'
+  pill: '1F71DC', grid: 'D9D9D9', head: 'CAD0D8', mainCol: 'DAE0E9', alt: 'F1F1F1'
 };
 const STY = {
   chapter: { sz: 1100, b: 1, c: C.chapter },
@@ -1083,16 +1083,12 @@ function styleTable(it, ctx, W) {
   // a header row has short labels; a table of statements (true / false, sentences) has none
   const headRow = opt.head === false ? false : opt.head === true ? rows.length > 1
     : rows.length > 1 && kids(rows[0], 'tc', 'a').every(tc => cellText(tc).length <= 25 && !/[.؟?]\s*$/.test(cellText(tc)));
-  // the main column is on the reading side: the right one in an Arabic table (the first cell of an rtl table), else the left one
-  const nCols = grid.length, tblRtl = tblPr && tblPr.getAttribute('rtl') === '1', arTbl = AR.test(textOf(tbl));
-  const mainIdx = arTbl === tblRtl ? 0 : nCols - 1;
   rows.forEach((tr, ri) => {
     tr.setAttribute('h', '255600');
     kids(tr, 'tc', 'a').forEach((tc, ci) => {
       const txt = cellText(tc);
       const head = headRow && ri === 0;
-      // as the objective tables (Zaher 2026-12-15): header CBD0D7 bold, then white / F1F1F1; without a header the first row is F1F1F1
-      let fill = head ? C.head : (ri % 2 ? 'FFFFFF' : C.alt), bold = head;
+      let fill = head ? C.head : ((ri + (headRow ? 0 : 1)) % 2 ? 'FFFFFF' : C.alt), bold = head;
       if (sol) {
         const ansRow = ri > 0;
         const solCol = kids(tr, 'tc', 'a').findIndex(x => /^(الحل|الإجابة|الاجابة|السؤال)$/.test(cellText(x)));
@@ -1108,7 +1104,7 @@ function styleTable(it, ctx, W) {
           }
           tc.setAttribute('data-ur-sol', '1');
         }
-      } else if (firstColHead && ci === mainIdx && ri > 0) { fill = C.mainCol; bold = true; }
+      } else if (firstColHead && ci === 0 && ri > 0) { fill = C.mainCol; bold = true; }
       let tcPr = kid(tc, 'tcPr', 'a');
       if (tcPr) tc.removeChild(tcPr);
       tcPr = frag(doc, '<a:tcPr ' + (sol ? '' : 'marL="72000" marR="72000" ') + 'marT="0" marB="0" anchor="ctr">'
@@ -1212,7 +1208,7 @@ function tableX(rows, W, o) {
     + '<a:solidFill><a:srgbClr val="' + fill + '"/></a:solidFill></a:tcPr></a:tc>';
   const trs = rows.map((r, ri) => '<a:tr h="255600">' + r.map((t, ci) => {
     if (o.sol) return ci === n - 1 ? cell(t, C.mainCol, 1) : cell(t, ri === 0 ? C.alt : 'FFFFFF', 0, ri === 0 ? '000000' : C.answer);
-    if (ri === 0 && !o.plain) return cell(t, C.head, 1);
+    if (ri === 0) return cell(t, C.head, 1);
     if (o.mainCol && ci === n - 1) return cell(t, C.mainCol, 1);
     return cell(t, ri % 2 ? 'FFFFFF' : C.alt, 0);
   }).join('') + '</a:tr>').join('');
@@ -2774,7 +2770,6 @@ const LIST = [
   { g: 'إطارات', id: 'mars', name: 'من المريخ', en: 'From Mars', full: 'أسئلة من المريخ' },
   { g: 'إطارات', id: 'cancelled', name: 'محتوى معلّق', en: 'Suspended' },
   { g: 'جداول', id: 'table', name: 'جدول برأس', en: 'Table with header' },
-  { g: 'جداول', id: 'tablePlain', name: 'جدول بلا رأس', en: 'No header' },
   { g: 'جداول', id: 'tableMain', name: 'رأس وعمود رئيسي', en: 'Header + main column', full: 'جدول بعمود رئيسي' },
   { g: 'جداول', id: 'solTable', name: 'جدول الحل', en: 'Answer table', full: 'جدول حل التمارين الموضوعية' },
   { g: 'جداول', id: 'grid', name: 'شبكة بيانية', en: 'Graph grid', full: 'شبكة بيانية فارغة' },
@@ -2881,7 +2876,6 @@ function spec(id, W) {
       { gap: 0, cells: [txt(U.pX('اكتب المحتوى المعلّق هنا.', { c: 'FFC000' }))] }
     ] };
     case 'table': return { gap: 1, rows: [{ cells: [{ t: 'table', rows: [['العنوان', 'العنوان', 'العنوان'], ['', '', ''], ['', '', ''], ['', '', '']], o: {} }] }] };
-    case 'tablePlain': return { gap: 1, rows: [{ cells: [{ t: 'table', rows: [['', '', ''], ['', '', ''], ['', '', ''], ['', '', '']], o: { plain: true } }] }] };
     case 'tableMain': return { gap: 1, rows: [{ cells: [{ t: 'table', rows: [['العنوان', 'العنوان', 'العمود الرئيسي'], ['', '', 'البند'], ['', '', 'البند'], ['', '', 'البند']], o: { mainCol: true } }] }] };
     case 'solTable': {
       const n = 10;
@@ -3334,12 +3328,12 @@ function pendTable(W, y, paras) {
 }
 
 // a matching table «اختر من القائمة (2) ما يناسب كل تمرين في القائمة (1)», as the booklet (MA12S2 2026-12):
-// header row CBD0D7 bold «(2)» (narrow, 24%) and «(1)»; the exercises of list (1) numbered in red, one per row
+// header row CAD0D8 bold «(2)» (narrow, 24%) and «(1)»; the exercises of list (1) numbered in red, one per row
 // (white / F1F1F1 / white …); the answers of list (2) in one merged cell beside them, one under another
 const MATCH_W = 0.2415, MATCH_HEAD = 339291;
 function matchTable(W, y, st) {
   const X = st.x0 != null ? st.x0 : M, CW = st.cw || W - 2 * M, ws = widths(CW, st.rtl ? [MATCH_W, 1 - MATCH_W] : [1 - MATCH_W, MATCH_W]);
-  const head = [tcX(ctrP('(2)', true).replace('<a:rPr lang="ar-KW" sz="1100" b="0"', '<a:rPr lang="ar-KW" sz="1100" b="1"'), 'CBD0D7'), tcX(ctrP('(1)', true).replace('<a:rPr lang="ar-KW" sz="1100" b="0"', '<a:rPr lang="ar-KW" sz="1100" b="1"'), 'CBD0D7')];
+  const head = [tcX(ctrP('(2)', true).replace('<a:rPr lang="ar-KW" sz="1100" b="0"', '<a:rPr lang="ar-KW" sz="1100" b="1"'), 'CAD0D8'), tcX(ctrP('(1)', true).replace('<a:rPr lang="ar-KW" sz="1100" b="0"', '<a:rPr lang="ar-KW" sz="1100" b="1"'), 'CAD0D8')];
   let trs = '<a:tr h="' + MATCH_HEAD + '">' + (st.rtl ? head.join('') : head.reverse().join('')) + '</a:tr>';
   const n = st.items.length;
   const optP = st.optParas ? st.optParas.join('') : st.opts.map((t, k) => '<a:p><a:pPr marL="0" indent="0" algn="ctr" rtl="' + (st.rtl ? 1 : 0) + '">' + SPC + '<a:buNone/></a:pPr>' + runX((st.ar ? ARL[k] + ') ' : CIRL[k] + ' ') + t, st.rtl) + endX(st.rtl) + '</a:p>').join('');
@@ -5473,7 +5467,7 @@ $('numAll').addEventListener('click', async () => {
 
 // ---------- templates ----------
 const SW = { header: '1F71DD', topic: '000000', body: 'FFFFFF', bullets: 'FFFFFF', cols: 'FFFFFF', pill: '1F71DC', qhead: 'FF0000', question: 'FF0000', qa: '1F71DE', answer: '1F71DE', qqr: 'FF0000', mcq: 'FF0000', problem: '00B050', other: 'FBEBD3',
-  note: 'FBEBD3', quote: 'E2F0D9', formula: 'D3E4F5', activity: 'F1F1F1', mars: 'F1F1F1', cancelled: 'FFC000', table: 'CBD0D7', tablePlain: 'F1F1F1', tableMain: 'DAE0E9', solTable: 'DAE0E9', grid: 'D3D8E0', practice: 'EBE6FE' };
+  note: 'FBEBD3', quote: 'E2F0D9', formula: 'D3E4F5', activity: 'F1F1F1', mars: 'F1F1F1', cancelled: 'FFC000', table: 'CAD0D8', tableMain: 'DAE0E9', solTable: 'DAE0E9', grid: 'D3D8E0', practice: 'EBE6FE' };
 // frame buttons wear the frame's own colours, as it looks in the booklet
 const TINT = { note: ['FBEBD3', 'E9C79A'], quote: ['E2F0D9', '2AB672'], def: ['E2F0D9', '2AB672'], formula: ['D3E4F5', '9DC3E6'], other: ['FBEBD3', 'E9C79A'],
   activity: ['F1F1F1', 'C9CDD2'], mars: ['F1F1F1', 'C9CDD2'], cancelled: ['FFFFFF', 'FFC000'], practice: ['F2F2F2', 'C9BFF5'] };
@@ -5517,9 +5511,9 @@ function iconHtml(id, col) {
     case 'exHead': return '<i class="ic"><svg viewBox="0 0 16 14" width="16" height="14"><path d="M9.5 3.5H1M7 7H1" stroke="#FF0000" stroke-width="1.4" stroke-linecap="round"/><rect x="11" y="1" width="4.5" height="5.5" rx=".8" fill="#1F71DE"/><rect x="11.9" y="1.9" width="2.7" height="2.7" fill="#fff"/></svg></i>';
     case 'cols2': return '<i class="ic"><svg viewBox="0 0 14 12" width="14" height="12"><path d="M7 .5v11" stroke="#4472C4" stroke-width="1.1"/><path d="M13 2h-4.5M13 5h-4.5M13 8h-3M5 2H1M5 5H1M5 8H2.5" stroke="#8C8C8C" stroke-width=".9"/><circle cx="13" cy="2" r=".9" fill="#FF0000"/><circle cx="5.5" cy="2" r=".9" fill="#FF0000"/></svg></i>';
     case 'suspNote': return '<i class="ic"><svg viewBox="0 0 14 12" width="14" height="12"><path d="M13 2H3" stroke="#FF0000" stroke-width="1.4" stroke-linecap="round"/><rect x=".5" y="5" width="13" height="6.5" fill="#fff" stroke="#9aa3ad"/><rect x="10" y="5" width="3.5" height="6.5" fill="#DAE0E9"/><path d="M.5 8.2h13" stroke="#9aa3ad" stroke-width=".6"/></svg></i>';
-    case 'match': return '<i class="ic"><svg viewBox="0 0 14 12" width="14" height="12"><rect x=".5" y=".5" width="13" height="11" fill="#fff" stroke="#9aa3ad"/><rect x=".5" y=".5" width="13" height="3" fill="#CBD0D7"/><rect x="4" y="6.1" width="9.5" height="2.6" fill="#F1F1F1"/><path d="M4 .5v11M4 6.1h9.5M4 8.7h9.5" stroke="#9aa3ad" stroke-width=".6"/><path d="M12.5 4.8h-3M12.5 7.4h-3M12.5 10.1h-3" stroke="#FF0000" stroke-width=".8"/></svg></i>';
-    case 'table': return tbl('CBD0D7');
-    case 'tableMain': return tbl('CBD0D7', 'DAE0E9');
+    case 'match': return '<i class="ic"><svg viewBox="0 0 14 12" width="14" height="12"><rect x=".5" y=".5" width="13" height="11" fill="#fff" stroke="#9aa3ad"/><rect x=".5" y=".5" width="13" height="3" fill="#CAD0D8"/><rect x="4" y="6.1" width="9.5" height="2.6" fill="#F1F1F1"/><path d="M4 .5v11M4 6.1h9.5M4 8.7h9.5" stroke="#9aa3ad" stroke-width=".6"/><path d="M12.5 4.8h-3M12.5 7.4h-3M12.5 10.1h-3" stroke="#FF0000" stroke-width=".8"/></svg></i>';
+    case 'table': return tbl('CAD0D8');
+    case 'tableMain': return tbl('CAD0D8', 'DAE0E9');
     case 'tablePlain': return tbl(null);
     case 'solTable': return tbl('F1F1F1', 'DAE0E9');
     case 'tfTable': return '<i class="ic"><svg viewBox="0 0 14 12" width="14" height="12"><rect x=".5" y=".5" width="13" height="11" fill="#fff" stroke="#9aa3ad"/><rect x=".5" y=".5" width="13" height="3.7" fill="#F1F1F1"/><rect x=".5" y="7.8" width="13" height="3.7" fill="#F1F1F1"/><path d="M.5 4.2h13M.5 7.8h13M3 .5v11M5.5 .5v11" stroke="#9aa3ad" stroke-width=".6"/><path d="M12.4 2.3h-5M12.4 6h-5M12.4 9.7h-5" stroke="#FF0000" stroke-width=".9"/></svg></i>';
@@ -5730,7 +5724,7 @@ const ROLES = [
   { g: 'أسئلة', ge: 'Questions', items: [['qhead', 'عنوان الأسئلة', 'FF0000'], ['question', 'نص السؤال', 'FF0000'], ['choice', 'خيارات السؤال', 'FFFFFF']] },
   { g: 'الحلول', ge: 'Solutions', items: [['answer', 'حل السؤال', '1F71DE'], ['correct', 'الخيار الصحيح', '2070DF']] },
   { g: 'إطارات حول المحدد', ge: 'Frames around the selection', items: [['note', 'ملاحظة', 'FBEBD3'], ['quote', 'نص مقتطف', 'E2F0D9'], ['def', 'تعريف', 'E2F0D9'], ['formula', 'قوانين', 'D3E4F5'], ['other', 'صيغة أخرى', 'FBEBD3'], ['activity', 'نشاط', 'F1F1F1'], ['mars', 'من المريخ', 'F1F1F1'], ['cancelled', 'معلّق', 'FFFFFF']] },
-  { g: 'تنسيق جدول محدد', ge: 'Selected table', items: [['table', 'جدول برأس', 'CBD0D7'], ['tableMain', 'رأس وعمود رئيسي', 'DAE0E9'], ['tablePlain', 'جدول بلا رأس', 'F1F1F1']] }
+  { g: 'تنسيق جدول محدد', ge: 'Selected table', items: [['table', 'جدول برأس', 'CAD0D8'], ['tableMain', 'رأس وعمود رئيسي', 'DAE0E9'], ['tablePlain', 'جدول بلا رأس', 'F1F1F1']] }
 ];
 // the same buttons beside «Hide solutions» only mark: the colour stays as it is (colours are set in «Format»)
 const SOL_TIP = {
@@ -6286,9 +6280,9 @@ const MERGED = [
     { id: 'mars', ar: 'من المريخ', en: 'From Mars', role: 'mars', tpl: 'mars' },
     { id: 'cancelled', ar: 'معلّق', en: 'Suspended', role: 'cancelled', tpl: 'cancelled' }] },
   { g: 'جداول', ge: 'Tables', items: [
-    { id: 'table', ar: 'جدول برأس', en: 'Table with header', col: 'CBD0D7', role: 'table', tpl: 'table' },
+    { id: 'table', ar: 'جدول برأس', en: 'Table with header', col: 'CAD0D8', role: 'table', tpl: 'table' },
     { id: 'tableMain', ar: 'رأس وعمود رئيسي', en: 'Header + main column', col: 'DAE0E9', role: 'tableMain', tpl: 'tableMain' },
-    { id: 'tablePlain', ar: 'جدول بلا رأس', en: 'No header', col: 'F1F1F1', role: 'tablePlain', tpl: 'tablePlain' },
+    { id: 'tablePlain', ar: 'جدول بلا رأس', en: 'No header', col: 'F1F1F1', role: 'tablePlain' },
     // («جدول الحل» moved to the «موضوعي» row by Zaher 2026-12-15)
     { id: 'grid', ar: 'شبكة بيانية', en: 'Graph grid', col: 'D3D8E0', tpl: 'grid' }] },
   { g: 'نهاية الدرس', ge: 'End of lesson', items: [

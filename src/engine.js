@@ -31,7 +31,7 @@ const REL_LINK = 'http://schemas.openxmlformats.org/officeDocument/2006/relation
 const C = {
   chapter: 'A6A6A6', lesson: '1F71DD', topic: '000000', body: '000000', qhead: 'FF0000', q: 'FF0000',
   answer: '1F71DE', answerOk: '2070DF', givens: '00B050', formula: 'FE00FE', otherform: 'C45A11',
-  pill: '1F71DC', grid: 'D9D9D9', head: 'CBD0D7', mainCol: 'DAE0E9', alt: 'F1F1F1'
+  pill: '1F71DC', grid: 'D9D9D9', head: 'CAD0D8', mainCol: 'DAE0E9', alt: 'F1F1F1'
 };
 const STY = {
   chapter: { sz: 1100, b: 1, c: C.chapter },
@@ -834,16 +834,12 @@ function styleTable(it, ctx, W) {
   // a header row has short labels; a table of statements (true / false, sentences) has none
   const headRow = opt.head === false ? false : opt.head === true ? rows.length > 1
     : rows.length > 1 && kids(rows[0], 'tc', 'a').every(tc => cellText(tc).length <= 25 && !/[.؟?]\s*$/.test(cellText(tc)));
-  // the main column is on the reading side: the right one in an Arabic table (the first cell of an rtl table), else the left one
-  const nCols = grid.length, tblRtl = tblPr && tblPr.getAttribute('rtl') === '1', arTbl = AR.test(textOf(tbl));
-  const mainIdx = arTbl === tblRtl ? 0 : nCols - 1;
   rows.forEach((tr, ri) => {
     tr.setAttribute('h', '255600');
     kids(tr, 'tc', 'a').forEach((tc, ci) => {
       const txt = cellText(tc);
       const head = headRow && ri === 0;
-      // as the objective tables (Zaher 2026-12-15): header CBD0D7 bold, then white / F1F1F1; without a header the first row is F1F1F1
-      let fill = head ? C.head : (ri % 2 ? 'FFFFFF' : C.alt), bold = head;
+      let fill = head ? C.head : ((ri + (headRow ? 0 : 1)) % 2 ? 'FFFFFF' : C.alt), bold = head;
       if (sol) {
         const ansRow = ri > 0;
         const solCol = kids(tr, 'tc', 'a').findIndex(x => /^(الحل|الإجابة|الاجابة|السؤال)$/.test(cellText(x)));
@@ -859,7 +855,7 @@ function styleTable(it, ctx, W) {
           }
           tc.setAttribute('data-ur-sol', '1');
         }
-      } else if (firstColHead && ci === mainIdx && ri > 0) { fill = C.mainCol; bold = true; }
+      } else if (firstColHead && ci === 0 && ri > 0) { fill = C.mainCol; bold = true; }
       let tcPr = kid(tc, 'tcPr', 'a');
       if (tcPr) tc.removeChild(tcPr);
       tcPr = frag(doc, '<a:tcPr ' + (sol ? '' : 'marL="72000" marR="72000" ') + 'marT="0" marB="0" anchor="ctr">'
@@ -963,7 +959,7 @@ function tableX(rows, W, o) {
     + '<a:solidFill><a:srgbClr val="' + fill + '"/></a:solidFill></a:tcPr></a:tc>';
   const trs = rows.map((r, ri) => '<a:tr h="255600">' + r.map((t, ci) => {
     if (o.sol) return ci === n - 1 ? cell(t, C.mainCol, 1) : cell(t, ri === 0 ? C.alt : 'FFFFFF', 0, ri === 0 ? '000000' : C.answer);
-    if (ri === 0 && !o.plain) return cell(t, C.head, 1);
+    if (ri === 0) return cell(t, C.head, 1);
     if (o.mainCol && ci === n - 1) return cell(t, C.mainCol, 1);
     return cell(t, ri % 2 ? 'FFFFFF' : C.alt, 0);
   }).join('') + '</a:tr>').join('');

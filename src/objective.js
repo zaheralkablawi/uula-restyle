@@ -158,12 +158,12 @@ function pendTable(W, y, paras) {
 }
 
 // a matching table «اختر من القائمة (2) ما يناسب كل تمرين في القائمة (1)», as the booklet (MA12S2 2026-12):
-// header row CBD0D7 bold «(2)» (narrow, 24%) and «(1)»; the exercises of list (1) numbered in red, one per row
+// header row CAD0D8 bold «(2)» (narrow, 24%) and «(1)»; the exercises of list (1) numbered in red, one per row
 // (white / F1F1F1 / white …); the answers of list (2) in one merged cell beside them, one under another
 const MATCH_W = 0.2415, MATCH_HEAD = 339291;
 function matchTable(W, y, st) {
   const X = st.x0 != null ? st.x0 : M, CW = st.cw || W - 2 * M, ws = widths(CW, st.rtl ? [MATCH_W, 1 - MATCH_W] : [1 - MATCH_W, MATCH_W]);
-  const head = [tcX(ctrP('(2)', true).replace('<a:rPr lang="ar-KW" sz="1100" b="0"', '<a:rPr lang="ar-KW" sz="1100" b="1"'), 'CBD0D7'), tcX(ctrP('(1)', true).replace('<a:rPr lang="ar-KW" sz="1100" b="0"', '<a:rPr lang="ar-KW" sz="1100" b="1"'), 'CBD0D7')];
+  const head = [tcX(ctrP('(2)', true).replace('<a:rPr lang="ar-KW" sz="1100" b="0"', '<a:rPr lang="ar-KW" sz="1100" b="1"'), 'CAD0D8'), tcX(ctrP('(1)', true).replace('<a:rPr lang="ar-KW" sz="1100" b="0"', '<a:rPr lang="ar-KW" sz="1100" b="1"'), 'CAD0D8')];
   let trs = '<a:tr h="' + MATCH_HEAD + '">' + (st.rtl ? head.join('') : head.reverse().join('')) + '</a:tr>';
   const n = st.items.length;
   const optP = st.optParas ? st.optParas.join('') : st.opts.map((t, k) => '<a:p><a:pPr marL="0" indent="0" algn="ctr" rtl="' + (st.rtl ? 1 : 0) + '">' + SPC + '<a:buNone/></a:pPr>' + runX((st.ar ? ARL[k] + ') ' : CIRL[k] + ' ') + t, st.rtl) + endX(st.rtl) + '</a:p>').join('');

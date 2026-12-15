@@ -2009,13 +2009,14 @@ async function spacingRun(kind) {
     for (let k = 0; k < ids.length; k++) {
       prog(k / ids.length); say(L('تنسيق المسافات ', 'Spacing ') + (k + 1) + L(' من ', ' of ') + ids.length + '…');
       try {
-        if (kind === 'v') { const r = await spaceSlide(ids[k], sel); if (r.status === 'big') over.push(ids[k]); }
+        if (kind === 'hv') await alignSlide(ids[k], hMode, scope === 'cur');
+        if (kind === 'v' || kind === 'hv') { const r = await spaceSlide(ids[k], sel); if (r.status === 'big') over.push(ids[k]); }
         else if (kind === 'd') { const r = await distributeSlide(ids[k], sel); if (r.status === 'big') over.push(ids[k]); else if (r.status !== 'ok') skipped.push({ id: ids[k], why: r.status }); else spread.push(r.pts); }
         else await alignSlide(ids[k], hMode, scope === 'cur');
       } catch (e) { line('err', '✗ ' + esc(errText(e))); }
     }
     prog(null);
-    const BIG = L('كمية المحتوى أكبر من حجم الشريحة، فلم يتحرك شيء', 'There is more content than the slide can hold, so nothing moved');
+    const BIG = kind === 'hv' ? L('كمية المحتوى أكبر من حجم الشريحة، فلم يتحرك شيء رأسيًا', 'There is more content than the slide can hold, so nothing moved vertically') : L('كمية المحتوى أكبر من حجم الشريحة، فلم يتحرك شيء', 'There is more content than the slide can hold, so nothing moved');
     if (over.length && ids.length > 1) { const all = await allIds(); line('warn', '• ' + BIG + ': ' + slideLinks(over, i => all.indexOf(i) + 1)); }
     if (over.length && over.length === ids.length) { say(BIG + '.'); return; }
     if (kind === 'd') {
@@ -2028,7 +2029,7 @@ async function spacingRun(kind) {
   } catch (e) { prog(null); say(L('حدث خطأ: ', 'Error: ') + errText(e)); }
   finally { busy = false; lock(); }
 }
-$('spV').addEventListener('click', () => spacingRun('v'));
+$('spV').addEventListener('click', () => spacingRun('hv')); // Zaher 2026-12-15: one button, ↔ then ↕
 $('spH').addEventListener('click', () => spacingRun('h'));
 $('spD').addEventListener('click', () => spacingRun('d'));
 

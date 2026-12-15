@@ -1823,9 +1823,15 @@ function align0(rects, W, mode, only) {
   };
   if (mode === 'auto') {
     // each object goes to the margin it is closer to (right for Arabic when equal)
-    for (const o of items) {
-      const RR = rightOf(o), LL = leftOf(o), dl = o.x - LL, dr = RR - (o.x + o.w);
-      place(o, dr <= dl ? RR - o.w : LL);
+    // a few passes: an object blocked by one that moves later gets its place in the next pass, so a second press moves nothing (2026-12-15)
+    for (let pass = 0; pass < 4; pass++) {
+      const n0 = Object.keys(out).length;
+      for (const o of items) {
+        if (out[o.key]) continue;
+        const RR = rightOf(o), LL = leftOf(o), dl = o.x - LL, dr = RR - (o.x + o.w);
+        place(o, dr <= dl ? RR - o.w : LL);
+      }
+      if (Object.keys(out).length === n0) break;
     }
     return out;
   }

@@ -1140,11 +1140,11 @@ const MERGED = [
   // one card for questions: the general ones, then written (essay) questions with their solution,
   // then multiple choice with the correct choice and the direction of the options
   { g: 'أسئلة', ge: 'Questions', rows: [
-    { items: [
-      { id: 'qhead', ar: 'عنوان الأسئلة', en: 'Questions heading', col: 'FF0000', role: 'qhead', tpl: 'qhead' },
-      { id: 'question', ar: 'سؤال', en: 'Question', col: 'FF0000', role: 'question', tpl: 'question' }] },
     // («عنوان مثال» and «عمودان بفاصل» removed by Zaher 2026-12-11; their templates stay in templates.js)
+    // the general row and «مقالي» are one row of 4 (Zaher 2026-12-15)
     { label: 'مقالي', le: 'Essay', items: [
+      { id: 'qhead', ar: 'عنوان الأسئلة', en: 'Questions heading', col: 'FF0000', role: 'qhead', tpl: 'qhead' },
+      { id: 'question', ar: 'سؤال', en: 'Question', col: 'FF0000', role: 'question', tpl: 'question' },
       { id: 'problem', ar: 'مسألة', en: 'Problem', col: '00B050', tpl: 'problem' },
       // («سؤال مع QR» removed by Zaher 2026-12-15; its template qqr stays in templates.js)
       { id: 'answer', ar: 'حل السؤال', en: 'Solution', col: '1F71DE', role: 'answer', tpl: 'answer' }] },

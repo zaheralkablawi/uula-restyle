@@ -128,7 +128,8 @@ async function practiceKeys(ctx, items, W) {
   const inside = (o, b) => { const cx = o.left + o.width / 2, cy = o.top + o.height / 2; return cx >= b.left && cx <= b.left + b.width && cy >= b.top && cy <= b.top + b.height; };
   for (const b of wide) {
     const B = items[b];
-    const kids = items.map((o, k) => k).filter(k => k !== b && inside(items[k], B) && items[k].width < B.width * 0.95);
+    // the thin full-width bar at its bottom is part of it too (it was left out, and ↕ moved it off the banner, 2026-12-15)
+    const kids = items.map((o, k) => k).filter(k => k !== b && inside(items[k], B) && (items[k].width < B.width * 0.95 || items[k].height < B.height * 0.3));
     if (!/Practice/i.test(B.name || '') && !kids.some(k => /تـ*د+ـ*ر+ـ*ب/.test(txt(k)))) continue;
     out.add(b); kids.forEach(k => out.add(k));
   }
@@ -1808,9 +1809,13 @@ function objGaps(list, mv) {
   if (!live.some(o => o.r.okind)) return;
   const bands = [];
   for (const o of live) { const b = bands[bands.length - 1]; if (b && o.y < b.bot - 0.5 * PT) { b.items.push(o); b.bot = Math.max(b.bot, o.y + o.h); } else bands.push({ items: [o], bot: o.y + o.h }); }
+  // a band counts as a table / instruction line only when that is its edge: a table inside a tall writing box (or with
+  // a drawing above it) is not a table → table gap, else the whole band jumped onto what is above it (2026-12-15)
   const info = b => { const ins = b.items.filter(o => o.r.okind === 'ins'), tb = b.items.filter(o => o.r.okind === 'tbl');
-    if (ins.length) return { k: 'ins', top: Math.min(...ins.map(o => o.y)) };
-    if (tb.length) return { k: 'tbl', top: Math.min(...tb.map(o => o.y)), bot: Math.max(...tb.map(o => o.y + o.h)) };
+    const btop = Math.min(...b.items.map(o => o.y)), bbot = Math.max(...b.items.map(o => o.y + o.h));
+    if (ins.length) { const t = Math.min(...ins.map(o => o.y)); return t <= btop + PT ? { k: 'ins', top: t, bot: bbot } : { k: '' }; }
+    if (tb.length) { const t = Math.min(...tb.map(o => o.y)), bt = Math.max(...tb.map(o => o.y + o.h));
+      return { k: 'tbl', top: t, bot: bt, topOk: t <= btop + PT, botOk: bt >= bbot - PT }; }
     return { k: '' }; };
   let shift = 0;
   for (let k = 0; k < bands.length; k++) {
@@ -1819,9 +1824,9 @@ function objGaps(list, mv) {
     if (!k) continue;
     const p = info(bands[k - 1]), c = info(b);
     let want = null;
-    if (p.k === 'tbl' && c.k === 'tbl') want = p.bot + OBJ_GAP.tt;
-    else if (p.k === 'ins' && c.k === 'tbl') want = p.top + OBJ_GAP.it;
-    else if (p.k === 'tbl' && c.k === 'ins') want = p.bot + OBJ_GAP.ti;
+    if (p.k === 'tbl' && c.k === 'tbl' && p.botOk && c.topOk) want = p.bot + OBJ_GAP.tt;
+    else if (p.k === 'ins' && c.k === 'tbl' && c.topOk && c.top - p.bot > -PT) want = p.top + OBJ_GAP.it;
+    else if (p.k === 'tbl' && c.k === 'ins' && p.botOk) want = p.bot + OBJ_GAP.ti;
     if (want == null) continue;
     const d = Math.round(want - c.top);
     if (!d) continue;
@@ -1859,7 +1864,14 @@ async function spaceSlide(id, only) {
     prac.forEach(k => { rects[k].fixed = true; });
     const pracTop = prac.size ? Math.min(...[...prac].map(k => rects[k].y)) : Infinity;
     const mine = (only ? rects.filter(r => only.includes(sh.items[r.key].id)) : rects).filter(r => !r.fixed);
-    const mv = UR.spacing(mine, W * PT, H * PT, !only);
+    // something fixed at the top of the page over the content (the «تدرب وتفوق» banner opening a page, a header):
+    // the content stays under it
+    let ceil = 0;
+    if (!only && mine.length) {
+      const first = Math.min(...mine.map(r => r.y));
+      for (const r of rects) if (r.fixed && !mine.includes(r) && r.y < first && r.y + r.h <= first + PT && r.y < (H - 54) * PT && r.x < W * PT && r.x + r.w > 0 && r.y + r.h > 0 && !(r.w > W * PT * 0.85 && r.h > H * PT * 0.6)) ceil = Math.max(ceil, r.y + r.h);
+    }
+    const mv = UR.spacing(mine, W * PT, H * PT, !only, ceil);
     objGaps(mine, mv);
     // with a selection, the others stay where they are but still count: a selected object that would land on one of
     // them goes under it (one grid row lower, on the page grid), and the selected ones after it follow by as much

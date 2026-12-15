@@ -1677,8 +1677,15 @@ function questionFlags(pkg) {
   });
 }
 
-function spacing(rects, W, H, toTop) {
-  const free = rects.filter(r => !r.fixed);
+// ceil: the bottom of something fixed at the top of the page («تدرب وتفوق» opening a page, a header): the content starts
+// one line under it, never on it (it was moved up onto the banner, then counted as part of it, 2026-12-15)
+function spacing(rects, W, H, toTop, ceil) {
+  // a long vertical line (the line between two columns) runs beside many rows: it is not laid out as a row (it joined
+  // the rows above with the ones under it, and a second ↕ moved them again, 2026-12-15). It follows the objects
+  // beside it instead: its top moves as the highest of them, its bottom as the lowest.
+  const tallL = r => !r.fixed && r.w < 3 * PT && r.h > H * 0.4;
+  const lines = rects.filter(tallL);
+  const free = rects.filter(r => !r.fixed && !tallL(r));
   const inside = (o, b) => { const cx = o.x + o.w / 2, cy = o.y + o.h / 2; return cx >= b.x && cx <= b.x + b.w && cy >= b.y && cy <= b.y + b.h; };
   const boxes = free.filter(b => b.box && free.some(o => o !== b && !o.box && inside(o, b)));
   const parent = new Map();
@@ -1697,15 +1704,21 @@ function spacing(rects, W, H, toTop) {
     const rows = [];
     for (const u of s) {
       const r = rows[rows.length - 1];
-      if (r && Math.min(r.y1, u.y + u.h) - Math.max(r.y0, u.y) > Math.min(u.h, r.y1 - r.y0) * 0.3) { r.items.push(u); r.y1 = Math.max(r.y1, u.y + u.h); }
+      // a flat object (a horizontal arrow or line, height 0) inside the row's height belongs to the row: alone it made a
+      // row of its own, and the next row was laid under it instead of under the whole row above (2026-12-15)
+      const within = r && u.y >= r.y0 - 0.5 * PT && u.y + u.h <= r.y1 + 0.5 * PT;
+      if (r && (within || Math.min(r.y1, u.y + u.h) - Math.max(r.y0, u.y) > Math.min(u.h, r.y1 - r.y0) * 0.3)) { r.items.push(u); r.y1 = Math.max(r.y1, u.y + u.h); }
       else rows.push({ items: [u], y0: u.y, y1: u.y + u.h });
     }
     let bottom = start, prev = null;
     rows.forEach((r, k) => {
       let top;
       if (k === 0) top = keepFirst ? r.y0 : start;
-      else if (start === Y0 && k === 1 && rows[0].y0 < 40 * PT && r.y0 < 60 * PT) top = Math.max(Y0 + 3 * G, snapUp(bottom) + G);   // the lesson name under the unit name
-      else top = (r.y0 - prev.y1 <= 3 * PT) ? snapUp(bottom) : snapUp(bottom) + ROW;
+      // the lesson name under the unit name — only when it still lands near the top, so a second ↕ finds the same case
+      else if (start === Y0 && k === 1 && rows[0].y0 < 40 * PT && r.y0 < 60 * PT && Math.max(Y0 + 3 * G, snapUp(bottom) + G) < 60 * PT) top = Math.max(Y0 + 3 * G, snapUp(bottom) + G);
+      // rows that touch (≤ 3pt apart) keep exactly their gap: snapping them opened up to half a line between them,
+      // so a second ↕ saw them apart and added a line (2026-12-15)
+      else top = (r.y0 - prev.y1 <= 3 * PT) ? bottom + (r.y0 - prev.y1) : snapUp(bottom) + ROW;
       let rb = top;
       for (const u of r.items) {
         const ny = top + (u.y - r.y0);
@@ -1723,7 +1736,7 @@ function spacing(rects, W, H, toTop) {
         }
         rb = Math.max(rb, ub);
       }
-      bottom = rb; prev = r;
+      bottom = Math.max(bottom, rb); prev = r;
     });
     return bottom;
   }
@@ -1732,7 +1745,24 @@ function spacing(rects, W, H, toTop) {
   const first = Math.min(...top.map(o => o.y));
   // a container touching the top of the page stays there; otherwise the content starts on a grid line
   // the whole slide: the first object goes up to the top of the page (a frame touching the top edge stays there)
-  level(top, first <= 2 * PT ? first : toTop ? Y0 : Math.max(Y0, snapNear(first)), first <= 2 * PT);
+  let start = first <= 2 * PT ? first : toTop ? Y0 : Math.max(Y0, snapNear(first));
+  if (ceil && first > 2 * PT) start = Math.max(start, snapUp(ceil) + ROW);
+  level(top, start, first <= 2 * PT);
+  for (const l of lines) {
+    const by = free.filter(o => Math.min(o.y + o.h, l.y + l.h) - Math.max(o.y, l.y) > 0);
+    if (!by.length) continue;
+    const ny = o => out[o.key] && out[o.key].y != null ? out[o.key].y : o.y;
+    const nh = o => out[o.key] && out[o.key].h != null ? out[o.key].h : o.h;
+    // each end moves with the edge (top or bottom of an object) nearest to it, so a line that ended on a heading still
+    // ends on it
+    // (only an end that touches an edge — within half a line — moves; an end at the page edge or far from everything stays)
+    const endAt = e => { if (e <= 2 * PT) return e; let best = null, bd = G, bt = 0;
+      for (const o of free) { const dt = Math.abs(o.y - e), db = Math.abs(o.y + o.h - e);
+        if (dt <= bd) { bd = dt; best = o; bt = ny(o) - o.y; } if (db <= bd) { bd = db; best = o; bt = ny(o) + nh(o) - o.y - o.h; } }
+      return best ? e + bt : e; };
+    const t = endAt(l.y), b = endAt(l.y + l.h);
+    if (Math.abs(t - l.y) > 0.5 * PT || Math.abs(b - t - l.h) > 0.5 * PT) out[l.key] = { y: Math.round(t), h: Math.round(Math.max(PT, b - t)) };
+  }
   return out;
 }
 // ---------- horizontal alignment only ----------
@@ -1780,10 +1810,12 @@ function align0(rects, W, mode, only) {
   if (only && only.length) items = items.filter(r => only.includes(r.key));
   const out = {};
   const cur = new Map(rects.map(r => [r.key, { x: r.x, y: r.y, w: r.w, h: r.h }]));
-  const hits = (k, x) => { const a = cur.get(k); for (const [kk, b] of cur) { if (kk === k) continue; const o = rects.find(r => r.key === kk); if (o.fixed || (o.box && o.w > W * 0.9) || o.kind === 'line' || insideR(rects.find(r => r.key === k), o) && o.box) continue;
+  const hits = (k, x, skip) => { const a = cur.get(k); for (const [kk, b] of cur) { if (kk === k || skip && skip.has(kk)) continue; const o = rects.find(r => r.key === kk); if (o.fixed || (o.box && o.w > W * 0.9) || (o.kind === 'line' && o.h < 60 * PT) || insideR(rects.find(r => r.key === k), o) && o.box) continue;
       if (x < b.x + b.w - PT && b.x < x + a.w - PT && a.y < b.y + b.h - PT && b.y < a.y + a.h - PT) return true; } return false; };
   const place = (o, x) => {
     const RR = rightOf(o), LL = leftOf(o);
+    // wider than the room between the margins: it stays (it was pushed off the page edge, 2026-12-15)
+    if (o.w > RR - LL + 0.5 * PT) return;
     if (o.w > RR - LL) x = o.w > RR - L ? RR - o.w : Math.max(L, RR - o.w); else x = Math.max(LL, Math.min(x, RR - o.w));
     if (Math.abs(x - o.x) <= 0.2 * PT) return;
     if (hits(o.key, x)) return;
@@ -1808,12 +1840,22 @@ function align0(rects, W, mode, only) {
     const RR = Math.min(...s.map(rightOf));
     const LL = Math.max(...s.map(leftOf));
     const d = mode === 'right' ? RR - Math.max(...s.map(o => o.x + o.w)) : LL - Math.min(...s.map(o => o.x));
+    // the new places of the row; the row moves only if nothing in it lands on another object, nothing goes past the
+    // page edge, and its objects keep clear of each other (rows that overlapped pictures or columns, 2026-12-15)
+    const nx = new Map();
     for (const o of s) {
       let x = o.x + d;
       const lo = leftOf(o);
-      if (o.w > RR - lo) x = o.w > RR - L ? RR - o.w : Math.max(L, RR - o.w); else x = Math.max(lo, Math.min(x, RR - o.w));
-      if (Math.abs(x - o.x) > 0.2 * PT) { out[o.key] = { x: Math.round(x) }; cur.get(o.key).x = x; }
+      if (o.w > RR - lo + 0.5 * PT) x = o.x; else x = Math.max(lo, Math.min(x, RR - o.w));
+      nx.set(o.key, x);
     }
+    const rowKeys = new Set(s.map(o => o.key));
+    const clash = s.some(o => { const x = nx.get(o.key);
+      if (x < -0.5 * PT || x + o.w > W + 0.5 * PT) return true;
+      if (Math.abs(x - o.x) > 0.2 * PT && hits(o.key, x, rowKeys)) return true;
+      return s.some(p => p !== o && !(Math.min(o.x + o.w, p.x + p.w) - Math.max(o.x, p.x) > PT) && x < nx.get(p.key) + p.w && nx.get(p.key) < x + o.w && o.y < p.y + p.h - PT && p.y < o.y + o.h - PT); });
+    if (clash) continue;
+    for (const o of s) { const x = nx.get(o.key); if (Math.abs(x - o.x) > 0.2 * PT) { out[o.key] = { x: Math.round(x) }; cur.get(o.key).x = x; } }
   }
   return out;
 }

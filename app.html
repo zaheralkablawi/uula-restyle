@@ -2773,7 +2773,8 @@ const LIST = [
   { g: 'جداول', id: 'tableMain', name: 'رأس وعمود رئيسي', en: 'Header + main column', full: 'جدول بعمود رئيسي' },
   { g: 'جداول', id: 'solTable', name: 'جدول الحل', en: 'Answer table', full: 'جدول حل التمارين الموضوعية' },
   { g: 'جداول', id: 'grid', name: 'شبكة بيانية', en: 'Graph grid', full: 'شبكة بيانية فارغة' },
-  { g: 'نهاية الدرس', id: 'practice', name: 'تدرب وتفوق', en: 'Practice & excel' }
+  { g: 'نهاية الدرس', id: 'practice', name: 'تدرب وتفوق', en: 'Practice & excel' },
+  { g: 'نهاية الدرس', id: 'qrPic', name: 'صورة QR', en: 'QR picture' }
 ];
 
 // ---------- specs ----------
@@ -2884,6 +2885,8 @@ function spec(id, W) {
       const ans = Array.from({ length: n }, () => 'a'); ans.push('الإجابة');
       return { gap: 1, rows: [{ cells: [{ t: 'table', rows: [head, ans], o: { sol: true, name: 'UULA Solution Table', widths: [...Array(n).fill(0.74 / n), 0.26] } }] }] };
     }
+    // a QR picture alone (Zaher 2026-12-20), the page's small QR: 1.42 × 1.65 cm on the left margin (as «QR برابط»)
+    case 'qrPic': return { gap: 1, rows: [{ cells: [{ t: 'pic', key: 'qr', w: 1.42 * 360000, h: 1.65 * 360000, x: M, name: 'QR' }] }] };
     // the UULA empty graph grid (the same as a hidden solution graph): cells of two page-grid steps, lines A0A8B4 0.75pt (clear in print)
     case 'grid': return { gap: 1, rows: [{ cells: [{ t: 'grid', cols: 9, rows: 8 }] }] };
     // the same as in the booklet: box 75pt, the tall trophy rising above the box on the right, the title and the line
@@ -5519,6 +5522,7 @@ function iconHtml(id, col) {
     case 'tfTable': return '<i class="ic"><svg viewBox="0 0 14 12" width="14" height="12"><rect x=".5" y=".5" width="13" height="11" fill="#fff" stroke="#9aa3ad"/><rect x=".5" y=".5" width="13" height="3.7" fill="#F1F1F1"/><rect x=".5" y="7.8" width="13" height="3.7" fill="#F1F1F1"/><path d="M.5 4.2h13M.5 7.8h13M3 .5v11M5.5 .5v11" stroke="#9aa3ad" stroke-width=".6"/><path d="M12.4 2.3h-5M12.4 6h-5M12.4 9.7h-5" stroke="#FF0000" stroke-width=".9"/></svg></i>';
     case 'mcqTable': return '<i class="ic"><svg viewBox="0 0 14 12" width="14" height="12"><rect x=".5" y=".5" width="13" height="11" fill="#fff" stroke="#9aa3ad"/><rect x=".5" y=".5" width="13" height="5.5" fill="#CBD0D7"/><path d="M.5 6h13M3.75 6v5.5M7 6v5.5M10.25 6v5.5" stroke="#9aa3ad" stroke-width=".6"/><path d="M12.4 3.2h-9" stroke="#FF0000" stroke-width=".9"/><circle cx="12" cy="8.8" r="1" fill="none" stroke="#595959" stroke-width=".6"/><circle cx="8.7" cy="8.8" r="1" fill="none" stroke="#595959" stroke-width=".6"/><circle cx="5.5" cy="8.8" r="1" fill="none" stroke="#595959" stroke-width=".6"/><circle cx="2.2" cy="8.8" r="1" fill="none" stroke="#595959" stroke-width=".6"/></svg></i>';
     case 'ab': return '';   // the name itself is the sign: «ⓐ ⓑ»
+    case 'qrPic': return '<i class="ic"><svg viewBox="0 0 14 14" width="14" height="14"><rect x=".5" y=".5" width="13" height="13" rx="2.5" fill="#1F71DE"/><rect x="2.5" y="2.5" width="9" height="9" rx="1" fill="#fff"/><path d="M3.5 3.5h2.5v2.5h-2.5zM8 3.5h2.5v2.5H8zM3.5 8h2.5v2.5h-2.5zM8 8h1v1H8zM9.5 9.5h1v1h-1z" fill="#222"/></svg></i>';
     case 'qrlink': return '<i class="ic"><svg viewBox="0 0 14 14" width="14" height="14"><rect x=".5" y=".5" width="13" height="13" rx="2.5" fill="#1F71DE"/><rect x="2.5" y="2.5" width="9" height="7.5" rx="1" fill="#fff"/><path d="M3.5 3.5h2v2h-2zM8.5 3.5h2v2h-2zM3.5 7h2v2h-2zM7 6.8h1v1h-1zM9 8h1.5v1H9z" fill="#222"/><path d="M3 11.6h8" stroke="#fff" stroke-width=".9"/></svg></i>';
     case 'graph': return '<i class="ic"><svg viewBox="0 0 14 12" width="14" height="12"><path d="M1 0v12M4.5 0v12M8 0v12M11.5 0v12M0 1.5h14M0 5h14M0 8.5h14M0 11.5h14" stroke="#c5ccd6" stroke-width=".6"/><path d="M1 10.5C4 10 5 2 8 2s3.5 5 5 6" fill="none" stroke="#1F71DE" stroke-width="1.4" stroke-linecap="round"/></svg></i>';
     case 'grid': return '<i class="ic"><svg viewBox="0 0 14 12" width="14" height="12"><path d="M1 0v12M4.5 0v12M8 0v12M11.5 0v12M0 1.5h14M0 5h14M0 8.5h14M0 11.5h14" stroke="#9aa3ad" stroke-width=".7"/><path d="M8 0v12M0 5h14" stroke="#333" stroke-width=".9"/></svg></i>';
@@ -6287,6 +6291,7 @@ const MERGED = [
     { id: 'grid', ar: 'شبكة بيانية', en: 'Graph grid', col: 'D3D8E0', tpl: 'grid' }] },
   { g: 'نهاية الدرس', ge: 'End of lesson', items: [
     { id: 'practice', ar: 'تدرب وتفوق', en: 'Practice & excel', col: 'EBE6FE', tpl: 'practice' },
+    { id: 'qrPic', ar: 'صورة QR', en: 'QR picture', col: '1F71DE', tpl: 'qrPic' },
     { id: 'qrlink', ar: 'QR برابط', en: 'Linked QR', col: '1F71DE' }] }
 ];
 const ALL_ITEMS = MERGED.flatMap(g => g.items || g.rows.flatMap(r => r.items));
@@ -6308,7 +6313,8 @@ const SHORT_TIP = {
   suspNote: ['＋ «ملاحظة: التمرين الموضوعي n معلق» فوق جدول الحل (الأرقام الناقصة منه)', '＋ «Note: exercise n suspended» above the answer table (its missing numbers)'],
   match: ['● جدول قديم ← تصميم التوصيل · ○ ＋ «اختر من القائمة (2)…» + جدول (1) | (2)', '● old table → matching design · ○ ＋ «Choose from list (2)…» + (1) | (2) table'],
   solTable: ['● جدول حل قديم ← التصميم الجديد · ○ ＋ جدول الحل', '● old answer table → new design · ○ ＋ answer table'],
-  practice: ['＋ «تدرب وتفوق» بعد آخر عنصر', '＋ «Practice & excel» after the last object']
+  practice: ['＋ «تدرب وتفوق» بعد آخر عنصر', '＋ «Practice & excel» after the last object'],
+  qrPic: ['＋ صورة QR 1.42×1.65 سم عند الهامش الأيسر تحت آخر عنصر', '＋ QR picture 1.42×1.65 cm at the left margin under the last object']
 };
 function mergedTip(it) {
   const t = SHORT_TIP[it.id];
@@ -6350,7 +6356,7 @@ async function mergedPress(id) {
     finally { busy = false; lock(); }
     return;
   }
-  if (it.tpl === 'grid' || it.tpl === 'practice' || !it.role) {
+  if (it.tpl === 'grid' || it.tpl === 'practice' || it.tpl === 'qrPic' || !it.role) {
     if (it.tpl) return insertTemplate(it.tpl);
   }
   if (id === 'correct' && !selNow) return needCorrect();

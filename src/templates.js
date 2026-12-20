@@ -51,7 +51,8 @@ const LIST = [
   { g: 'جداول', id: 'tableMain', name: 'رأس وعمود رئيسي', en: 'Header + main column', full: 'جدول بعمود رئيسي' },
   { g: 'جداول', id: 'solTable', name: 'جدول الحل', en: 'Answer table', full: 'جدول حل التمارين الموضوعية' },
   { g: 'جداول', id: 'grid', name: 'شبكة بيانية', en: 'Graph grid', full: 'شبكة بيانية فارغة' },
-  { g: 'نهاية الدرس', id: 'practice', name: 'تدرب وتفوق', en: 'Practice & excel' }
+  { g: 'نهاية الدرس', id: 'practice', name: 'تدرب وتفوق', en: 'Practice & excel' },
+  { g: 'نهاية الدرس', id: 'qrPic', name: 'صورة QR', en: 'QR picture' }
 ];
 
 // ---------- specs ----------
@@ -162,6 +163,8 @@ function spec(id, W) {
       const ans = Array.from({ length: n }, () => 'a'); ans.push('الإجابة');
       return { gap: 1, rows: [{ cells: [{ t: 'table', rows: [head, ans], o: { sol: true, name: 'UULA Solution Table', widths: [...Array(n).fill(0.74 / n), 0.26] } }] }] };
     }
+    // a QR picture alone (Zaher 2026-12-20), the page's small QR: 1.42 × 1.65 cm on the left margin (as «QR برابط»)
+    case 'qrPic': return { gap: 1, rows: [{ cells: [{ t: 'pic', key: 'qr', w: 1.42 * 360000, h: 1.65 * 360000, x: M, name: 'QR' }] }] };
     // the UULA empty graph grid (the same as a hidden solution graph): cells of two page-grid steps, lines A0A8B4 0.75pt (clear in print)
     case 'grid': return { gap: 1, rows: [{ cells: [{ t: 'grid', cols: 9, rows: 8 }] }] };
     // the same as in the booklet: box 75pt, the tall trophy rising above the box on the right, the title and the line

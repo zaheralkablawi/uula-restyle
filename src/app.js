@@ -703,7 +703,16 @@ function mergedBtn(it) {
   const b = document.createElement('button'); b.type = 'button'; b.className = 'tbtn'; b.dataset.item = it.id;
   if (it.role) b.dataset.role = it.role; if (it.tpl) b.dataset.id = it.tpl;
   b.title = mergedTip(it); b.innerHTML = iconHtml(it.tpl === 'header' ? 'lesson' : it.id, it.col) + '<span>' + L(it.ar, it.en) + '</span>';
-  tint(b, it.id); return b;
+  tint(b, it.id);
+  // a role without a template (or «QR برابط») only converts the selection; the rest also insert with nothing selected
+  return btnKind(b, !((it.role && !it.tpl) || it.id === 'qrlink'));
+}
+// the kind of a button, seen at a glance (Zaher 2026-12-21): insert or convert = solid border and a small ＋ in its
+// corner; convert only (needs a selection) = dotted border and a small ⇄. The tip starts with the kind too
+function btnKind(b, insert) {
+  b.classList.add(insert ? 'kIns' : 'kConv');
+  b.title = (insert ? L('إدراج أو تحويل', 'Insert or convert') : L('تحويل فقط', 'Convert only')) + ' · ' + b.title;
+  return b;
 }
 // direction of multiple-choice options: auto / right-to-left / left-to-right (kept in the file)
 let mcqDir = 'rtl';   // no «automatic» any more (Zaher 2026-12-15): right-to-left or left-to-right only
@@ -1364,7 +1373,7 @@ function buildSolRoles() {
   for (const [id, nameAr, col] of [['answer', 'حل السؤال', '1F71DE'], ['graph', 'حل بياني', 'A0A8B4'], ['given', 'جزء من السؤال', 'A6A6A6']]) {
     const name = L(nameAr, ROLE_EN[id]);
     const b = document.createElement('button'); b.type = 'button'; b.className = 'tbtn'; b.dataset.role = id;
-    b.title = L(SOL_TIP[id][0], SOL_TIP[id][1]); b.innerHTML = iconHtml(id, col) + '<span>' + name + '</span>'; tint(b, id);
+    b.title = L(SOL_TIP[id][0], SOL_TIP[id][1]); b.innerHTML = iconHtml(id, col) + '<span>' + name + '</span>'; tint(b, id); btnKind(b, false);
     host.appendChild(b);
   }
 }
@@ -1924,7 +1933,7 @@ function subjRows(sec) {
 function subjBtn(it) {
   const b = document.createElement('button'); b.type = 'button'; b.className = 'tbtn'; b.dataset.sitem = it.id;
   b.title = L(it.tip[0], it.tip[1]); b.innerHTML = subjIcon(it) + '<span>' + L(it.ar, it.en) + '</span>';
-  return b;
+  return btnKind(b, !!(it.symbols || it.line || it.ksaAnswers || USUB.sample(it)));
 }
 function subjMenu(o) { $('subjMenu').hidden = !o; $('subjBtn').setAttribute('aria-expanded', String(o)); }
 $('subjBtn').addEventListener('click', e => {

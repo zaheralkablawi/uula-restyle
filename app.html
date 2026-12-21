@@ -7500,16 +7500,17 @@ function buildRoleList() {
       fill(grid, { items: g.items.filter(fits).concat(own.filter(r => !sub.includes(r)).flatMap(r => r.items)) });
       grid.style.gridTemplateColumns = '';
       if (sub.length) {
-        // one block in the card's content column: the buttons, then the rows under them
-        const box = document.createElement('div'); box.style.minWidth = '0'; d.appendChild(box); box.appendChild(grid);
-        const rows = document.createElement('div'); rows.className = 'subrows'; rows.style.marginTop = '6px';
+        // the rows go straight into the card's grid: each label under the card's title (Zaher 2026-12-21: «اسحب موضوعي
+        // لليمين»), its buttons in the content column
+        d.appendChild(grid);
+        const rows = document.createElement('div'); rows.style.display = 'contents';
         for (const r of sub) {
           const row = document.createElement('div'); row.className = 'subrow';
           const lab = document.createElement('span'); lab.className = 'sublab'; lab.textContent = L(r.label, r.le);
           const tg = document.createElement('div'); tg.className = 'tgrid'; fill(tg, r);
           row.appendChild(lab); row.appendChild(tg); rows.appendChild(row);
         }
-        box.appendChild(rows); host.appendChild(d); continue;
+        d.appendChild(rows); host.appendChild(d); continue;
       }
     } else {
       grid.className = 'subrows';

@@ -417,7 +417,7 @@ function iconHtml(id, col) {
   return '<i style="background:#' + (col || 'FFFFFF') + '"></i>';
 }
 // one card per group: a coloured strip and the title; every group always open
-const GROUP_COL = { 'عناوين': '1F71DE', 'نصوص': '8C8C8C', 'أسئلة': 'FF0000', 'الحلول': '1F71DE', 'إطارات': 'E69138', 'إطارات حول المحدد': 'E69138', 'جداول': '44546A', 'تنسيق جدول محدد': '44546A', 'نهاية الدرس': '7030A0', 'أخرى': '00B050', 'شعر': 'C45A11', 'رموز': '00B050', 'معلق': 'FFC000', 'QR': '44546A' };
+const GROUP_COL = { 'عناوين': '1F71DE', 'نصوص': '8C8C8C', 'أسئلة': 'FF0000', 'الحلول': '1F71DE', 'إطارات': 'E69138', 'إطارات حول المحدد': 'E69138', 'جداول': '44546A', 'تنسيق جدول محدد': '44546A', 'نهاية الدرس': '7030A0', 'أخرى': '00B050', 'شعر': 'C45A11', 'صور': '8C8C8C', 'رموز': '00B050', 'معلق': 'FFC000', 'QR': '44546A' };
 function groupCard(where, key, title, col) {
   const d = document.createElement('div'); d.className = 'tgroup';
   d.innerHTML = '<div class="gt"><span class="bar" style="background:#' + (col || GROUP_COL[key] || '9aa3ad') + '"></span><span>' + title + '</span></div>';
@@ -1200,6 +1200,8 @@ const MERGED = [
     { label: 'موضوعي', le: 'Objective', items: USUB.GENERAL.map(x => ({ s: x.id })) }] },
   // p.49–54 Arabic poetry
   { g: 'شعر', ge: 'Poetry', title: ['الشعر', 'Poetry'], full: ['تنسيق أبيات الشعر العربي · ص49–54', 'Arabic poetry · p.49–54'], only: ['arabic'], items: [{ s: 'aVerse' }] },
+  // p.52–54 Images
+  { g: 'صور', ge: 'Images', title: ['الصور', 'Images'], full: ['الصور · ص52–54', 'Images · p.52–54'], items: USUB.PICS.map(x => ({ s: x.id })) },
   // p.61–64 Sections & Backgrounds
   { g: 'إطارات', ge: 'Frames', title: ['الإطارات', 'Frames'], full: ['Sections & Backgrounds · ص61–64', 'Sections & Backgrounds · p.61–64'], items: [
     { id: 'note', ar: 'ملاحظة', en: 'Note', role: 'note', tpl: 'note' },
@@ -1948,8 +1950,8 @@ async function subjPress(id) {
     slideId = got.id;
     const pkg = await UR.openPackage(await exportSlide(slideId));
     let r;
-    try { r = it.line ? USUB.addLine(pkg, it.line) : it.choices ? USUB.options(pkg, it.choices) : USUB.apply(pkg, it.op, it.pin); }
-    catch (e) { await clearSel(slideId); slideId = null; if (e.message === 'nosel') return needSel(it); throw e; }
+    try { r = it.line ? USUB.addLine(pkg, it.line) : it.pics ? USUB.pics(pkg, it.pics) : it.choices ? USUB.options(pkg, it.choices) : USUB.apply(pkg, it.op, it.pin); }
+    catch (e) { await clearSel(slideId); slideId = null; if (e.message === 'nosel') return needSel(it); if (e.message === 'two') { say(L('حدّد صورتين أو أكثر أولًا !', 'Select two or more pictures first!')); return; } throw e; }
     if (!it.line && !it.choices && !it.pin && !r.count) { await clearSel(slideId); slideId = null; rsay(L('لا يوجد في المحدد ما يتغيّر بـ«' + it.ar + '».', 'Nothing in the selection changes with «' + it.en + '».')); return; }
     let newId = slideId;
     if (!(await UQ.apply(slideId, pkg.files.slide, r.xml, exportSlide).catch(() => false))) {

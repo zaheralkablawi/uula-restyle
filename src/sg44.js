@@ -82,6 +82,9 @@ const SG = (() => {
     // p.25–28 «Basic Text»: Quran, hadith and the Arabic hand-writing fonts (every subject)
     quran: { font: 'KFGQPC HAFS Uthmanic Script', sz: 1300, lnSpc: 100000 },   // a verse on its own line: line spacing 1 (p.112)
     hadithMarks: { chars: '«»', font: 'Times New Roman' },                      // the quote marks of a hadith (p.26, p.108)
+    // p.52–54 Images: a picture outside a container has a thin grey border, inside one none; pictures side by side
+    // are aligned on their bottom edge (Align Bottom), whatever their heights
+    image: { border: { color: 'D9D9D9', w: 6350 } },
     // p.26–28: the Quran brackets, the verse separator and the Islamic honorifics are AGA Arabesque symbols
     // (Insert → Symbol); in the XML they are private-use characters with <a:sym typeface="AGA Arabesque"/>
     arabesque: {

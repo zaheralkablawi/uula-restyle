@@ -89,7 +89,7 @@ const USUB = (() => {
 
   // any button by its id: the subject cards, the sections and the «موضوعي» row
   function item(id) {
-    const all = [].concat(SECTION, GENERAL, [BLANK]);
+    const all = [].concat(SECTION, GENERAL, [BLANK], PICS);
     for (const v of Object.values(ITEMS)) (Array.isArray(v) ? [v] : v.rows.map(r => r.items)).forEach(a => all.push(...a));
     return all.find(it => it.id === id) || null;
   }
@@ -430,6 +430,49 @@ const USUB = (() => {
   const BLANK = { id: 'qBlank', ar: 'خط الإجابة', en: 'Answer line', sign: '_', op: { blank: true },
     tip: ['● السؤال ← خط تحت فراغ الإجابة (المسافات بين القوسين أو بعد الجملة) · ص37–38', '● the question → a line under the answer blank (in the brackets or after the sentence) · p.37–38'] };
 
+  // ---------- pictures (p.52–54) ----------
+  // 'border': the selected pictures get the 0.5 pt D9D9D9 border, none when inside a container (a filled box
+  // around them); 'bottom': two or more selected pictures side by side are aligned on the lowest bottom edge
+  function pics(pkg, mode) {
+    const doc = UR.parseXml(pkg.files.slide), A = NS.a;
+    const all = topItems(doc).map(el => ({ el, c: core(el), n: cnvOf(core(el)), g: U.geomOf(el, pkg) })).filter(t => t.g && t.n);
+    const sel = all.filter(t => / #ursel$/.test(t.n.getAttribute('name') || '') && t.c.localName === 'pic');
+    if (!sel.length) throw new Error('nosel');
+    let count = 0;
+    if (mode === 'border') {
+      const boxes = all.filter(t => t.c.localName === 'sp' && (sp => sp && kid(sp, 'solidFill', 'a'))(kid(t.c, 'spPr', 'p')));
+      for (const t of sel) {
+        const cx = t.g.x + t.g.w / 2, cy = t.g.y + t.g.h / 2;
+        const inBox = boxes.some(b => b.g.w > t.g.w && cx > b.g.x && cx < b.g.x + b.g.w && cy > b.g.y && cy < b.g.y + b.g.h);
+        const spPr = kid(t.c, 'spPr', 'p'); if (!spPr) continue;
+        [...spPr.children].filter(x => x.namespaceURI === A && x.localName === 'ln').forEach(x => spPr.removeChild(x));
+        const ln = mk(doc, 'ln');
+        if (inBox) ln.appendChild(mk(doc, 'noFill'));
+        else {
+          ln.setAttribute('w', String(SG.image.border.w));
+          const f = mk(doc, 'solidFill'), c = mk(doc, 'srgbClr'); c.setAttribute('val', SG.image.border.color); f.appendChild(c); ln.appendChild(f);
+        }
+        // a:ln comes after the geometry and the fill, before the effects
+        const after = [...spPr.children].find(x => ['effectLst', 'effectDag', 'scene3d', 'sp3d', 'extLst'].includes(x.localName));
+        spPr.insertBefore(ln, after || null); count++;
+      }
+    } else {
+      if (sel.length < 2) throw new Error('two');
+      const bottom = Math.max(...sel.map(t => t.g.y + t.g.h));
+      for (const t of sel) {
+        const off = kid(U.xfrmOf(t.c), 'off', 'a'); const y = Math.round(bottom - t.g.h);
+        if (+off.getAttribute('y') !== y) { off.setAttribute('y', String(y)); count++; }
+      }
+    }
+    return { xml: UR.serialize(doc), count };
+  }
+  const PICS = [
+    { id: 'picBorder', ar: 'إطار الصورة', en: 'Picture border', sign: '▢', pics: 'border',
+      tip: ['● الصور ← إطار رمادي D9D9D9 بسماكة 0.5pt، وبلا إطار داخل الخانات · ص52–53', '● pictures → a 0.5 pt D9D9D9 border, none inside a container · p.52–53'] },
+    { id: 'picBottom', ar: 'محاذاة من الأسفل', en: 'Align bottom', sign: '⊥', pics: 'bottom',
+      tip: ['● صورتان أو أكثر متجاورة ← على نفس الحافة السفلية · ص54', '● two or more pictures side by side → the same bottom edge · p.54'] }
+  ];
+
   // the general buttons of the «موضوعي» row (every subject)
   const GENERAL = [
     { id: 'oRow', ar: 'خيارات أفقية', en: 'Options in a row', sign: 'O', choices: 'row', tip: ['● الخيارات ← صف بنقاط O: نصف الكتلة لخيارين، ثلث لثلاثة · ص33–35', '● options → a row with O bullets: half the block for 2, a third for 3 · p.33–35'] },
@@ -441,6 +484,6 @@ const USUB = (() => {
   const rangeOk = op => op && !op.only && !op.digits && !op.marks && !op.space && !op.lnSpc && !op.algn && op.rtl == null && ['color', 'b', 'i', 'font', 'sz'].some(k => op[k] != null);
 
 
-  return { LIST, ITEMS, GENERAL, SECTION, item, apply, addLine, options, rangeOk, HARAKAT, latinPieces, toAr, toEn };
+  return { LIST, ITEMS, GENERAL, SECTION, PICS, item, pics, apply, addLine, options, rangeOk, HARAKAT, latinPieces, toAr, toEn };
 })();
 if (typeof module !== 'undefined') module.exports = USUB;

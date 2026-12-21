@@ -100,7 +100,7 @@ const USUB = (() => {
     { id: 'aVerse', ar: 'بيت شعر', en: 'Verse', sign: 'ب', op: S.arabic.verse, tip: ['● ← البيت أسود عريض · ثم جدول المفردات وتحته الشرح بسطر · ص103', '● → the verse black bold · then the words table, the explanation a row under it · p.103'] },
     { id: 'aRuqaa', ar: 'خط رقعة', en: 'Ruqaa', sign: 'ر', op: SG.ruqaa, tip: ['● ← Aref Ruqaa 16 · المرحلة المتوسطة فقط · ص27', '● → Aref Ruqaa 16 · intermediate only · p.27'] },
     { id: 'aNaskh', ar: 'خط نسخ', en: 'Naskh', sign: 'ن', op: SG.naskh, tip: ['● ← Traditional Arabic 16 · المرحلة المتوسطة فقط · ص27', '● → Traditional Arabic 16 · intermediate only · p.27'] },
-    { id: 'iQuran', ar: 'آية', en: 'Verse', sign: '﴿', op: SG.quran, tip: ['● ← KFGQPC HAFS Uthmanic Script 13 · تباعد 1 في سطر مستقل · ص25 وص112', '● → KFGQPC HAFS Uthmanic Script 13 · spacing 1 on its own line · p.25, p.112'] },
+    { id: 'iQuran', ar: 'آية', en: 'Verse', sign: '﴿', op: Object.assign({ verse: true }, SG.quran, { lnSpc: undefined }), tip: ['● ← خط المصحف 13 · في الخانة الخضراء: تباعد 1.5 لسطرين فأكثر وبجانب الكتاب · خارجها التباعد كما هو · ص25', '● → Mushaf font 13 · in the green box: spacing 1.5 for 2+ lines, by the book · outside: spacing kept · p.25'] },
     { id: 'iMarks', ar: 'علامات « »', en: 'Marks « »', sign: '«', op: { marks: true }, tip: ['● ← علامتا الحديث « » بخط Times New Roman · ص26', '● → the hadith marks « » in Times New Roman · p.26'] }
   ];
 
@@ -382,7 +382,41 @@ const USUB = (() => {
         n.setAttribute('name', 'UULA:' + pin + ' ' + base + ' #ursel');
       }
     }
+    if (op.verse) count += verseBox(pkg, doc, sel);
     return { xml: UR.serialize(doc), count };
+  }
+  // SG 4.4 p.25 (خط المصحف): a verse inside the green box («نص مقتطف»): line spacing 1.5 when it runs over two lines or
+  // more (one line may stay at 1), its box on the top edge of the green box and its text right by the green book.
+  // Outside the green box the spacing of the text it is in stays as it is (never raised to 1.5).
+  function verseBox(pkg, doc, sel) {
+    const Q = SG.quran, all = topItems(doc).map(el => ({ el, c: core(el), g: U.geomOf(el, pkg) })).filter(t => t.g);
+    const green = all.filter(t => t.c.localName === 'sp' && desc(t.c, 'a', 'srgbClr').slice(0, 2).some(x => /^(E1EFD8|E2F0D9)$/i.test(x.getAttribute('val'))) && t.g.w > pkg.slideW * 0.5 && !desc(t.c, 'a', 't').some(x => x.textContent.trim()));
+    let n = 0;
+    for (const el of sel) {
+      const g = U.geomOf(el, pkg); if (!g) continue;
+      const cy = g.y + g.h / 2, cx = g.x + g.w / 2;
+      const box = green.find(t => t.el !== el && cy > t.g.y && cy < t.g.y + t.g.h && cx > t.g.x && cx < t.g.x + t.g.w);
+      if (!box) continue;
+      // two lines or more: more than one paragraph with text, or a box taller than one line of 13pt
+      const ps = paras(el).filter(p => desc(p, 'a', 't').some(x => x.textContent.trim()));
+      const multi = ps.length > 1 || g.h > Q.sz / 100 * UR.PT * 1.2 * 1.6;
+      for (const p of paras(el)) {
+        let pPr = kidsA(p, 'pPr')[0];
+        if (!pPr) { pPr = mk(doc, 'pPr'); p.insertBefore(pPr, p.firstChild); }
+        kidsA(pPr, 'lnSpc').forEach(x => pPr.removeChild(x));
+        const ls = mk(doc, 'lnSpc'), pc = mk(doc, 'spcPct'); pc.setAttribute('val', String(multi ? Q.lnSpcBox : Q.lnSpc)); ls.appendChild(pc);
+        pPr.insertBefore(ls, pPr.firstChild);
+      }
+      if (multi) {
+        // p.25 (outside the slide): the text box on the top edge of the green box, its text starting by the book
+        const off = kid(U.xfrmOf(core(el)), 'off', 'a'), ext = kid(U.xfrmOf(core(el)), 'ext', 'a');
+        off.setAttribute('y', String(Math.round(box.g.y)));
+        const icon = all.find(t => t.c.localName === 'pic' && t.g.w < 30 * UR.PT && t.g.y >= box.g.y - UR.PT && t.g.y < box.g.y + box.g.h / 2 && t.g.x > g.x);
+        if (icon) { const right = icon.g.x - Q.iconGap; if (right > g.x + 40 * UR.PT) ext.setAttribute('cx', String(Math.round(right - g.x))); }
+      }
+      n++;
+    }
+    return n;
   }
 
   // the line between the essay outline and the essay (English, p.106): one row under the selection,

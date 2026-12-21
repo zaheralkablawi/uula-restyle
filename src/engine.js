@@ -2361,9 +2361,15 @@ function findSolutions(pkg) {
 // g: the box; ys (optional): the y of each line, else one under every text line of the box
 function writingLines(doc, g, ys) {
   // SG 4.4 p.154–166: from the left margin to 452.2pt across at most (where a Q text starts), BFBFBF 0.5pt
-  const x = Math.round(Math.max(M, g.x)), w = Math.round(Math.max(ROW, Math.min(g.x + g.w, M + SG.lines.wFull) - x)), top = Math.round(g.y);
+  const top = Math.round(g.y);
   if (!ys) { const n = Math.max(1, Math.round((g.h - 7.2 * PT) / ROW)); ys = []; for (let k = 1; k <= n; k++) ys.push(top + Math.round(3.6 * PT) + k * ROW); }
   if (!ys.length) return null;
+  // p.155: beside a QR box the lines are 14.2 cm long, so they end before the QR
+  const besideQR = topItems(doc).some(el => {
+    const c = core(el), n = cnvOf(c); if (!n || c.localName !== 'pic' || !/QR/i.test(n.getAttribute('name') || '')) return false;
+    const q = geomFromXfrm(xfrmOf(c)); return q && q.y < ys[ys.length - 1] && q.y + q.h > ys[0];
+  });
+  const x = Math.round(Math.max(M, g.x)), w = Math.round(Math.max(ROW, Math.min(g.x + g.w, M + (besideQR ? SG.lines.wBesideQR : SG.lines.wFull)) - x));
   const y0 = ys[0], hh = Math.max(1, ys[ys.length - 1] - y0);
   let lines = '';
   ys.forEach((y, k) => {

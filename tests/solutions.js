@@ -7,6 +7,7 @@ const path = require('path');
   const { b, pg } = await open(file);
   await pg.evaluate(() => { window.__selText = []; });
   await pg.click('#tabs button[data-tab="ins"]');
+  if (process.env.LINES) await pg.click('#solLines button[data-v="1"]');
   for (const step of ['hidden', 'shown']) {
     await pg.evaluate(() => { const s = window.__mock.slides; window.__mock.select([s[s.length - 1].id]); window.dispatchEvent(new Event('focus')); });
     await pg.waitForTimeout(300);

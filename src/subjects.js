@@ -30,6 +30,8 @@ const USUB = (() => {
   const st = (o, extra) => Object.assign({}, o, extra || {});
   const ITEMS = {
     math: [
+      { id: 'exHead', ref: 'exHead' },   // p.129: «مثال & حاول أن تحل» heading of several questions: red bold (+ QR)
+      { id: 'cols2', ref: 'cols2' },     // the example and «حاول أن تحل» side by side with the line between them
       { id: 'mDigitsAr', ar: 'أرقام عربية', en: 'Arabic digits', sign: '٣', op: { digits: 'ar' },
         tip: ['● ← الأرقام ١٢٣ (نص ومعادلات) · الرياضيات 6–9 والإحصاء 11–12 · ص122', '● → digits ١٢٣ (text and equations) · Math 6–9, Statistics 11–12 · p.122'] },
       { id: 'mDigitsEn', ar: 'أرقام إنجليزية', en: 'English digits', sign: '3', op: { digits: 'en' },

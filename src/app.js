@@ -1213,8 +1213,13 @@ const MERGED = [
     { id: 'qrlink', ar: 'QR برابط', en: 'Linked QR', col: '1F71DE' }] }
 ];
 const ALL_ITEMS = MERGED.flatMap(g => g.items || g.rows.flatMap(r => r.items));
-const ITEM = Object.fromEntries(ALL_ITEMS.map(x => [x.id, x]));
-function tplName(tid) { const it = ALL_ITEMS.find(x => x.tpl === tid); return it ? [it.ar, it.en] : ['قالب', 'block']; }
+// buttons kept off the general cards but shown in a subject's card (Math, SG 4.4 p.129; Zaher 2026-12-21: 4.4 is the reference)
+const CARD_EXTRA = [
+  { id: 'exHead', ar: 'عنوان مثال', en: 'Example heading', col: 'FF0000', tpl: 'exHead' },
+  { id: 'cols2', ar: 'عمودان بفاصل', en: 'Two columns', col: '4472C4', tpl: 'cols2' }
+];
+const ITEM = Object.fromEntries(ALL_ITEMS.concat(CARD_EXTRA).map(x => [x.id, x]));
+function tplName(tid) { const it = ALL_ITEMS.concat(CARD_EXTRA).find(x => x.tpl === tid); return it ? [it.ar, it.en] : ['قالب', 'block']; }
 // the tip of a button: one short line (● = something selected, ○ = nothing selected)
 const SHORT_TIP = {
   qrlink: ['QR ← 1.42×1.65 سم عند الهامش الأيسر + رابط بالضغط · يُحذف النص', 'QR → 1.42×1.65 cm at the left margin + click link · text removed'],

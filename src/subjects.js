@@ -569,7 +569,9 @@ const USUB = (() => {
     aHarakat: ['اكتب النص المشكول هنا'], iAnswer: ['اكتب الإجابة الأساسية هنا'], iEvidence: ['اكتب الشرح والدليل هنا'],
     eQuestion: ['Write the translation here'], eAnswer: ['Write the translation here'], eChoice: ['Write the translation here'],
     iBrackets: ['اكتب نص الآية هنا'], iQuran: ['اكتب نص الآية هنا'], aVerse: ['اكتب بيت الشعر هنا'],
-    iMarks: ['"اكتب نص الحديث هنا"'], qBlank: ['اكتب السؤال هنا\t\t(\t\t\t)'],
+    iMarks: ['"اكتب نص الحديث هنا"'],
+    // p.33–34: a row holds two or three options (half or a third of the block); a column any number
+    oRow: ['الخيار الأول', 'الخيار الثاني', 'الخيار الثالث'], oCol: ['الخيار الأول', 'الخيار الثاني', 'الخيار الثالث', 'الخيار الرابع'], qBlank: ['اكتب السؤال هنا\t\t(\t\t\t)'],
     aWords: ['المفردة: معناها\tالمفردة: معناها', 'المفردة: معناها\tالمفردة: معناها'],
     dModel: ['النموذج الأول'], dQuestion: ['السؤال الأول']
   };

@@ -2500,7 +2500,7 @@ function findSolutions(pkg) {
 }
 // empty writing lines in the place of a hidden solution box (one group, removed again by showSolutions)
 // g: the box; ys (optional): the y of each line, else one under every text line of the box
-let LINES_LTR = false;   // the booklet is English (the subject switch): lines from 665638 to the right margin
+let LINES_LTR = false, LINES_WHOLE = false;   // LINES_WHOLE: p.156 whole lines, margin to margin   // the booklet is English (the subject switch): lines from 665638 to the right margin
 function writingLines(doc, g, ys) {
   // SG 4.4 p.154–166: from the left margin to 452.2pt across at most (where a Q text starts), BFBFBF 0.5pt
   const top = Math.round(g.y);
@@ -2513,7 +2513,8 @@ function writingLines(doc, g, ys) {
   });
   const L = SG.lines;
   let x, w;
-  if (LINES_LTR) { x = L.en.x; w = besideQR ? L.wBesideQR : L.wFull; }                       // English (p.160)
+  if (LINES_WHOLE && !besideQR) { x = M; w = L.wWhole; }                                      // whole lines (p.156)
+  else if (LINES_LTR) { x = L.en.x; w = besideQR ? L.wBesideQR : L.wFull; }                       // English (p.160)
   else if (besideQR) { x = L.xBesideQR; w = L.wBesideQR; }                                   // after the QR (p.155)
   else { x = Math.round(Math.max(M, g.x)); w = Math.round(Math.max(ROW, Math.min(g.x + g.w, M + L.wFull) - x)); }
   const y0 = ys[0], hh = Math.max(1, ys[ys.length - 1] - y0);
@@ -2550,7 +2551,7 @@ function paraLines(p, boxW) {
 }
 function hideSolutions(pkg, grids, opts) {
   grids = grids || {}; opts = opts || {};
-  LINES_LTR = !!opts.ltr;
+  LINES_LTR = !!opts.ltr; LINES_WHOLE = !!opts.whole;
   const W = pkg.slideW;
   const doc = parseXml(pkg.files.slide);
   const ctx = { scheme: readTheme(pkg.files), bodySz: 1100 };

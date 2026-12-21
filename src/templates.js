@@ -118,7 +118,7 @@ function spec(id, W) {
     // the booklet's example heading (MA12S2, 2026-12): red bold «مثال 1 & حاول أن تحل 1 ، أوجد:», the width of the content
     // (no QR picture: Zaher 2026-12-21 «احذف الكيو ار»)
     case 'exHead': return { gap: 3, rows: [{ cells: [txt(U.pX('مثال 1 & حاول أن تحل 1 ، أوجد:', { b: 1, c: C.qhead }))] }] };
-    // two columns as the booklet: the example on the right, «حاول أن تحل» on the left, a thin blue line (4472C4, 0.5pt)
+    // two columns as the booklet: the example on the right, «حاول أن تحل» on the left, a thin blue line (SG.columnLine, 1F71DE 0.5pt, p.67)
     // in the middle of the page between them, from the top of the questions to the bottom of the solutions
     case 'cols2': {
       const cw = W / 2 - 12 * PT - M;
@@ -279,9 +279,9 @@ function gridX(cols, rows) {
     + '<a:custGeom><a:avLst/><a:gdLst/><a:ahLst/><a:cxnLst/><a:rect l="0" t="0" r="r" b="b"/><a:pathLst><a:path w="' + w + '" h="' + h + '" fill="none">' + path + '</a:path></a:pathLst></a:custGeom>'
     + '<a:noFill/><a:ln w="' + SG.graphGrid.w + '"><a:solidFill><a:srgbClr val="' + SG.graphGrid.color + '"/></a:solidFill></a:ln></p:spPr></p:sp>';
 }
-// the thin blue column line of the booklets (theme accent1 4472C4, 0.5pt), written as a colour so every file shows it the same
+// the thin blue column line of the booklets (SG 4.4 p.67: 1F71DE 0.5pt), written as a colour so every file shows it the same
 function dividerX(x, y, h) {
-  return '<p:cxnSp><p:nvCxnSpPr><p:cNvPr id="' + nid() + '" name="UULA Column Divider"/><p:cNvCxnSpPr/><p:nvPr/></p:nvCxnSpPr><p:spPr><a:xfrm><a:off x="' + Math.round(x) + '" y="' + Math.round(y) + '"/><a:ext cx="0" cy="' + Math.round(h) + '"/></a:xfrm><a:prstGeom prst="line"><a:avLst/></a:prstGeom><a:ln w="6350"><a:solidFill><a:srgbClr val="4472C4"/></a:solidFill></a:ln></p:spPr></p:cxnSp>';
+  return '<p:cxnSp><p:nvCxnSpPr><p:cNvPr id="' + nid() + '" name="UULA Column Divider"/><p:cNvCxnSpPr/><p:nvPr/></p:nvCxnSpPr><p:spPr><a:xfrm><a:off x="' + Math.round(x) + '" y="' + Math.round(y) + '"/><a:ext cx="0" cy="' + Math.round(h) + '"/></a:xfrm><a:prstGeom prst="line"><a:avLst/></a:prstGeom><a:ln w="' + SG.columnLine.w + '"><a:solidFill><a:srgbClr val="' + SG.columnLine.color + '"/></a:solidFill></a:ln></p:spPr></p:cxnSp>';
 }
 // «تدرب وتفوق» placed at the top of an empty page (the first line or above)
 const practiceAtTop = top => top <= UR.Y0 + ROW / 2;

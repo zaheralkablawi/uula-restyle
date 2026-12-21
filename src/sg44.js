@@ -90,7 +90,9 @@ const SG = (() => {
     // p.154–166 «Without Answers»: the student's writing lines
     // p.154–166 (Presentation28): from the left margin 5743575 long; beside a QR from 1095634, 5112000 (14.2 cm) long;
     // in English from 665638 (ending on the right margin), beside a QR at the right margin 5112000 from there
-    lines: { color: 'BFBFBF', w: 6350, wFull: 5743575, xBesideQR: 1095634, wBesideQR: 5112000, en: { x: 665638 } },   // bg1 75% = BFBFBF; from the left margin
+    // p.67: the line between columns, 1F71DE 0.5 pt (Zaher 2026-12-21 «اعتمد الملف»; it was theme accent1 4472C4)
+    columnLine: { color: '1F71DE', w: 6350 },
+    lines: { color: 'BFBFBF', w: 6350, wFull: 5743575, xBesideQR: 1095634, wBesideQR: 5112000, en: { x: 665638 }, wWhole: 5938121 },   // p.156 «Whole lines»: margin to margin   // bg1 75% = BFBFBF; from the left margin
     // The spacing between objects (p.22, p.31, p.40–41, p.47, p.54, p.56, p.80, p.86, p.103, p.108, p.126, p.139, p.143, p.148).
     // A «row» of the guide is ONE line of the «Grid» page of the template: its lines are 85040 EMU (6.695pt) apart,
     // from 286727 (22.58pt). So one 11pt text line is two rows, «1 row» between objects is 6.695pt and «3 rows» 20.08pt

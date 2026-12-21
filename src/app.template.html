@@ -199,9 +199,10 @@ body.nosel .tbtn.kConv:hover{opacity:.7}
   <section class="panel" data-pane="ins" hidden>
     <span class="gt2" data-en="Solutions">الحلول</span>
     <button type="button" class="sec" id="solBtn"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8 12.1 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/><path id="solSlash" d="M2.5 13.5l11-11"/></svg><span id="solLbl">إخفاء الحلول</span></button>
-    <div class="sprow2"><span class="splab" data-en="Solution space">مكان الحل</span><div class="seg" id="solLines" style="width:186px">
+    <div class="sprow2"><span class="splab" data-en="Solution space">مكان الحل</span><div class="seg" id="solLines" style="width:246px;min-width:0;flex-shrink:1;grid-template-columns:repeat(3,minmax(0,1fr))">
       <button type="button" data-v="0" aria-pressed="true" data-en="No lines">بدون سطور</button>
       <button type="button" data-v="1" aria-pressed="false" data-en="Lines">سطور للكتابة</button>
+      <button type="button" data-v="2" aria-pressed="false" data-en="Full lines">سطور كاملة</button>
     </div></div>
     <span class="note" data-en="Before hiding, mark what the tool should treat differently: select it on the slide, then press its type.">قبل الإخفاء، ميّز ما تريد أن تعامله الأداة بشكل خاص: حدّده في الشريحة ثم اضغط نوعه.</span>
     <div class="tgrid" id="solRoles"></div>

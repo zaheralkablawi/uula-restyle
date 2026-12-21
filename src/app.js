@@ -419,7 +419,7 @@ function iconHtml(id, col) {
     case 'practice': return img('trophy') || box('EBE6FE', '7030A0');
     case 'cancelled': return '<i class="ic"><svg viewBox="0 0 16 14" width="16" height="14"><path d="M8 1.2L15 13H1z" fill="#FFC000" stroke="#E0A800" stroke-width=".8" stroke-linejoin="round"/><path d="M8 5.2v3.9" stroke="#1a1a1a" stroke-width="1.6" stroke-linecap="round"/><circle cx="8" cy="11.1" r=".95" fill="#1a1a1a"/></svg></i>';
     case 'exHead': return '<i class="ic"><svg viewBox="0 0 16 14" width="16" height="14"><path d="M15 3.5H1M10 7H1" stroke="#FF0000" stroke-width="1.4" stroke-linecap="round"/></svg></i>';
-    case 'cols2': return '<i class="ic"><svg viewBox="0 0 14 12" width="14" height="12"><path d="M7 .5v11" stroke="#4472C4" stroke-width="1.1"/><path d="M13 2h-4.5M13 5h-4.5M13 8h-3M5 2H1M5 5H1M5 8H2.5" stroke="#8C8C8C" stroke-width=".9"/><circle cx="13" cy="2" r=".9" fill="#FF0000"/><circle cx="5.5" cy="2" r=".9" fill="#FF0000"/></svg></i>';
+    case 'cols2': return '<i class="ic"><svg viewBox="0 0 14 12" width="14" height="12"><path d="M7 .5v11" stroke="#1F71DE" stroke-width="1.1"/><path d="M13 2h-4.5M13 5h-4.5M13 8h-3M5 2H1M5 5H1M5 8H2.5" stroke="#8C8C8C" stroke-width=".9"/><circle cx="13" cy="2" r=".9" fill="#FF0000"/><circle cx="5.5" cy="2" r=".9" fill="#FF0000"/></svg></i>';
     case 'suspNote': return '<i class="ic"><svg viewBox="0 0 14 12" width="14" height="12"><path d="M13 2H3" stroke="#FF0000" stroke-width="1.4" stroke-linecap="round"/><rect x=".5" y="5" width="13" height="6.5" fill="#fff" stroke="#9aa3ad"/><rect x="10" y="5" width="3.5" height="6.5" fill="#DAE0E9"/><path d="M.5 8.2h13" stroke="#9aa3ad" stroke-width=".6"/></svg></i>';
     case 'match': return '<i class="ic"><svg viewBox="0 0 14 12" width="14" height="12"><rect x=".5" y=".5" width="13" height="11" fill="#fff" stroke="#9aa3ad"/><rect x=".5" y=".5" width="13" height="3" fill="#CAD0D8"/><rect x="4" y="6.1" width="9.5" height="2.6" fill="#F1F1F1"/><path d="M4 .5v11M4 6.1h9.5M4 8.7h9.5" stroke="#9aa3ad" stroke-width=".6"/><path d="M12.5 4.8h-3M12.5 7.4h-3M12.5 10.1h-3" stroke="#FF0000" stroke-width=".8"/></svg></i>';
     case 'table': return tbl('CAD0D8');
@@ -1279,7 +1279,7 @@ const MERGED = [
     { id: 'cancelled', ar: 'معلّق', en: 'Suspended', role: 'cancelled', tpl: 'cancelled' }] },   // p.141–143, in the frames card (Zaher 2026-12-21: «اضف هذه الى الاطارات»)
   // p.66–70 Math & Arabic Symbols: the math grids (blue 0.5pt line between the columns) and the graph grid
   { g: 'رموز', ge: 'Symbols', title: ['الرموز', 'Symbols'], full: ['Math & Arabic Symbols · ص66–70', 'Math & Arabic Symbols · p.66–70'], only: SCI, items: [
-    { id: 'cols2', ar: 'أعمدة بفاصل', en: 'Columns + line', col: '4472C4', tpl: 'cols2', only: ['math'] },
+    { id: 'cols2', ar: 'أعمدة بفاصل', en: 'Columns + line', col: '1F71DE', tpl: 'cols2', only: ['math'] },
     { id: 'grid', ar: 'شبكة بيانية', en: 'Graph grid', col: 'D3D8E0', tpl: 'grid' }] },
   // p.72–80 Tables
   { g: 'جداول', ge: 'Tables', sec: 'tables', title: ['الجداول', 'Tables'], full: ['Tables · ص72–80', 'Tables · p.72–80'], items: [
@@ -1287,7 +1287,7 @@ const MERGED = [
     { id: 'tableMain', ar: 'رأس وعمود رئيسي', en: 'Header + main column', col: 'DAE0E9', role: 'tableMain', tpl: 'tableMain' },
     { id: 'tableTop', ar: 'رأس علوي', en: 'Top header', col: 'A5AFBF', role: 'tableTop', tpl: 'tableTop' },
     { id: 'tablePlain', ar: 'جدول بلا رأس', en: 'No header', col: 'F1F1F1', role: 'tablePlain', tpl: 'tablePlain' },
-    { s: 'tUnused' }] },                                                                          // p.77
+    { s: 'tUnused' }, { s: 'tQuestion' }] },                                                      // p.77, p.80
   // p.83–94 Design Guidelines by Document Type: the exams
   // «الاختبارات» page (Zaher 2026-12-21): p.83–94 Design Guidelines by Document Type, a card per kind of file
   { g: 'اختبارات', ge: 'Exams', title: ['القصيرة والنهائية', 'Short & final exams'], full: ['تصميم الاختبارات القصيرة والنهائية · ص85–86', 'Short and final exams · p.85–86'], only: ['exams'], items: [{ s: 'dModel' }, { s: 'dQuestion' }] },
@@ -2172,13 +2172,13 @@ async function subjPress(id, btn, force) {
       rels = t.rels;
     }
     let r;
-    try { r = range ? (it.symbols ? USUB.honorRange(pkg, range.start, range.length) : USUB.wrapRange(pkg, range.start, range.length, it.op.brackets ? 'verse' : 'hadith')) : pick ? USUB.insertAt(pkg, mode.none ? 'all' : mode.at, pick.pieces) : it.line ? USUB.addLine(pkg, it.line) : it.pics ? USUB.pics(pkg, it.pics) : it.table ? USUB.unusedCells(pkg, cellSel && cellSel.cells) : it.words ? USUB.wordsTable(pkg) : it.ksaAnswers ? USUB.ksaAnswers(pkg) : it.zubda ? USUB.zubda(pkg) : it.followUp ? USUB.followUp(pkg) : it.poem ? USUB.poemCols(pkg) : it.choices ? USUB.options(pkg, it.choices, it.bullet) : USUB.apply(pkg, it.op, it.pin); }
+    try { r = range ? (it.symbols ? USUB.honorRange(pkg, range.start, range.length) : USUB.wrapRange(pkg, range.start, range.length, it.op.brackets ? 'verse' : 'hadith')) : pick ? USUB.insertAt(pkg, mode.none ? 'all' : mode.at, pick.pieces) : it.line ? USUB.addLine(pkg, it.line) : it.pics ? USUB.pics(pkg, it.pics) : it.table ? USUB.unusedCells(pkg, cellSel && cellSel.cells) : it.tableQ ? USUB.tableQuestion(pkg) : it.words ? USUB.wordsTable(pkg) : it.ksaAnswers ? USUB.ksaAnswers(pkg) : it.zubda ? USUB.zubda(pkg) : it.followUp ? USUB.followUp(pkg) : it.poem ? USUB.poemCols(pkg) : it.choices ? USUB.options(pkg, it.choices, it.bullet) : USUB.apply(pkg, it.op, it.pin); }
     catch (e) { await clearSel(slideId); slideId = null; if (e.message === 'nosel') return needSel(it); if (e.message === 'notable') { say(L('حدّد جدولًا أولًا !', 'Select a table first!')); return; } if (e.message === 'two') { say(L('حدّد صورتين أو أكثر أولًا !', 'Select two or more pictures first!')); return; } throw e; }
     if (it.symbols && !pick && !r.count) { await clearSel(slideId); slideId = null; again = { at: ts ? (range ? range.start + range.length : ts.start + (ts.length || 0)) : -1 }; return; }
     if (!it.line && !it.choices && !it.pin && !r.count) { await clearSel(slideId); slideId = null; rsay(L('لا يوجد في المحدد ما يتغيّر بـ«' + it.ar + '».', 'Nothing in the selection changes with «' + it.en + '».')); return; }
     let newId = slideId;
     // a new box (its picture rels), or the cell markers on the live slide: always rebuilt from the XML
-    if (sample || cellSel || !(await UQ.apply(slideId, before, r.xml, exportSlide).catch(() => false))) {
+    if (sample || cellSel || (it.tableQ && r.moved) || !(await UQ.apply(slideId, before, r.xml, exportSlide).catch(() => false))) {   // tables moved: rebuilt
       newId = await insertAfter(await UR.buildPackage(pkg, r.xml, rels), slideId);
       await deleteSlide(slideId);
     }
@@ -2196,6 +2196,7 @@ async function subjPress(id, btn, force) {
     if (pick) { rsay(mode.none ? L('أُضيف الرمز «' + pick.ar + '» في الأسفل.', 'The symbol «' + pick.en + '» was added at the bottom.') : L('أُدرج الرمز «' + pick.ar + '».', 'The symbol «' + pick.en + '» was inserted.')); return; }
     if (sample) { rsay(L('أُضيف «' + it.ar + '» في الأسفل، اكتب فيه.', '«' + it.en + '» was added at the bottom: type in it.')); return; }
     rsay(it.ksaAnswers ? (r.empty ? L('أُضيف جدول أجوبة فارغ: اكتب الحروف واسم الوحدة والدرس', 'An empty answers table was added: type the letters and the names') : L('أُضيف جدول الأجوبة، وفيه ' + r.count + ' من الإجابات', 'Answers table added: ' + r.count + ' answers')) + (r.over ? L('، وتجاوز أسفل الصفحة.', ', and it goes past the bottom.') : '.')
+      : it.tableQ ? (r.many ? L('سؤال بـ' + r.tables + ' جداول: نصه أحمر عريض بلا Q، وسطر بين الجداول.', 'A question with ' + r.tables + ' tables: red bold text, no Q, one row apart.') : L('سؤال بجدول واحد: رمز Q، ونصه ليس أحمر عريضًا.', 'A question with one table: the Q symbol, not red bold.'))
       : it.zubda ? L('حُذف «تدرب وتفوق» وQR الاختبار من الشريحة (' + r.count + ' عناصر)، وبقي QR الفيديو.', '«Practice» and the quiz QR went (' + r.count + ' objects); the video QRs stay.')
       : it.line ? L('أُضيف الخط الفاصل.', 'The divider line was added.')
       : it.choices === 'pics' ? L('أُضيفت ' + r.count + ' نقاط O تحت الصور.', r.count + ' O bullets added under the pictures.')
@@ -2641,9 +2642,10 @@ async function emptyGrid(b64, ext) {
   return cv.toDataURL('image/png').split(',')[1];
 }
 // empty lines for the student in the place of a hidden solution, or nothing (saved on this device)
-let solLines = !!load('ur-sollines', false);
-function paintSolLines() { document.querySelectorAll('#solLines button').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.v === '1') === solLines))); }
-document.getElementById('solLines').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; solLines = b.dataset.v === '1'; save('ur-sollines', solLines); paintSolLines(); });
+// 0 no lines · 1 writing lines (from the left margin, p.154) · 2 full lines from margin to margin (p.156); an old saved true = 1
+let solLines = +load('ur-sollines', 0) || 0;
+function paintSolLines() { document.querySelectorAll('#solLines button').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.v === solLines))); }
+document.getElementById('solLines').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; solLines = +b.dataset.v; save('ur-sollines', solLines); paintSolLines(); });
 paintSolLines();
 // the button follows the slide on screen: its solutions hidden → «Show solutions», shown → «Hide solutions»
 let solState = false;
@@ -2736,7 +2738,7 @@ async function solSlide(id, mode) {
         if (drawn) grids[f.i] = f.w && f.h ? gridPicture(f.w, f.h) : drawn;
       } catch (e) {}
     }
-    r = UR.hideSolutions(pkg, grids, { lines: solLines, ltr: subject === 'english', problemsNoLines: !!(SG.subjects[subject] && SG.subjects[subject].problemsNoLines) });
+    r = UR.hideSolutions(pkg, grids, { lines: solLines > 0, whole: solLines === 2, ltr: subject === 'english', problemsNoLines: !!(SG.subjects[subject] && SG.subjects[subject].problemsNoLines) });
   }
   if (!r.count) return 0;
   const newId = await insertAfter(await UR.buildPackage(pkg, r.xml, r.rels), id);

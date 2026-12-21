@@ -117,7 +117,7 @@ const USUB = (() => {
 
   // any button by its id: the subject cards, the sections and the «موضوعي» row
   function item(id) {
-    const all = [].concat(SECTION, GENERAL, [BLANK, UNUSED, WORDS], PICS, DOCS);
+    const all = [].concat(SECTION, GENERAL, [BLANK, UNUSED, TQUESTION, WORDS], PICS, DOCS);
     for (const v of Object.values(ITEMS)) (Array.isArray(v) ? [v] : v.rows.map(r => r.items)).forEach(a => all.push(...a));
     return all.find(it => it.id === id) || null;
   }
@@ -822,6 +822,32 @@ const USUB = (() => {
   // bottom corner) get the diagonal pattern; the other cells are left as they are
   // cells: the cells the user selected ({ frame: graphicFrame id, r, c }), else the empty ends of the last row
   // of the selected tables
+  // p.77: unused cells side by side are merged into one («تُدمج لتظهر كمساحة واحدة»): in each row, a run of patterned
+  // cells becomes one cell (the first gets the whole gridSpan, the others hMerge). Cells merged down (vMerge) stay.
+  function mergeUnused(tbl) {
+    const isUn = tc => { const pr = [...tc.children].find(x => x.localName === 'tcPr'); return !!(pr && [...pr.children].some(x => x.localName === 'pattFill' && x.getAttribute('prst') === SG.unusedCell.prst)); };
+    let merged = 0;
+    for (const tr of [...tbl.children].filter(x => x.localName === 'tr')) {
+      const tcs = [...tr.children].filter(x => x.localName === 'tc');
+      // lead cells (not hMerge) with the cells they already cover
+      const leads = [];
+      for (const tc of tcs) { if (tc.getAttribute('hMerge') && leads.length) leads[leads.length - 1].cover.push(tc); else leads.push({ tc, cover: [] }); }
+      let k = 0;
+      while (k < leads.length) {
+        let j = k;
+        while (j < leads.length && isUn(leads[j].tc) && !leads[j].tc.getAttribute('vMerge') && !leads[j].tc.getAttribute('rowSpan')) j++;
+        if (j - k >= 2) {
+          const run = leads.slice(k, j), first = run[0].tc;
+          const span = run.reduce((n, l) => n + 1 + l.cover.length, 0);
+          first.setAttribute('gridSpan', String(span));
+          for (const l of run.slice(1)) { l.tc.removeAttribute('gridSpan'); l.tc.setAttribute('hMerge', '1'); }
+          merged += run.length - 1;
+        }
+        k = Math.max(j, k + 1);
+      }
+    }
+    return merged;
+  }
   function unusedCells(pkg, cells) {
     const doc = UR.parseXml(pkg.files.slide), A = NS.a, U2 = SG.unusedCell;
     const pattern = tc => {
@@ -838,6 +864,7 @@ const USUB = (() => {
         const id = (cnvOf(core(el)) || { getAttribute: () => '' }).getAttribute('id');
         for (const tbl of desc(el, 'a', 'tbl')) [...tbl.children].filter(x => x.localName === 'tr').forEach((tr, r) =>
           [...tr.children].filter(x => x.localName === 'tc').forEach((tc, c) => { if (cells.some(q => q.frame === id && q.r === r && q.c === c)) { pattern(tc); n++; } }));
+        if (U2.merge) for (const tbl of desc(el, 'a', 'tbl')) mergeUnused(tbl);
       }
       return { xml: UR.serialize(doc), count: n };
     }
@@ -854,8 +881,68 @@ const USUB = (() => {
       for (let k = 0; k < cells.length && !txt(cells[k]); k++) ends.push(cells[k]);
       for (let k = cells.length - 1; k >= 0 && !txt(cells[k]); k--) if (!ends.includes(cells[k])) ends.push(cells[k]);
       for (const tc of ends) { pattern(tc); count++; }
+      if (U2.merge) mergeUnused(tbl);
     }
     return { xml: UR.serialize(doc), count };
+  }
+  // ---------- p.80 rule 11: a question with tables ----------
+  // The question (the top selected text box) and its tables (the selected ones, or else the tables right under it, up
+  // to the next object that is not a table). Two tables or more: the question's text red bold without the Q, and one
+  // row between the tables; one table: the Q symbol, and never red bold.
+  function tableQuestion(pkg) {
+    const doc = UR.parseXml(pkg.files.slide), G = SG.spacing.row;
+    const items = topItems(doc).map(el => ({ el, c: core(el), n: cnvOf(core(el)), g: U.geomOf(el, pkg) })).filter(t => t.n && t.g);
+    const isSel = t => / #ursel$/.test(t.n.getAttribute('name') || '');
+    const isTbl = t => desc(t.el, 'a', 'tbl').length > 0;
+    const hasText = t => t.c.localName === 'sp' && desc(t.c, 'a', 't').some(x => x.textContent.trim());
+    const q = items.filter(t => isSel(t) && hasText(t)).sort((a, b) => a.g.y - b.g.y)[0];
+    if (!q) throw new Error('nosel');
+    let tbls = items.filter(t => isSel(t) && isTbl(t));
+    if (!tbls.length) {
+      const below = items.filter(t => t !== q && t.g.y >= q.g.y + q.g.h - 2 * 12700).sort((a, b) => a.g.y - b.g.y);
+      for (const t of below) { if (isTbl(t)) tbls.push(t); else if (!/^UULA (Footer|Watermark)|^CustomPageNumber_/.test(t.n.getAttribute('name') || '')) break; }
+    }
+    if (!tbls.length) throw new Error('notable');
+    tbls.sort((a, b) => a.g.y - b.g.y);
+    const many = tbls.length >= 2;
+    const p = paras(q.el).find(x => desc(x, 'a', 't').some(t => t.textContent.trim()));
+    let pPr = kidsA(p, 'pPr')[0];
+    if (!pPr) { pPr = mk(doc, 'pPr'); p.insertBefore(pPr, p.firstChild); }
+    [...pPr.children].filter(x => /^bu/.test(x.localName)).forEach(x => pPr.removeChild(x));
+    const after = [...pPr.children].find(x => ['tabLst', 'defRPr', 'extLst'].includes(x.localName)) || null;
+    if (many) {
+      pPr.setAttribute('marL', '0'); pPr.setAttribute('indent', '0');
+      pPr.insertBefore(mk(doc, 'buNone'), after);
+    } else {
+      pPr.setAttribute('marL', '180975'); pPr.setAttribute('indent', '-180975');
+      for (const x of ['<a:buClr><a:srgbClr val="' + SG.color.question + '"/></a:buClr>', '<a:buSzPct val="100000"/>', '<a:buFont typeface="UULA Sans Black" panose="00000300000000000000" pitchFamily="2" charset="-78"/>', '<a:buChar char="Q"/>'])
+        pPr.insertBefore(U.frag(doc, x), after);
+    }
+    // the words: red bold with many tables; with one, a red bold text goes back to black regular
+    for (const r of runsOf(p)) {
+      let pr = kidsA(r, 'rPr')[0]; if (!pr) { pr = mk(doc, 'rPr'); r.insertBefore(pr, r.firstChild); }
+      const fill = desc(pr, 'a', 'srgbClr')[0], red = fill && /^(FF0000|C00000)$/i.test(fill.getAttribute('val') || '');
+      if (many) styleRPr(pr, { color: SG.color.question, b: true });
+      else if (red || pr.getAttribute('b') === '1') styleRPr(pr, { color: '000000', b: false });
+    }
+    // one row between the tables of the question; what is under the last table moves with it
+    let moved = 0;
+    if (many) {
+      const last0 = tbls[tbls.length - 1].g.y + tbls[tbls.length - 1].g.h;
+      let y = tbls[0].g.y + tbls[0].g.h;
+      for (const t of tbls.slice(1)) {
+        const ny = Math.round(y + SG.spacing.sameQuestionTables * G);
+        // already one row apart (the guide itself has 79672): left where it is
+        if (Math.abs(ny - t.g.y) <= G / 4) { y = t.g.y + t.g.h; continue; }
+        for (const gf of (t.el.localName === 'graphicFrame' ? [t.el] : []).concat(desc(t.el, 'p', 'graphicFrame'))) { const off = U.kid(U.xfrmOf(gf), 'off', 'a'); if (off) off.setAttribute('y', String(ny)); }
+        moved++; t.g.y = ny; y = ny + t.g.h;
+      }
+      const d = Math.round(y - last0);
+      if (d) for (const t of items) if (!tbls.includes(t) && t !== q && t.g.y >= last0 - 2 * 12700 && !/^UULA (Footer|Watermark)|^CustomPageNumber_/.test(t.n.getAttribute('name') || '')) {
+        const off = U.kid(U.xfrmOf(t.c), 'off', 'a'); if (off) off.setAttribute('y', String(Math.round(t.g.y + d)));
+      }
+    }
+    return { xml: UR.serialize(doc), count: 1, many, tables: tbls.length, moved };
   }
   // ---------- a button pressed with nothing selected: it inserts (Zaher 2026-12-21) ----------
   // «كالعادة له وظيفتان: التحويل إذا كان نص أو مربع محددًا، والإدراج إذا لم يكن شيء محددًا». The sample text of a new
@@ -1108,6 +1195,8 @@ const USUB = (() => {
   }
   const WORDS = { id: 'aWords', ar: 'جدول المفردات', en: 'Words table', sign: '▤', words: true,
     tip: ['● «المفردة: معناها» ← جدول تحت البيت: مفردتان في الصف، المفردة عريضة، رمادي وأبيض بالتناوب · ص103', '● «word: meaning» → the table under the verse: two a row, the word bold, grey and white rows · p.103'] };
+  const TQUESTION = { id: 'tQuestion', ar: 'سؤال بجداول', en: 'Table question', sign: 'Q', tableQ: true,
+    tip: ['● السؤال وجداوله ← جدولان فأكثر: نص السؤال أحمر عريض بلا Q وسطر بين الجداول · جدول واحد: Q · ص80', '● the question and its tables → 2+ tables: red bold text, no Q, one row apart · one table: Q · p.80'] };
   const UNUSED = { id: 'tUnused', ar: 'خلايا غير مستخدمة', en: 'Unused cells', sign: '▨', table: 'unused',
     tip: ['● جدول ← الخلايا الفارغة في طرفي آخر صف بنقش مائل · ص77', '● a table → the empty cells at the ends of its last row get the diagonal pattern · p.77'] };
   const PICS = [
@@ -1134,6 +1223,6 @@ const USUB = (() => {
   const rangeOk = op => op && !op.tag && !op.only && !op.digits && !op.marks && !op.space && !op.lnSpc && !op.algn && op.rtl == null && ['color', 'b', 'i', 'font', 'sz'].some(k => op[k] != null);
 
 
-  return { LIST, ITEMS, GENERAL, SECTION, PICS, DOCS, item, sample, symbols, insertAt, wrapRange, honorRange, hasHonorific: t => HONOR().test(t || ''), pics, unusedCells, wordsTable, ksaAnswers, zubda, apply, addLine, options, picOptions, followUp, poemCols, rangeOk, HARAKAT, latinPieces, toAr, toEn };
+  return { LIST, ITEMS, GENERAL, SECTION, PICS, DOCS, item, sample, symbols, insertAt, wrapRange, honorRange, hasHonorific: t => HONOR().test(t || ''), pics, unusedCells, tableQuestion, wordsTable, ksaAnswers, zubda, apply, addLine, options, picOptions, followUp, poemCols, rangeOk, HARAKAT, latinPieces, toAr, toEn };
 })();
 if (typeof module !== 'undefined') module.exports = USUB;

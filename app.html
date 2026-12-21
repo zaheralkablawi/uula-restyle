@@ -8445,6 +8445,24 @@ function objGaps(list, mv) {
   for (const b of bands) for (const o of b.items) if (Math.abs(o.y - at(o.r).y) > 1) mv[o.r.key] = Object.assign(mv[o.r.key] || {}, { y: o.y });
 }
 // only: the ids of the selected objects (two or more) — then the gaps are set between those only, the rest stays
+// the height (pt) of a text wrapped in a width (pt): greedy by words, measured with the text's font; null = unknown
+// (mixed sizes). One line = 1.2 × the font size, as PowerPoint draws single spacing
+let wrapCv = null;
+function wrapHeight(text, size, name, bold, width) {
+  if (!size || !text.trim() || width < 20) return null;
+  wrapCv = wrapCv || document.createElement('canvas').getContext('2d');
+  wrapCv.font = (bold ? 'bold ' : '') + size + 'px "' + (name || 'Arial') + '", Arial, sans-serif';
+  let lines = 0;
+  for (const para of text.split(/\r\n|[\r\n\v]/)) {
+    let n = 1, cur = '';
+    for (const w of para.split(/\s+/).filter(Boolean)) {
+      const t = cur ? cur + ' ' + w : w;
+      if (cur && wrapCv.measureText(t).width > width * 1.03) { n++; cur = w; } else cur = t;
+    }
+    lines += n;
+  }
+  return lines * size * 1.2;
+}
 async function spaceSlide(id, only) {
   const { W, H } = await getSize();
   return run(async ctx => {
@@ -8475,6 +8493,13 @@ async function spaceSlide(id, only) {
       else if (/UULA:topic|^UULA topic/.test(nm) || (one && Math.abs(sz - SG.font.topic / 100) < 0.3)) r.gapBefore = r.gapAfter = SG.spacing.aroundSubtitle;
       // p.86: the main question of an exam («السؤال الأول» on its own line): three rows after it
       else if (/UULA:examq/.test(nm) || (one && new RegExp(SG.exam.questionRe).test(t) && t.trim().length < 60)) r.gapAfter = SG.spacing.afterExamQuestion; });
+    // a text box whose text wraps to more lines than its height (real PowerPoint keeps the old height of an
+    // auto-fit box until its text is edited, e.g. after a conversion made the text bigger): the height of the
+    // wrapped text, measured line by line, so the next object does not land on it (Zaher 2026-12-21)
+    const fit = sh.items.map((s, k) => { if (s.type !== 'TextBox' || prac.has(k) || (only && !only.includes(s.id))) return null; try { const f = s.textFrame, r = f.textRange; f.load('leftMargin,rightMargin,topMargin,bottomMargin,wordWrap'); r.load('text,font/size,font/name,font/bold'); return { f, r }; } catch (e) { return null; } });
+    await ctx.sync().catch(() => {});
+    fit.forEach((o, k) => { try { if (!o || o.f.wordWrap === false) return; const need = wrapHeight(o.r.text || '', o.r.font.size, o.r.font.name, o.r.font.bold, sh.items[k].width - (o.f.leftMargin || 0) - (o.f.rightMargin || 0));
+      if (need && need + (o.f.topMargin || 0) + (o.f.bottomMargin || 0) > sh.items[k].height + 3) { const h = need + (o.f.topMargin || 0) + (o.f.bottomMargin || 0); rects[k].h = h * PT; rects[k].grow = h; } } catch (e) {} });
     // «تدرب وتفوق» (Zaher 2026-12-13): never moved nor changed by the spacing buttons — the box and all on it stay
     // exactly where they are; the content above it must stay above its top (the trophy rises above the box)
     prac.forEach(k => { rects[k].fixed = true; });
@@ -8518,6 +8543,7 @@ async function spaceSlide(id, only) {
       if (m.y != null && Math.abs(m.y / PT - s.top) > 0.2) { s.top = m.y / PT; moved++; }
       if (m.h != null) s.height = m.h / PT;
     }
+    rects.forEach(r => { if (r.grow && !(mv[r.key] && mv[r.key].h != null)) sh.items[r.key].height = r.grow; });
     await ctx.sync();
     return { status: 'ok', moved };
   }).then(async r => { await frameTop(id); return r; });

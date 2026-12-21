@@ -417,7 +417,7 @@ function iconHtml(id, col) {
   return '<i style="background:#' + (col || 'FFFFFF') + '"></i>';
 }
 // one card per group: a coloured strip and the title; every group always open
-const GROUP_COL = { 'عناوين': '1F71DE', 'نصوص': '8C8C8C', 'أسئلة': 'FF0000', 'الحلول': '1F71DE', 'إطارات': 'E69138', 'إطارات حول المحدد': 'E69138', 'جداول': '44546A', 'تنسيق جدول محدد': '44546A', 'نهاية الدرس': '7030A0', 'أخرى': '00B050', 'شعر': 'C45A11', 'صور': '8C8C8C', 'رموز': '00B050', 'معلق': 'FFC000', 'QR': '44546A' };
+const GROUP_COL = { 'عناوين': '1F71DE', 'نصوص': '8C8C8C', 'أسئلة': 'FF0000', 'الحلول': '1F71DE', 'إطارات': 'E69138', 'إطارات حول المحدد': 'E69138', 'جداول': '44546A', 'تنسيق جدول محدد': '44546A', 'نهاية الدرس': '7030A0', 'أخرى': '00B050', 'شعر': 'C45A11', 'صور': '8C8C8C', 'ملفات': '000000', 'رموز': '00B050', 'معلق': 'FFC000', 'QR': '44546A' };
 function groupCard(where, key, title, col) {
   const d = document.createElement('div'); d.className = 'tgroup';
   d.innerHTML = '<div class="gt"><span class="bar" style="background:#' + (col || GROUP_COL[key] || '9aa3ad') + '"></span><span>' + title + '</span></div>';
@@ -1223,6 +1223,8 @@ const MERGED = [
     { id: 'tableMain', ar: 'رأس وعمود رئيسي', en: 'Header + main column', col: 'DAE0E9', role: 'tableMain', tpl: 'tableMain' },
     { id: 'tablePlain', ar: 'جدول بلا رأس', en: 'No header', col: 'F1F1F1', role: 'tablePlain' },
     { s: 'tUnused' }] },                                                                          // p.77
+  // p.83–94 Design Guidelines by Document Type: the exams
+  { g: 'ملفات', ge: 'Documents', title: ['أنواع الملفات', 'Document types'], full: ['Design Guidelines by Document Type · ص83–94', 'Design Guidelines by Document Type · p.83–94'], items: USUB.DOCS.map(x => ({ s: x.id })) },
   // p.98–139 Subjects Exceptions: the subject's own card
   { exceptions: true },
   // p.141–143 Cancelled Content
@@ -2040,7 +2042,9 @@ async function spaceSlide(id, only) {
       // SG 4.4 p.22: three rows after the lesson name (22pt) and around a subtitle (16.5pt), compulsory
       const nm = s.name || '', one = t.trim() && !/[\r\n\v]/.test(t.trim());
       if (/UULA:lesson|^UULA header/.test(nm) || (one && Math.abs(sz - SG.font.lesson / 100) < 0.6)) r.gapAfter = SG.spacing.afterLesson;
-      else if (/UULA:topic|^UULA topic/.test(nm) || (one && Math.abs(sz - SG.font.topic / 100) < 0.3)) r.gapBefore = r.gapAfter = SG.spacing.aroundSubtitle; });
+      else if (/UULA:topic|^UULA topic/.test(nm) || (one && Math.abs(sz - SG.font.topic / 100) < 0.3)) r.gapBefore = r.gapAfter = SG.spacing.aroundSubtitle;
+      // p.86: the main question of an exam («السؤال الأول» on its own line): three rows after it
+      else if (/UULA:examq/.test(nm) || (one && new RegExp(SG.exam.questionRe).test(t) && t.trim().length < 60)) r.gapAfter = SG.spacing.afterExamQuestion; });
     // «تدرب وتفوق» (Zaher 2026-12-13): never moved nor changed by the spacing buttons — the box and all on it stay
     // exactly where they are; the content above it must stay above its top (the trophy rises above the box)
     prac.forEach(k => { rects[k].fixed = true; });

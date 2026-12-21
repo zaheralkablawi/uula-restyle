@@ -66,6 +66,7 @@ const SG = (() => {
     // p.22 and p.47: the spacing between objects, in rows
     spacing: {
       afterLesson: 3, aroundSubtitle: 3,          // compulsory
+      afterExamQuestion: 3,                       // p.86: «السؤال الأول» of an exam, then three rows
       oneLineQuestions: 1, aroundQR: 1, aroundPicture: 1,
       overflowRow: 0.5                            // text more than half a row over the line counts as a whole row
     },
@@ -84,6 +85,12 @@ const SG = (() => {
     hadithMarks: { chars: '«»', font: 'Times New Roman' },                      // the quote marks of a hadith (p.26, p.108)
     // p.52–54 Images: a picture outside a container has a thin grey border, inside one none; pictures side by side
     // are aligned on their bottom edge (Align Bottom), whatever their heights
+    // p.83–94 «Design Guidelines by Document Type»: the exams (short and final)
+    exam: {
+      model: { color: '000000', b: true, sz: 1650 },   // p.85: «نموذج 1» at the top, as a topic name, black bold 16.5, numbers not words
+      question: { color: '000000', b: true },          // p.86: «السؤال الأول» on its own line, black bold, three rows after
+      questionRe: '^\\s*السؤال\\s+(الأول|الثاني|الثالث|الرابع|الخامس|السادس|السابع|الثامن|التاسع|العاشر)'
+    },
     // p.103 (Arabic): the meanings of the words of a verse, in a table right under it: full content width, rows of
     // 255600 alternating F1F1F1 / white, two words a row, the word bold then «:» and its meaning plain, from the right
     wordsTable: { rowH: 255600, perRow: 2, sz: 1100, gapAbove: 66180 },

@@ -89,7 +89,7 @@ const USUB = (() => {
 
   // any button by its id: the subject cards, the sections and the «موضوعي» row
   function item(id) {
-    const all = [].concat(SECTION, GENERAL, [BLANK, UNUSED, WORDS], PICS);
+    const all = [].concat(SECTION, GENERAL, [BLANK, UNUSED, WORDS], PICS, DOCS);
     for (const v of Object.values(ITEMS)) (Array.isArray(v) ? [v] : v.rows.map(r => r.items)).forEach(a => all.push(...a));
     return all.find(it => it.id === id) || null;
   }
@@ -317,6 +317,12 @@ const USUB = (() => {
         }
         // the equations: digits follow the choice too (their style stays the equation's own)
         if (op.digits) for (const mt of desc(p, 'm', 't')) { const v = op.digits === 'ar' ? toAr(mt.textContent) : toEn(mt.textContent); if (v !== mt.textContent) { mt.textContent = v; count++; } }
+      }
+      // a role the spacing reads (not hidden with the solutions): «UULA:topic», «UULA:examq»
+      if (op.tag && !pin) {
+        const n = cnvOf(core(el));
+        const base = (n.getAttribute('name') || '').replace(/ #ursel$/, '').replace(/^UULA:[a-z]+\s*/, '');
+        n.setAttribute('name', 'UULA:' + op.tag + ' ' + base + ' #ursel'); count++;
       }
       // hidden with the solutions: the name keeps the choice (as «حل السؤال» does)
       if (pin) {
@@ -548,6 +554,13 @@ const USUB = (() => {
     }
     return { xml: UR.serialize(doc), count: entries.length };
   }
+  // p.83–94: the exams
+  const DOCS = [
+    { id: 'dModel', ar: 'عنوان النموذج', en: 'Model title', sign: '١', op: Object.assign({ tag: 'topic' }, SG.exam.model),
+      tip: ['● «نموذج 1» ← أسود عريض 16.5 بتنسيق العنوان الفرعي (3 أسطر قبله وبعده) · ص85', '● «Model 1» → black bold 16.5 as a topic name (3 rows around) · p.85'] },
+    { id: 'dQuestion', ar: 'السؤال الأول…', en: 'Main question', sign: 'س', op: Object.assign({ tag: 'examq' }, SG.exam.question),
+      tip: ['● «السؤال الأول» ← سطر مستقل أسود عريض، و3 أسطر بعده عند ↕ · ص86', '● «First question» → its own line, black bold, 3 rows after it with ↕ · p.86'] }
+  ];
   const WORDS = { id: 'aWords', ar: 'جدول المفردات', en: 'Words table', sign: '▤', words: true,
     tip: ['● «المفردة: معناها» ← جدول تحت البيت: مفردتان في الصف، المفردة عريضة، رمادي وأبيض بالتناوب · ص103', '● «word: meaning» → the table under the verse: two a row, the word bold, grey and white rows · p.103'] };
   const UNUSED = { id: 'tUnused', ar: 'خلايا غير مستخدمة', en: 'Unused cells', sign: '▨', table: 'unused',
@@ -567,9 +580,9 @@ const USUB = (() => {
   ];
 
   // a style that only colours, bolds, slants or changes the font can go on the text range selected inside a box
-  const rangeOk = op => op && !op.only && !op.digits && !op.marks && !op.space && !op.lnSpc && !op.algn && op.rtl == null && ['color', 'b', 'i', 'font', 'sz'].some(k => op[k] != null);
+  const rangeOk = op => op && !op.tag && !op.only && !op.digits && !op.marks && !op.space && !op.lnSpc && !op.algn && op.rtl == null && ['color', 'b', 'i', 'font', 'sz'].some(k => op[k] != null);
 
 
-  return { LIST, ITEMS, GENERAL, SECTION, PICS, item, pics, unusedCells, wordsTable, apply, addLine, options, rangeOk, HARAKAT, latinPieces, toAr, toEn };
+  return { LIST, ITEMS, GENERAL, SECTION, PICS, DOCS, item, pics, unusedCells, wordsTable, apply, addLine, options, rangeOk, HARAKAT, latinPieces, toAr, toEn };
 })();
 if (typeof module !== 'undefined') module.exports = USUB;

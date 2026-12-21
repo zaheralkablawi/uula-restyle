@@ -1253,9 +1253,9 @@ const MERGED = [
       { id: 'question', ar: 'سؤال', en: 'Question', col: 'FF0000', role: 'question', tpl: 'question' },
       { id: 'problem', ar: 'مسألة', en: 'Problem', col: '00B050', tpl: 'problem' },
       { id: 'answer', ar: 'حل السؤال', en: 'Solution', col: '1F71DE', role: 'answer', tpl: 'answer' },
-      { s: 'qParts' }, { s: 'qFollow' },                                                                              // p.33: black ▪ parts of one question
-      { id: 'other', ar: 'صيغة أخرى', en: 'Other form', role: 'other', tpl: 'other' },             // p.42
-      { s: 'qBlank' }] },                                                                           // p.37–38
+      { id: 'other', ar: 'صيغة أخرى', en: 'Other form', role: 'other', tpl: 'other' }] },          // p.42
+    // p.33, p.37–38, p.44: the parts of a question and its answer
+    { label: 'أجزاء', le: 'Parts', items: [{ s: 'qParts' }, { s: 'qBlank' }, { s: 'qFollow' }] },
     // p.33–36: multiple choice with the O bullet (the objective tables «ظلل…» are a Math / KSA row, subjRows)
     { label: 'موضوعي', le: 'Objective', items: USUB.GENERAL.filter(x => !['bCols', 'qParts', 'qFollow'].includes(x.id)).map(x => ({ s: x.id })) }] },
   // p.50 Arabic poetry

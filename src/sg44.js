@@ -85,6 +85,13 @@ const SG = (() => {
     hadithMarks: { chars: '«»', font: 'Times New Roman' },                      // the quote marks of a hadith (p.26, p.108)
     // p.52–54 Images: a picture outside a container has a thin grey border, inside one none; pictures side by side
     // are aligned on their bottom edge (Align Bottom), whatever their heights
+    // p.138–139 KSA (التحصيلي والقدرات): the answers tables at the end of the booklet, one per lesson; six columns of
+    // 990000 (number DAE0E9 bold, its letter blue plain), the first rows the unit (A5AFBF, only in its first table)
+    // and the lesson (CAD0D8 bold); one row between the tables of a unit, three before a new unit
+    ksa: {
+      answers: { cols: 3, rowH: 255600, unit: 'A5AFBF', lesson: 'CAD0D8', num: 'DAE0E9', letter: '1F71DE', alt: 'F1F1F1', gapLesson: 1, gapUnit: 3 },
+      letters: 'أبجد'
+    },
     // p.83–94 «Design Guidelines by Document Type»: the exams (short and final)
     exam: {
       model: { color: '000000', b: true, sz: 1650 },   // p.85: «نموذج 1» at the top, as a topic name, black bold 16.5, numbers not words

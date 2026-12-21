@@ -20,7 +20,8 @@ const USUB = (() => {
     { id: 'science', pages: '131–135', ar: 'العلوم', en: 'Science', col: '2AB672' },
     { id: 'arabic', pages: '98–103', ar: 'اللغة العربية', short: 'العربي', en: 'Arabic', col: 'C45A11' },
     { id: 'islamic', pages: '108–112', ar: 'التربية الإسلامية', short: 'الإسلامية', en: 'Islamic', col: '2AB672' },
-    { id: 'english', pages: '105–106', ar: 'اللغة الإنجليزية', short: 'الإنجليزي', en: 'English', col: 'FF0000' }
+    { id: 'english', pages: '105–106', ar: 'اللغة الإنجليزية', short: 'الإنجليزي', en: 'English', col: 'FF0000' },
+    { id: 'ksa', pages: '138–139', ar: 'التحصيلي والقدرات (KSA)', short: 'KSA', en: 'KSA', col: '006C35' }
   ];
 
   // ---------- the buttons of each subject ----------
@@ -66,6 +67,13 @@ const USUB = (() => {
       { id: 'iAnswer', ar: 'إجابة أساسية', en: 'Main answer', sign: 'ج', op: S.islamic.mainAnswer, pin: 'answer', tip: ['● ← أزرق عريض (حل) · ص108', '● → blue bold (solution) · p.108'] },
       { id: 'iEvidence', ar: 'شرح ودليل', en: 'Evidence', sign: 'د', op: S.islamic.evidence, pin: 'answer', tip: ['● ← أسود مائل تحت الإجابة بسطر (يُحذف معها) · في الاختياري وصح وخطأ «جزء من السؤال» · ص108–109', '● → black italic a row under the answer (removed with it) · in choice/true-false use «part of question» · p.108–109'] },
     ],
+    // p.138–139: the multiple choice of each lesson numbered from 1, letters أ ب ج د in circles; the answers at the end
+    ksa: { rows: [
+      { label: 'موضوعي', le: 'Objective', dir: true, letters: true, items: [{ id: 'mcqTable', ref: 'mcqTable' }] },
+      { label: 'الأجوبة', le: 'Answers', items: [
+        { id: 'kAnswers', ar: 'جدول الأجوبة', en: 'Answers table', sign: '▦', ksaAnswers: true,
+          tip: ['● «الوحدة…» «الدرس…» وحروف الأجوبة ← جدول الأجوبة · ○ ← جدول فارغ لدرس · ص139', '● «unit…» «lesson…» and the answer letters → the answers table · ○ → an empty lesson table · p.139'] }] }
+    ] },
     english: [
       { id: 'eQuestion', ar: 'ترجمة سؤال', en: 'Question translation', sign: 'س', op: S.english.trQuestion, tip: ['● ← أسود من اليمين (ترجمة عنوان: «عنوان الأسئلة») · ص105', '● → black, right-aligned (a heading: «Questions heading») · p.105'] },
       { id: 'eAnswer', ar: 'ترجمة إجابة', en: 'Answer translation', sign: 'ج', op: S.english.trAnswer, pin: 'answer', tip: ['● ← أزرق مائل من اليمين (حل) · ص105', '● → blue italic, right-aligned (solution) · p.105'] },
@@ -561,6 +569,55 @@ const USUB = (() => {
     { id: 'dQuestion', ar: 'السؤال الأول…', en: 'Main question', sign: 'س', op: Object.assign({ tag: 'examq' }, SG.exam.question),
       tip: ['● «السؤال الأول» ← سطر مستقل أسود عريض، و3 أسطر بعده عند ↕ · ص86', '● «First question» → its own line, black bold, 3 rows after it with ↕ · p.86'] }
   ];
+  // p.139: the answers table of one lesson. From the selected boxes: a line with «الوحدة» → the unit row, a line with
+  // «الدرس» → the lesson row, then the letters أ ب ج د in order (with or without their numbers); nothing selected →
+  // an empty table of 12 answers. It goes one row under the last object (three rows when it opens a unit)
+  function ksaAnswers(pkg) {
+    const doc = UR.parseXml(pkg.files.slide), K = SG.ksa.answers, C = SG.color, ROW = UR.ROW, M = UR.M;
+    const items = topItems(doc).map(el => ({ el, c: core(el), n: cnvOf(core(el)), g: U.geomOf(el, pkg) })).filter(t => t.g && t.n);
+    const sel = items.filter(t => / #ursel$/.test(t.n.getAttribute('name') || '') && t.c.localName === 'sp').sort((a, b) => a.g.y - b.g.y);
+    let unit = '', lesson = '', letters = [];
+    for (const t of sel) for (const p of desc(t.c, 'a', 'p')) {
+      const line = desc(p, 'a', 't').map(x => x.textContent).join('').trim(); if (!line) continue;
+      if (/الوحدة/.test(line) && !unit) unit = line;
+      else if (/الدرس/.test(line) && !lesson) lesson = line;
+      else letters.push(...[...line.replace(/[0-9٠-٩]+\s*[-.)]?/g, ' ')].filter(ch => SG.ksa.letters.includes(ch)));
+    }
+    const empty = !sel.length || !letters.length;
+    if (empty) { letters = Array(12).fill(''); if (!sel.length) { unit = unit || 'اسم الوحدة'; lesson = lesson || 'اسم الدرس'; } }
+    if (!lesson) lesson = 'اسم الدرس';
+    const n = letters.length, rows = Math.ceil(n / K.cols), CW = pkg.slideW - 2 * M, colW = Math.round(CW / (2 * K.cols));
+    const esc = x => x.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+    const font = '<a:latin typeface="UULA Sans"/><a:cs typeface="UULA Sans"/>';
+    const lnAll = ['lnL', 'lnR', 'lnT', 'lnB'].map(x => '<a:' + x + ' w="6350"><a:solidFill><a:srgbClr val="' + C.tableBorder + '"/></a:solidFill></a:' + x + '>').join('');
+    const cell = (text, fill, o) => '<a:tc' + (o.span ? ' gridSpan="' + o.span + '"' : '') + (o.hm ? ' hMerge="1"' : '') + '><a:txBody><a:bodyPr/><a:lstStyle/><a:p><a:pPr algn="ctr" rtl="1"/>'
+      + (text ? '<a:r><a:rPr lang="ar-SA" sz="1100" b="' + (o.b ? 1 : 0) + '" dirty="0"><a:solidFill><a:srgbClr val="' + (o.color || '000000') + '"/></a:solidFill>' + font + '</a:rPr><a:t>' + esc(text) + '</a:t></a:r>' : '')
+      + '<a:endParaRPr lang="ar-SA" sz="1100" dirty="0"/></a:p></a:txBody><a:tcPr marT="0" marB="0" anchor="ctr">' + lnAll + '<a:solidFill><a:srgbClr val="' + fill + '"/></a:solidFill></a:tcPr></a:tc>';
+    const head = (text, fill, b) => '<a:tr h="' + K.rowH + '">' + cell(text, fill, { span: 2 * K.cols, b }) + Array(2 * K.cols - 1).fill(cell('', fill, { hm: true })).join('') + '</a:tr>';
+    let trs = (unit ? head(unit, K.unit, false) : '') + head(lesson, K.lesson, true);
+    // numbers run down the columns, the first column at the right; the cells are written from the left
+    for (let r = 0; r < rows; r++) {
+      const fill = r % 2 ? C.tableAlt : 'FFFFFF', cells = [];
+      for (let c = 0; c < K.cols; c++) {
+        const k = c * rows + r, has = k < n;
+        cells.unshift(cell(has ? letters[k] : '', fill, { color: K.letter }));
+        cells.splice(1, 0, cell(has ? String(k + 1) : '', has ? K.num : fill, { b: true }));
+      }
+      trs += '<a:tr h="' + K.rowH + '">' + cells.join('') + '</a:tr>';
+    }
+    // under the last object (the selected boxes go: they become the table)
+    for (const t of sel) t.el.parentNode.removeChild(t.el);
+    const rest = items.filter(t => !sel.includes(t) && !/^UULA (Footer|Watermark)|^CustomPageNumber_/.test(t.n.getAttribute('name') || '') && t.g.y < pkg.slideH - SG.grid.footer);
+    const bottom = rest.length ? Math.max(...rest.map(t => t.g.y + t.g.h)) : null;
+    const y = bottom == null ? (sel.length ? sel[0].g.y : UR.Y0) : UR.snapUp(bottom) + (unit ? K.gapUnit : K.gapLesson) * ROW;
+    const H = (rows + (unit ? 2 : 1)) * K.rowH, id = U.maxId(doc) + 1;
+    const gf = '<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="' + id + '" name="UULA KSA Answers #ursel"/><p:cNvGraphicFramePr><a:graphicFrameLocks noGrp="1"/></p:cNvGraphicFramePr><p:nvPr/></p:nvGraphicFramePr>'
+      + '<p:xfrm><a:off x="' + Math.round(M) + '" y="' + Math.round(y) + '"/><a:ext cx="' + (colW * 2 * K.cols) + '" cy="' + H + '"/></p:xfrm>'
+      + '<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/table"><a:tbl><a:tblPr firstRow="1" bandRow="1"/><a:tblGrid>'
+      + Array(2 * K.cols).fill('<a:gridCol w="' + colW + '"/>').join('') + '</a:tblGrid>' + trs + '</a:tbl></a:graphicData></a:graphic></p:graphicFrame>';
+    U.spTreeOf(doc).appendChild(U.frag(doc, gf));
+    return { xml: UR.serialize(doc), count: n, empty, over: y + H > pkg.slideH - SG.grid.footer };
+  }
   const WORDS = { id: 'aWords', ar: 'جدول المفردات', en: 'Words table', sign: '▤', words: true,
     tip: ['● «المفردة: معناها» ← جدول تحت البيت: مفردتان في الصف، المفردة عريضة، رمادي وأبيض بالتناوب · ص103', '● «word: meaning» → the table under the verse: two a row, the word bold, grey and white rows · p.103'] };
   const UNUSED = { id: 'tUnused', ar: 'خلايا غير مستخدمة', en: 'Unused cells', sign: '▨', table: 'unused',
@@ -583,6 +640,6 @@ const USUB = (() => {
   const rangeOk = op => op && !op.tag && !op.only && !op.digits && !op.marks && !op.space && !op.lnSpc && !op.algn && op.rtl == null && ['color', 'b', 'i', 'font', 'sz'].some(k => op[k] != null);
 
 
-  return { LIST, ITEMS, GENERAL, SECTION, PICS, DOCS, item, pics, unusedCells, wordsTable, apply, addLine, options, rangeOk, HARAKAT, latinPieces, toAr, toEn };
+  return { LIST, ITEMS, GENERAL, SECTION, PICS, DOCS, item, pics, unusedCells, wordsTable, ksaAnswers, apply, addLine, options, rangeOk, HARAKAT, latinPieces, toAr, toEn };
 })();
 if (typeof module !== 'undefined') module.exports = USUB;

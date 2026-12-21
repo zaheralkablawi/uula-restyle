@@ -977,7 +977,9 @@ async function objPress(kind) {
       }).catch(() => false);
     }
     const pkg = await UR.openPackage(await exportSlide(slideId));
-    const needPrev = !UOBJ.lastNum(pkg.files.slide);
+    // KSA (SG 4.4 p.138): the questions of each lesson are numbered from 1, so a slide that opens a lesson starts again
+    const lessonHere = subject === 'ksa' && /name="UULA:lesson|name="UULA header|sz="2200"/.test(pkg.files.slide);
+    const needPrev = !lessonHere && !UOBJ.lastNum(pkg.files.slide);
     const pv = needPrev ? await lastNumPrev(slideId) : { n: 0, xml: '' };
     let r;
     if (marked) {
@@ -1175,7 +1177,7 @@ function buildRoleList() {
 // the subject switch opens the subject's page, and its cards are the guide's sections in the guide's order, each
 // showing only what applies to the subject (only: [...]). { s: id } = a button of the subjects module (USUB).
 // The subject's own exceptions (p.96–137) are one card in its place in the guide (exceptions: true).
-const SCI = ['math', 'physics', 'chemistry', 'science'];
+const SCI = ['math', 'physics', 'chemistry', 'science', 'ksa'];
 const MERGED = [
   // p.22–32 Basic Text & Spacing
   { g: 'نصوص', ge: 'Text', title: ['النص', 'Text'], full: ['Basic Text & Spacing · ص22–32', 'Basic Text & Spacing · p.22–32'], items: [
@@ -1949,11 +1951,11 @@ async function subjPress(id) {
       await ctx.sync(); return { id: slides.items[0].id, n: shapes.items.length };
     });
     if (!got) return;
-    if (!got.n && !it.line) return needSel(it);
+    if (!got.n && !it.line && !it.ksaAnswers) return needSel(it);
     slideId = got.id;
     const pkg = await UR.openPackage(await exportSlide(slideId));
     let r;
-    try { r = it.line ? USUB.addLine(pkg, it.line) : it.pics ? USUB.pics(pkg, it.pics) : it.table ? USUB.unusedCells(pkg) : it.words ? USUB.wordsTable(pkg) : it.choices ? USUB.options(pkg, it.choices) : USUB.apply(pkg, it.op, it.pin); }
+    try { r = it.line ? USUB.addLine(pkg, it.line) : it.pics ? USUB.pics(pkg, it.pics) : it.table ? USUB.unusedCells(pkg) : it.words ? USUB.wordsTable(pkg) : it.ksaAnswers ? USUB.ksaAnswers(pkg) : it.choices ? USUB.options(pkg, it.choices) : USUB.apply(pkg, it.op, it.pin); }
     catch (e) { await clearSel(slideId); slideId = null; if (e.message === 'nosel') return needSel(it); if (e.message === 'notable') { say(L('حدّد جدولًا أولًا !', 'Select a table first!')); return; } if (e.message === 'two') { say(L('حدّد صورتين أو أكثر أولًا !', 'Select two or more pictures first!')); return; } throw e; }
     if (!it.line && !it.choices && !it.pin && !r.count) { await clearSel(slideId); slideId = null; rsay(L('لا يوجد في المحدد ما يتغيّر بـ«' + it.ar + '».', 'Nothing in the selection changes with «' + it.en + '».')); return; }
     let newId = slideId;
@@ -1970,7 +1972,8 @@ async function subjPress(id) {
       sel.forEach(x => { x.name = x.name.replace(/ #ursel$/, ''); }); await ctx.sync();
       try { if (sel.length) ctx.presentation.slides.getItem(newId).setSelectedShapes(sel.map(x => x.id)); await ctx.sync(); } catch (e) {}
     }).catch(() => {});
-    rsay(it.line ? L('أُضيف الخط الفاصل.', 'The divider line was added.')
+    rsay(it.ksaAnswers ? (r.empty ? L('أُضيف جدول أجوبة فارغ: اكتب الحروف واسم الوحدة والدرس', 'An empty answers table was added: type the letters and the names') : L('أُضيف جدول الأجوبة، وفيه ' + r.count + ' من الإجابات', 'Answers table added: ' + r.count + ' answers')) + (r.over ? L('، وتجاوز أسفل الصفحة.', ', and it goes past the bottom.') : '.')
+      : it.line ? L('أُضيف الخط الفاصل.', 'The divider line was added.')
       : it.choices ? L('رُتّبت ' + r.count + ' خيارات بنقاط O.', r.count + ' options arranged with O bullets.')
       : it.pin ? L('تم «' + it.ar + '»، ويُخفى مع الحلول.', '«' + it.en + '» done; it is hidden with the solutions.')
       : L('تم «' + it.ar + '».', '«' + it.en + '» done.'));

@@ -29,16 +29,22 @@ const USUB = (() => {
   // ref: an existing button of the general cards; tip: [Arabic, English], one line, with its page in 4.4
   const st = (o, extra) => Object.assign({}, o, extra || {});
   const ITEMS = {
-    math: [
-      { id: 'exHead', ref: 'exHead' },   // p.129: «مثال & حاول أن تحل» heading of several questions: red bold (+ QR)
-      { id: 'cols2', ref: 'cols2' },     // the example and «حاول أن تحل» side by side with the line between them
-      { id: 'mDigitsAr', ar: 'أرقام عربية', en: 'Arabic digits', sign: '٣', op: { digits: 'ar' },
-        tip: ['● ← الأرقام ١٢٣ (نص ومعادلات) · الرياضيات 6–9 والإحصاء 11–12 · ص122', '● → digits ١٢٣ (text and equations) · Math 6–9, Statistics 11–12 · p.122'] },
-      { id: 'mDigitsEn', ar: 'أرقام إنجليزية', en: 'English digits', sign: '3', op: { digits: 'en' },
-        tip: ['● ← الأرقام 123 (نص ومعادلات) · الرياضيات 10–12 · ص122', '● → digits 123 (text and equations) · Math 10–12 · p.122'] },
-      { id: 'mExample', ar: 'مثال في السؤال', en: 'Example in question', sign: 'م', op: S.math.example,
-        tip: ['● «مثال/حاول أن تحل/تحقق من فهمك» لسؤال واحد ← أسود عريض (مع Q) · ص129', '● «Example/Try/Check» of one question → black bold (with Q) · p.129'] }
-    ],
+    // rows: [label, items]; dir/letters: the direction and letters switches of the objective tables
+    math: { rows: [
+      { label: 'أسئلة', le: 'Questions', items: [
+        { id: 'exHead', ref: 'exHead' },   // p.129: «مثال & حاول أن تحل» heading of several questions: red bold (+ QR)
+        { id: 'cols2', ref: 'cols2' },     // the example and «حاول أن تحل» side by side with the line between them
+        { id: 'mExample', ar: 'مثال في السؤال', en: 'Example in question', sign: 'م', op: S.math.example,
+          tip: ['● «مثال/حاول أن تحل/تحقق من فهمك» لسؤال واحد ← أسود عريض (مع Q) · ص129', '● «Example/Try/Check» of one question → black bold (with Q) · p.129'] }] },
+      { label: 'أرقام', le: 'Digits', items: [
+        { id: 'mDigitsAr', ar: 'أرقام عربية', en: 'Arabic digits', sign: '٣', op: { digits: 'ar' },
+          tip: ['● ← الأرقام ١٢٣ (نص ومعادلات) · الرياضيات 6–9 والإحصاء 11–12 · ص122', '● → digits ١٢٣ (text and equations) · Math 6–9, Statistics 11–12 · p.122'] },
+        { id: 'mDigitsEn', ar: 'أرقام إنجليزية', en: 'English digits', sign: '3', op: { digits: 'en' },
+          tip: ['● ← الأرقام 123 (نص ومعادلات) · الرياضيات 10–12 · ص122', '● → digits 123 (text and equations) · Math 10–12 · p.122'] }] },
+      // p.124–125 and p.67: the objective tables «ظلل…» are the Math design (Zaher 2026-12-21: «كما في الدليل»)
+      { label: 'موضوعي', le: 'Objective', dir: true, letters: true, items: [
+        { id: 'tfTable', ref: 'tfTable' }, { id: 'mcqTable', ref: 'mcqTable' }, { id: 'solTable', ref: 'solTable' }] }
+    ] },
     physics: [
       { id: 'pGivens', ar: 'المعطيات', en: 'Givens', sign: 'م', op: S.physics.givens, tip: ['● ← أخضر · ص117', '● → green · p.117'] },
       { id: 'pLaw', ar: 'القانون', en: 'Law', sign: 'ق', op: S.physics.law, tip: ['● ← بنفسجي · ص117', '● → purple · p.117'] },
@@ -260,9 +266,93 @@ const USUB = (() => {
     return { xml: UR.serialize(doc), y };
   }
 
+  // ---------- multiple choice with the O bullet (p.33–36, every subject) ----------
+  // The selected options (one box each, or one box with one option per paragraph) become one box per option,
+  // in a row (equal slots of the content block, from the reading side) or in a column (the whole block, one under
+  // the other), from the top of the first option. A letter or number written before an option goes.
+  const LABEL = /^\s*(?:[ⓐ-ⓩⒶ-Ⓩ]|[(]?[a-hA-Hأبجدهـوز][).\-]|[(]?\d{1,2}[).\-])\s*/;
+  function options(pkg, layout) {
+    const doc = UR.parseXml(pkg.files.slide);
+    const C = SG.choices, W = pkg.slideW, M = UR.M, ROW = UR.ROW;
+    const top = topItems(doc).map(el => ({ el, c: core(el), n: cnvOf(core(el)), g: U.geomOf(el, pkg) }));
+    const sel = top.filter(t => t.n && / #ursel$/.test(t.n.getAttribute('name') || '') && t.g && paras(t.el).some(p => desc(p, 'a', 't').concat(desc(p, 'm', 't')).some(x => x.textContent.trim())));
+    if (!sel.length) throw new Error('nosel');
+    const textOfP = p => desc(p, 'a', 't').concat(desc(p, 'm', 't')).map(x => x.textContent).join('').trim();
+    const rtl = sel.some(t => AR_LETTER.test(paras(t.el).map(textOfP).join('')));
+    // reading order: lines top to bottom, and in a line from the reading side
+    sel.sort((a, b) => Math.abs(a.g.y - b.g.y) > ROW / 2 ? a.g.y - b.g.y : rtl ? b.g.x - a.g.x : a.g.x - b.g.x);
+    const y0 = Math.min(...sel.map(t => t.g.y));
+    // one element per option: a box with several options is cut into copies, each keeping one paragraph
+    let id = U.maxId(doc);
+    const opts = [];
+    for (const t of sel) {
+      const ps = paras(t.el), withText = ps.map((p, k) => textOfP(p) ? k : -1).filter(k => k >= 0);
+      const first = kidsA(desc(t.el, 'p', 'txBody')[0] || t.el, 'p');
+      if (withText.length <= 1 || !first.length) { opts.push(t.el); continue; }
+      const nPerBody = first.length;
+      for (const k of withText.filter(k => k < nPerBody)) {
+        const el = t.el.cloneNode(true);
+        for (const body of bodies(el)) kidsA(body, 'p').forEach((p, j) => { if (j !== k) body.removeChild(p); });
+        id++; desc(el, 'p', 'cNvPr').forEach(n => n.setAttribute('id', String(id)));
+        t.el.parentNode.insertBefore(el, t.el);
+        opts.push(el);
+      }
+      t.el.parentNode.removeChild(t.el);
+    }
+    const n = opts.length;
+    const block = W - 2 * M;
+    const slotW = layout === 'row' ? block / n : block;
+    let y = y0;
+    opts.forEach((el, k) => {
+      // the paragraph: hanging O bullet in the text's colour, from the reading side, line spacing 1
+      for (const p of paras(el)) {
+        kidsA(p, 'pPr').forEach(x => p.removeChild(x));
+        const pPr = mk(doc, 'pPr');
+        pPr.setAttribute('marL', String(C.marL)); pPr.setAttribute('indent', String(C.indent));
+        pPr.setAttribute('algn', rtl ? 'r' : 'l'); pPr.setAttribute('rtl', rtl ? '1' : '0');
+        pPr.appendChild(U.frag(doc, '<a:lnSpc><a:spcPct val="100000"/></a:lnSpc>'));
+        pPr.appendChild(U.frag(doc, '<a:spcBef><a:spcPts val="0"/></a:spcBef>'));
+        pPr.appendChild(U.frag(doc, '<a:spcAft><a:spcPts val="0"/></a:spcAft>'));
+        pPr.appendChild(mk(doc, 'buClrTx'));
+        pPr.appendChild(U.frag(doc, '<a:buSzPct val="100000"/>'));
+        pPr.appendChild(U.frag(doc, '<a:buFont typeface="' + C.bullet.font + '"/>'));
+        pPr.appendChild(U.frag(doc, '<a:buChar char="' + C.bullet.char + '"/>'));
+        p.insertBefore(pPr, p.firstChild);
+        const t0 = desc(p, 'a', 't').find(x => x.textContent.trim());
+        if (t0 && LABEL.test(t0.textContent)) t0.textContent = t0.textContent.replace(LABEL, '');
+      }
+      // the box: no insets, grows with its text
+      for (const body of desc(el, 'p', 'txBody')) {
+        const bp = kidsA(body, 'bodyPr')[0]; if (!bp) continue;
+        ['lIns', 'tIns', 'rIns', 'bIns'].forEach(a => bp.setAttribute(a, '0'));
+        bp.setAttribute('wrap', 'square'); bp.setAttribute('rtlCol', '0');
+        [...bp.children].filter(x => /Autofit$|AutoFit$/.test(x.localName)).forEach(x => bp.removeChild(x));
+        bp.appendChild(mk(doc, 'spAutoFit'));
+      }
+      const x = layout === 'row' ? (rtl ? M + block - (k + 1) * slotW : M + k * slotW) : M;
+      const c = core(el);
+      const h = Math.max(C.lineH, Math.round(U.estimateText(c, slotW)));
+      for (const xf of desc(el, 'a', 'xfrm').filter(xf => !/chOff/.test([...xf.children].map(z => z.localName).join()))) {
+        const off = kidsA(xf, 'off')[0], ext = kidsA(xf, 'ext')[0]; if (!off || !ext) continue;
+        off.setAttribute('x', String(Math.round(x))); off.setAttribute('y', String(Math.round(layout === 'row' ? y0 : y)));
+        ext.setAttribute('cx', String(Math.round(slotW))); ext.setAttribute('cy', String(h));
+      }
+      if (layout !== 'row') y += Math.ceil(h / ROW - 0.25) * ROW;
+      desc(el, 'p', 'cNvPr').forEach(nv => nv.setAttribute('name', 'UULA Choice ' + (k + 1) + ' #ursel'));
+    });
+    return { xml: UR.serialize(doc), count: n };
+  }
+
+  // the general buttons of the «موضوعي» row (every subject)
+  const GENERAL = [
+    { id: 'oRow', ar: 'خيارات أفقية', en: 'Options in a row', sign: 'O', choices: 'row', tip: ['● الخيارات ← صف بنقاط O: نصف الكتلة لخيارين، ثلث لثلاثة · ص33–35', '● options → a row with O bullets: half the block for 2, a third for 3 · p.33–35'] },
+    { id: 'oCol', ar: 'خيارات عمودية', en: 'Options in a column', sign: 'O', choices: 'column', tip: ['● الخيارات ← تحت بعضها بنقاط O · ص34', '● options → one under the other with O bullets · p.34'] },
+    { id: 'oCorrect', ar: 'الخيار الصحيح', en: 'Correct option', sign: 'O', op: SG.choices.correct, tip: ['● ← أزرق عريض، والـO معه · ص35', '● → blue bold, its O too · p.35'] }
+  ];
+
   // a style that only colours, bolds, slants or changes the font can go on the text range selected inside a box
   const rangeOk = op => op && !op.only && !op.digits && !op.marks && !op.space && !op.lnSpc && !op.algn && op.rtl == null && ['color', 'b', 'i', 'font', 'sz'].some(k => op[k] != null);
 
-  return { LIST, ITEMS, apply, addLine, rangeOk, HARAKAT, latinPieces, toAr, toEn };
+  return { LIST, ITEMS, GENERAL, apply, addLine, options, rangeOk, HARAKAT, latinPieces, toAr, toEn };
 })();
 if (typeof module !== 'undefined') module.exports = USUB;

@@ -24,4 +24,9 @@ async function status(pg, re) {
   await pg.evaluate(() => { document.getElementById('status').textContent = ''; });
   return t;
 }
-module.exports = { open, save, status };
+// choose a subject in the subject switch (the objective tables are in the Math card, SG 4.4 p.124–125)
+async function subject(pg, id) {
+  await pg.click('#subjBtn'); await pg.click('#subjMenu button[data-subj="' + id + '"]');
+  await pg.evaluate(() => { document.getElementById('status').textContent = ''; });
+}
+module.exports = { open, save, status, subject };

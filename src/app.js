@@ -1153,7 +1153,7 @@ function buildRoleList() {
         // the direction and letters buttons first, at the right (Zaher 2026-12-15), then the buttons, all in one row
         if (r.dir) tg.appendChild(dirSeg());
         if (r.letters) tg.appendChild(letSeg());
-        r.items.forEach(it => tg.appendChild(mergedBtn(it)));
+        r.items.forEach(it => tg.appendChild(it.s ? subjBtn(USUB.GENERAL.find(x => x.id === it.s)) : mergedBtn(it)));
         const cols = [...tg.children].map(c => c.classList.contains('cyc') ? '28px' : 'minmax(0,1fr)');
         if (cols.length > 4 || cols.includes('28px')) tg.style.gridTemplateColumns = cols.join(' ');
         row.appendChild(lab); row.appendChild(tg); grid.appendChild(row);
@@ -1188,10 +1188,9 @@ const MERGED = [
     // («حل بياني» removed from here by Zaher 2026-12-11; it stays in the «الحلول» tab)
     // (the old option buttons — options in a row / in a column, correct choice, ⓐ ⓑ — were removed: the tables replace them;
     // «الخيار الصحيح» stays in the Solutions tab)
-    { label: 'موضوعي', le: 'Objective', dir: true, letters: true, items: [
-      { id: 'tfTable', ar: 'صح وخطأ', en: 'True / false', col: 'FF0000' },
-      { id: 'mcqTable', ar: 'جدول اختيارات', en: 'Choice table', col: 'FF0000' },
-      { id: 'solTable', ar: 'جدول الحل', en: 'Answer table', col: 'DAE0E9', tpl: 'solTable' }] }] },
+    // SG 4.4 p.33–36: multiple choice with the O bullet for every subject; the objective tables «ظلل…» are the Math
+    // design (p.124–125) and moved to the Math card (Zaher 2026-12-21: «كما في الدليل»)
+    { label: 'موضوعي', le: 'Objective', items: USUB.GENERAL.map(x => ({ s: x.id })) }] },
   { g: 'إطارات', ge: 'Frames', items: [
     { id: 'note', ar: 'ملاحظة', en: 'Note', role: 'note', tpl: 'note' },
     { id: 'quote', ar: 'نص مقتطف', en: 'Quote', role: 'quote', tpl: 'quote' },
@@ -1212,9 +1211,12 @@ const MERGED = [
     { id: 'qrPic', ar: 'صورة QR', en: 'QR picture', col: '1F71DE', tpl: 'qrPic' },
     { id: 'qrlink', ar: 'QR برابط', en: 'Linked QR', col: '1F71DE' }] }
 ];
-const ALL_ITEMS = MERGED.flatMap(g => g.items || g.rows.flatMap(r => r.items));
+const ALL_ITEMS = MERGED.flatMap(g => g.items || g.rows.flatMap(r => r.items)).filter(x => x.id);
 // buttons kept off the general cards but shown in a subject's card (Math, SG 4.4 p.129; Zaher 2026-12-21: 4.4 is the reference)
 const CARD_EXTRA = [
+  { id: 'tfTable', ar: 'صح وخطأ', en: 'True / false', col: 'FF0000' },
+  { id: 'mcqTable', ar: 'جدول اختيارات', en: 'Choice table', col: 'FF0000' },
+  { id: 'solTable', ar: 'جدول الحل', en: 'Answer table', col: 'DAE0E9', tpl: 'solTable' },
   { id: 'exHead', ar: 'عنوان مثال', en: 'Example heading', col: 'FF0000', tpl: 'exHead' },
   { id: 'cols2', ar: 'عمودان بفاصل', en: 'Two columns', col: '4472C4', tpl: 'cols2' }
 ];
@@ -1850,13 +1852,28 @@ function subjectCard(host) {
   const s = USUB.LIST.find(x => x.id === subject), items = USUB.ITEMS[subject];
   if (!s || !items) return;
   const { d, grid } = groupCard('obj', s.id, L(s.short || s.ar, s.en), s.col);
-  for (const it of items) {
-    if (it.ref) { if (ITEM[it.ref]) grid.appendChild(mergedBtn(ITEM[it.ref])); continue; }   // a button of the general cards, here too
-    const b = document.createElement('button'); b.type = 'button'; b.className = 'tbtn'; b.dataset.sitem = it.id;
-    b.title = L(it.tip[0], it.tip[1]); b.innerHTML = subjIcon(it) + '<span>' + L(it.ar, it.en) + '</span>';
-    grid.appendChild(b);
+  const btn = it => it.ref ? (ITEM[it.ref] ? mergedBtn(ITEM[it.ref]) : null) : subjBtn(it);   // a ref: a button of the general cards, here too
+  if (Array.isArray(items)) items.map(btn).filter(Boolean).forEach(b => grid.appendChild(b));
+  else {
+    // rows with a label, as in the «أسئلة» card (the objective tables keep their direction and letters switches)
+    grid.className = 'subrows';
+    for (const r of items.rows) {
+      const lab = document.createElement('span'); lab.className = 'sublab'; lab.textContent = L(r.label, r.le);
+      const tg = document.createElement('div'); tg.className = 'tgrid';
+      if (r.dir) tg.appendChild(dirSeg());
+      if (r.letters) tg.appendChild(letSeg());
+      r.items.map(btn).filter(Boolean).forEach(b => tg.appendChild(b));
+      const cols = [...tg.children].map(c => c.classList.contains('cyc') ? '28px' : 'minmax(0,1fr)');
+      if (cols.length > 4 || cols.includes('28px')) tg.style.gridTemplateColumns = cols.join(' ');
+      grid.appendChild(lab); grid.appendChild(tg);
+    }
   }
   d.appendChild(grid); host.appendChild(d);
+}
+function subjBtn(it) {
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'tbtn'; b.dataset.sitem = it.id;
+  b.title = L(it.tip[0], it.tip[1]); b.innerHTML = subjIcon(it) + '<span>' + L(it.ar, it.en) + '</span>';
+  return b;
 }
 function subjMenu(o) { $('subjMenu').hidden = !o; $('subjBtn').setAttribute('aria-expanded', String(o)); }
 $('subjBtn').addEventListener('click', e => {
@@ -1871,7 +1888,8 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') subjMenu(fal
 // a subject button: the selected text (a part of a box, when only a part is selected) or the selected objects
 // take the subject's style in their place; nothing moves
 async function subjPress(id) {
-  const it = (USUB.ITEMS[subject] || []).find(x => x.id === id);
+  const own = USUB.ITEMS[subject], list = !own ? [] : Array.isArray(own) ? own : own.rows.flatMap(r => r.items);
+  const it = list.concat(USUB.GENERAL).find(x => x.id === id);
   if (!it || busy || !supported) return;
   busy = true; lock(); rsay('');
   await snapOp([await currentId().catch(() => null)].filter(Boolean));
@@ -1913,9 +1931,9 @@ async function subjPress(id) {
     slideId = got.id;
     const pkg = await UR.openPackage(await exportSlide(slideId));
     let r;
-    try { r = it.line ? USUB.addLine(pkg, it.line) : USUB.apply(pkg, it.op, it.pin); }
+    try { r = it.line ? USUB.addLine(pkg, it.line) : it.choices ? USUB.options(pkg, it.choices) : USUB.apply(pkg, it.op, it.pin); }
     catch (e) { await clearSel(slideId); slideId = null; if (e.message === 'nosel') return needSel(it); throw e; }
-    if (!it.line && !it.pin && !r.count) { await clearSel(slideId); slideId = null; rsay(L('لا يوجد في المحدد ما يتغيّر بـ«' + it.ar + '».', 'Nothing in the selection changes with «' + it.en + '».')); return; }
+    if (!it.line && !it.choices && !it.pin && !r.count) { await clearSel(slideId); slideId = null; rsay(L('لا يوجد في المحدد ما يتغيّر بـ«' + it.ar + '».', 'Nothing in the selection changes with «' + it.en + '».')); return; }
     let newId = slideId;
     if (!(await UQ.apply(slideId, pkg.files.slide, r.xml, exportSlide).catch(() => false))) {
       newId = await insertAfter(await UR.buildPackage(pkg, r.xml, null), slideId);
@@ -1931,6 +1949,7 @@ async function subjPress(id) {
       try { if (sel.length) ctx.presentation.slides.getItem(newId).setSelectedShapes(sel.map(x => x.id)); await ctx.sync(); } catch (e) {}
     }).catch(() => {});
     rsay(it.line ? L('أُضيف الخط الفاصل.', 'The divider line was added.')
+      : it.choices ? L('رُتّبت ' + r.count + ' خيارات بنقاط O.', r.count + ' options arranged with O bullets.')
       : it.pin ? L('تم «' + it.ar + '»، ويُخفى مع الحلول.', '«' + it.en + '» done; it is hidden with the solutions.')
       : L('تم «' + it.ar + '».', '«' + it.en + '» done.'));
   } catch (e) { if (slideId) await clearSel(slideId); rsay(L('تعذّر التنفيذ: ', 'Could not do it: ') + errText(e)); }

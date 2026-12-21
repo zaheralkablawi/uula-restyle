@@ -69,6 +69,16 @@ const SG = (() => {
       oneLineQuestions: 1, aroundQR: 1, aroundPicture: 1,
       overflowRow: 0.5                            // text more than half a row over the line counts as a whole row
     },
+    // p.33–36 «Multiple Choice Questions» (every subject): the options in a row or in a column, each with the
+    // bullet O (Avenir Next Arabic, the text's colour); the correct one blue bold, so its O is blue too
+    choices: {
+      bullet: { font: 'Avenir Next Arabic', char: 'O' },
+      marL: 182880, indent: -182880,             // 0.2 inch hanging bullet
+      lineH: 169277,                             // one line of 11pt, no insets
+      correct: { color: '1F71DE', b: true },
+      // p.35: «half of the content block for 2 answers, 1/3 for 3»; more than 3: by the content
+      slots: { 2: 2, 3: 3, 4: 4 }
+    },
     // p.25–28 «Basic Text»: Quran, hadith and the Arabic hand-writing fonts (every subject)
     quran: { font: 'KFGQPC HAFS Uthmanic Script', sz: 1300, lnSpc: 100000 },   // a verse on its own line: line spacing 1 (p.112)
     hadithMarks: { chars: '«»', font: 'Times New Roman' },                      // the quote marks of a hadith (p.26, p.108)

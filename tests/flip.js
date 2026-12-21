@@ -1,9 +1,10 @@
 // Convert with a table button, then flip the new table with the direction switch (the table selected).
 //   node tests/flip.js <file.pptx> <outdir> tfTable|mcqTable <dir[,letters]> <flip rtl|ltr> ["@Shape" …]
-const { open, save, status } = require('./common');
+const { open, save, status, subject } = require('./common');
 (async () => {
   const [file, outdir, item, dir, to, ...sel] = process.argv.slice(2);
   const { b, pg } = await open(file);
+  await subject(pg, 'math');
   const [d, l] = (dir || 'auto').split(',');
   if (d && d !== 'auto') for (let k = 0; k < 3 && await pg.getAttribute('.dirseg:not(.letseg)', 'data-v') !== d; k++) await pg.click('.dirseg:not(.letseg)', { force: true });
   if (l && l !== 'auto') for (let k = 0; k < 3 && await pg.getAttribute('.letseg', 'data-v') !== l; k++) await pg.click('.letseg', { force: true });

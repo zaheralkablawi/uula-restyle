@@ -96,7 +96,10 @@ const SG = (() => {
       slots: { 2: 2, 3: 3, 4: 4 }
     },
     // p.25–28 «Basic Text»: Quran, hadith and the Arabic hand-writing fonts (every subject)
-    quran: { font: 'KFGQPC HAFS Uthmanic Script', sz: 1300, lnSpc: 100000 },   // a verse on its own line: line spacing 1 (p.112)
+    // p.25: the Mushaf font, 13, for a verse in the green box (and «قال تعالى», the surah's name there too), or standing alone in a
+    // table or a question. In the green box: line spacing 1.5 from two lines (lnSpcBox), 1 accepted on one line; the box on the
+    // green box's top edge, its text by the book (iconGap: 45254 EMU between them in the guide). Outside: spacing kept.
+    quran: { font: 'KFGQPC HAFS Uthmanic Script', sz: 1300, lnSpc: 100000, lnSpcBox: 150000, iconGap: 45254 },
     hadithMarks: { chars: '«»', font: 'Times New Roman' },                      // the quote marks of a hadith (p.26, p.108)
     // p.52–54 Images: a picture outside a container has a thin grey border, inside one none; pictures side by side
     // are aligned on their bottom edge (Align Bottom), whatever their heights

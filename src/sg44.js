@@ -84,6 +84,8 @@ const SG = (() => {
     hadithMarks: { chars: '«»', font: 'Times New Roman' },                      // the quote marks of a hadith (p.26, p.108)
     // p.52–54 Images: a picture outside a container has a thin grey border, inside one none; pictures side by side
     // are aligned on their bottom edge (Align Bottom), whatever their heights
+    // p.77: the unused cells in a bottom corner of a table: a diagonal pattern (bg1 85% on white)
+    unusedCell: { prst: 'wdUpDiag', fg: 'D9D9D9', bg: 'FFFFFF' },
     image: { border: { color: 'D9D9D9', w: 6350 } },
     // p.26–28: the Quran brackets, the verse separator and the Islamic honorifics are AGA Arabesque symbols
     // (Insert → Symbol); in the XML they are private-use characters with <a:sym typeface="AGA Arabesque"/>

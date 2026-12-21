@@ -89,7 +89,7 @@ const USUB = (() => {
 
   // any button by its id: the subject cards, the sections and the «موضوعي» row
   function item(id) {
-    const all = [].concat(SECTION, GENERAL, [BLANK], PICS);
+    const all = [].concat(SECTION, GENERAL, [BLANK, UNUSED], PICS);
     for (const v of Object.values(ITEMS)) (Array.isArray(v) ? [v] : v.rows.map(r => r.items)).forEach(a => all.push(...a));
     return all.find(it => it.id === id) || null;
   }
@@ -466,6 +466,35 @@ const USUB = (() => {
     }
     return { xml: UR.serialize(doc), count };
   }
+  // p.77: the empty cells at the left or right end of the last row of the selected tables (the unused cells in a
+  // bottom corner) get the diagonal pattern; the other cells are left as they are
+  function unusedCells(pkg) {
+    const doc = UR.parseXml(pkg.files.slide), A = NS.a, U2 = SG.unusedCell;
+    const sel = topItems(doc).filter(el => { const n = cnvOf(core(el)); return n && / #ursel$/.test(n.getAttribute('name') || ''); });
+    const tbls = sel.flatMap(el => desc(el, 'a', 'tbl'));
+    if (!tbls.length) throw new Error('notable');
+    let count = 0;
+    const txt = tc => desc(tc, 'a', 't').map(t => t.textContent).join('').trim();
+    for (const tbl of tbls) {
+      const rows = [...tbl.children].filter(x => x.localName === 'tr'); if (rows.length < 2) continue;
+      const cells = [...rows[rows.length - 1].children].filter(x => x.localName === 'tc' && !x.getAttribute('hMerge'));
+      if (!cells.some(tc => txt(tc))) continue;           // a row with nothing written is not «unused cells»
+      const ends = [];
+      for (let k = 0; k < cells.length && !txt(cells[k]); k++) ends.push(cells[k]);
+      for (let k = cells.length - 1; k >= 0 && !txt(cells[k]); k--) if (!ends.includes(cells[k])) ends.push(cells[k]);
+      for (const tc of ends) {
+        let pr = [...tc.children].find(x => x.localName === 'tcPr');
+        if (!pr) { pr = doc.createElementNS(A, 'a:tcPr'); tc.appendChild(pr); }
+        [...pr.children].filter(x => ['noFill', 'solidFill', 'gradFill', 'blipFill', 'pattFill', 'grpFill'].includes(x.localName)).forEach(x => pr.removeChild(x));
+        const f = U.frag(doc, '<a:pattFill prst="' + U2.prst + '"><a:fgClr><a:srgbClr val="' + U2.fg + '"/></a:fgClr><a:bgClr><a:srgbClr val="' + U2.bg + '"/></a:bgClr></a:pattFill>');
+        const after = [...pr.children].find(x => ['headers', 'extLst'].includes(x.localName));
+        pr.insertBefore(f, after || null); count++;
+      }
+    }
+    return { xml: UR.serialize(doc), count };
+  }
+  const UNUSED = { id: 'tUnused', ar: 'خلايا غير مستخدمة', en: 'Unused cells', sign: '▨', table: 'unused',
+    tip: ['● جدول ← الخلايا الفارغة في طرفي آخر صف بنقش مائل · ص77', '● a table → the empty cells at the ends of its last row get the diagonal pattern · p.77'] };
   const PICS = [
     { id: 'picBorder', ar: 'إطار الصورة', en: 'Picture border', sign: '▢', pics: 'border',
       tip: ['● الصور ← إطار رمادي D9D9D9 بسماكة 0.5pt، وبلا إطار داخل الخانات · ص52–53', '● pictures → a 0.5 pt D9D9D9 border, none inside a container · p.52–53'] },
@@ -484,6 +513,6 @@ const USUB = (() => {
   const rangeOk = op => op && !op.only && !op.digits && !op.marks && !op.space && !op.lnSpc && !op.algn && op.rtl == null && ['color', 'b', 'i', 'font', 'sz'].some(k => op[k] != null);
 
 
-  return { LIST, ITEMS, GENERAL, SECTION, PICS, item, pics, apply, addLine, options, rangeOk, HARAKAT, latinPieces, toAr, toEn };
+  return { LIST, ITEMS, GENERAL, SECTION, PICS, item, pics, unusedCells, apply, addLine, options, rangeOk, HARAKAT, latinPieces, toAr, toEn };
 })();
 if (typeof module !== 'undefined') module.exports = USUB;

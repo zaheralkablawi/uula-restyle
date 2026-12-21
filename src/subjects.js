@@ -12,22 +12,23 @@ const USUB = (() => {
   const { topItems, core, cnvOf, desc, kid } = U;
 
   // ---------- the subjects ----------
+  // ico: the subject's icon in the menu and on the switch (16×16 SVG, drawn in the subject's colour, Zaher 2026-12-21)
   // short: the card's title (the long name is in the menu); col: the colour of the card's strip (4.4 gives subjects no colours)
   const LIST = [
     // «عام» (Zaher 2026-12-21): not a subject — the booklet's general pages (the table of contents, SG 4.4 p.16–19); first in the menu (Zaher 21:10: «خلي عام في رأس القائمة»)
-    { id: 'general', pages: '16–19', ar: 'عام', en: 'General', col: '595959', general: true },
-    { id: 'math', pages: '122–129', ar: 'الرياضيات', en: 'Math', col: '1F71DE' },
-    { id: 'physics', pages: '117–120', ar: 'الفيزياء', en: 'Physics', col: '7030A0' },
-    { id: 'chemistry', pages: '114–115', ar: 'الكيمياء', en: 'Chemistry', col: '00B050' },
-    { id: 'science', pages: '131–135', ar: 'العلوم', en: 'Science', col: '2AB672' },
-    { id: 'arabic', pages: '98–103', ar: 'اللغة العربية', short: 'العربي', en: 'Arabic', col: 'C45A11' },
-    { id: 'islamic', pages: '108–112', ar: 'التربية الإسلامية', short: 'الإسلامية', en: 'Islamic', col: '2AB672' },
-    { id: 'english', pages: '105–106', ar: 'اللغة الإنجليزية', short: 'الإنجليزي', en: 'English', col: 'FF0000' },
+    { id: 'general', ico: '<path d="M5.5 4h8M5.5 8h8M5.5 12h8"/><circle cx="2.8" cy="4" r=".9" fill="currentColor"/><circle cx="2.8" cy="8" r=".9" fill="currentColor"/><circle cx="2.8" cy="12" r=".9" fill="currentColor"/>', pages: '16–19', ar: 'عام', en: 'General', col: '595959', general: true },
+    { id: 'math', ico: '<path d="M4.5 2v5M2 4.5h5M9.5 4.5h5M2.5 10.5l4 4M6.5 10.5l-4 4M9.5 12.5h5"/><circle cx="12" cy="10.3" r=".7" fill="currentColor"/><circle cx="12" cy="14.7" r=".7" fill="currentColor"/>', pages: '122–129', ar: 'الرياضيات', en: 'Math', col: '1F71DE' },
+    { id: 'physics', ico: '<ellipse cx="8" cy="8" rx="6.5" ry="2.6"/><ellipse cx="8" cy="8" rx="6.5" ry="2.6" transform="rotate(60 8 8)"/><ellipse cx="8" cy="8" rx="6.5" ry="2.6" transform="rotate(120 8 8)"/><circle cx="8" cy="8" r="1" fill="currentColor"/>', pages: '117–120', ar: 'الفيزياء', en: 'Physics', col: '7030A0' },
+    { id: 'chemistry', ico: '<path d="M6 1.8h4M6.6 1.8v4.4L2.6 13a1.2 1.2 0 001 1.8h8.8a1.2 1.2 0 001-1.8L9.4 6.2V1.8M4.4 10h7.2"/>', pages: '114–115', ar: 'الكيمياء', en: 'Chemistry', col: '00B050' },
+    { id: 'science', ico: '<path d="M3 13C3 7 7 3 13.5 2.5 13.5 9 10 13 4.5 13zM3 13l6-6"/>', pages: '131–135', ar: 'العلوم', en: 'Science', col: '2AB672' },
+    { id: 'arabic', ico: '<text x="8" y="12.2" text-anchor="middle" font-size="12" font-weight="700" fill="currentColor" stroke="none" font-family="Arial">ض</text>', pages: '98–103', ar: 'اللغة العربية', short: 'العربي', en: 'Arabic', col: 'C45A11' },
+    { id: 'islamic', ico: '<path d="M10.5 2.3A6 6 0 1013.7 11 5 5 0 0110.5 2.3z"/><path d="M12.3 4.2l.5 1.2 1.3.1-1 .8.3 1.3-1.1-.7-1.1.7.3-1.3-1-.8 1.3-.1z" fill="currentColor" stroke-width=".6"/>', pages: '108–112', ar: 'التربية الإسلامية', short: 'الإسلامية', en: 'Islamic', col: '2AB672' },
+    { id: 'english', ico: '<text x="8" y="12" text-anchor="middle" font-size="10" font-weight="700" fill="currentColor" stroke="none" font-family="Arial">Aa</text>', pages: '105–106', ar: 'اللغة الإنجليزية', short: 'الإنجليزي', en: 'English', col: 'FF0000' },
     // p.26: verses and hadiths come above all in Islamic, Quran, Arabic and Social studies booklets; the guide has no
     // other rule of their own (no exceptions pages), so their pages are the shared tools + the verse and hadith tools
-    { id: 'quran', pages: '26', ar: 'القرآن الكريم', short: 'القرآن', en: 'Quran', col: '2AB672' },
-    { id: 'social', pages: '26', ar: 'الاجتماعيات', en: 'Social studies', col: 'C45A11' },
-    { id: 'ksa', pages: '138–139', ar: 'التحصيلي والقدرات (KSA)', short: 'KSA', en: 'KSA', col: '006C35' },
+    { id: 'quran', ico: '<path d="M8 4.5C6.3 3.3 4 3 2 3.6v7c2-.6 4.3-.3 6 .9 1.7-1.2 4-1.5 6-.9v-7c-2-.6-4.3-.3-6 .9zM8 4.5v7M4 15l8-4M12 15l-8-4"/>', pages: '26', ar: 'القرآن الكريم', short: 'القرآن', en: 'Quran', col: '2AB672' },
+    { id: 'social', ico: '<circle cx="8" cy="8" r="6.3"/><path d="M1.7 8h12.6M8 1.7c-3.2 3.5-3.2 9.1 0 12.6M8 1.7c3.2 3.5 3.2 9.1 0 12.6"/>', pages: '26', ar: 'الاجتماعيات', en: 'Social studies', col: 'C45A11' },
+    { id: 'ksa', ico: '<path d="M3.5 1.8h6.5l2.5 2.5v9.9h-9z"/><path d="M5.5 9l1.8 1.8 3.4-3.8"/>', pages: '138–139', ar: 'التحصيلي والقدرات (KSA)', short: 'KSA', en: 'KSA', col: '006C35' },
   ];
 
   // ---------- the buttons of each subject ----------

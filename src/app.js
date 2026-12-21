@@ -1172,6 +1172,7 @@ function setMcqDir(v, store) {
 function buildRoleList() {
   const host = $('roles'); host.innerHTML = '';
   $('subjLbl').textContent = subjName(subject);
+  { const x = USUB.LIST.find(y => y.id === subject); const ic = $('subjBtn').querySelector('svg'); if (x && ic) ic.outerHTML = subjSvg(x, 14); }
   // «عام» shows only its own cards (the general pages of the booklet), the subjects never show them
   const fits = x => !x.only || x.only.includes(subject);
   const cardFits = g => subject === 'general' ? !!(g.only && g.only.includes('general')) : fits(g);
@@ -1962,10 +1963,14 @@ function subjBtn(it) {
   b.title = L(it.tip[0], it.tip[1]); b.innerHTML = subjIcon(it) + '<span>' + L(it.ar, it.en) + '</span>';
   return btnKind(b, !!(it.symbols || it.line || it.ksaAnswers || USUB.sample(it)));
 }
+// the subject's icon (USUB.LIST ico) in its colour; the general page in grey
+function subjSvg(x, sz) {
+  return '<svg viewBox="0 0 16 16" width="' + sz + '" height="' + sz + '" aria-hidden="true" style="flex:none;color:#' + x.col + '" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">' + (x.ico || '') + '</svg>';
+}
 function subjMenu(o) { $('subjMenu').hidden = !o; $('subjBtn').setAttribute('aria-expanded', String(o)); }
 $('subjBtn').addEventListener('click', e => {
   e.stopPropagation();
-  $('subjMenu').innerHTML = USUB.LIST.map(x => '<button type="button" role="menuitemradio" data-subj="' + x.id + '" aria-checked="' + (x.id === subject) + '">' + L(x.ar, x.en) + '</button>' + (x.general ? '<hr style="margin:4px 0;border:0;border-top:1px solid #e1e4e8">' : '')).join('');
+  $('subjMenu').innerHTML = USUB.LIST.map(x => '<button type="button" role="menuitemradio" data-subj="' + x.id + '" aria-checked="' + (x.id === subject) + '" style="display:flex;align-items:center;gap:8px">' + subjSvg(x, 16) + '<span>' + L(x.ar, x.en) + '</span></button>' + (x.general ? '<hr style="margin:4px 0;border:0;border-top:1px solid #e1e4e8">' : '')).join('');
   subjMenu($('subjMenu').hidden);
 });
 $('subjMenu').addEventListener('click', e => { const b = e.target.closest('button[data-subj]'); if (!b) return; subjMenu(false); setSubject(b.dataset.subj, true); say(L('المادة: ', 'Subject: ') + subjName(subject)); });

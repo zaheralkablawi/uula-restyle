@@ -16,10 +16,9 @@ const USUB = (() => {
   // short: the card's title (the long name is in the menu); col: the colour of the card's strip (4.4 gives subjects no colours)
   const LIST = [
     // «عام» (Zaher 2026-12-21): not a subject — the booklet's general pages (the table of contents, SG 4.4 p.16–19); first in the menu (Zaher 21:10: «خلي عام في رأس القائمة»)
-    { id: 'general', ico: '<path d="M5.5 4h8M5.5 8h8M5.5 12h8"/><circle cx="2.8" cy="4" r=".9" fill="currentColor"/><circle cx="2.8" cy="8" r=".9" fill="currentColor"/><circle cx="2.8" cy="12" r=".9" fill="currentColor"/>', pages: '16–19', ar: 'عام', en: 'General', col: '595959', general: true, page: true },
+    { id: 'general', ico: '<path d="M5.5 4h8M5.5 8h8M5.5 12h8"/><circle cx="2.8" cy="4" r=".9" fill="currentColor"/><circle cx="2.8" cy="8" r=".9" fill="currentColor"/><circle cx="2.8" cy="12" r=".9" fill="currentColor"/>', pages: '16–19', ar: 'عام', en: 'General', col: '595959', general: true, page: true, hr: true },
     // «الاختبارات» (Zaher 2026-12-21: «صفحة الاختبارات في القائمة»): not a subject — SG 4.4 p.83–94, the exams, the
     // printed and the review exams, and the Zubda booklet; a page of its own like «عام», the line under it
-    { id: 'exams', ico: '<rect x="2.5" y="1.8" width="11" height="12.4" rx="1.5"/><path d="M5 5.5h6M5 8.5h6M5 11.5h3.5"/>', pages: '83–94', ar: 'الاختبارات', en: 'Exams', col: '595959', page: true, hr: true },
     { id: 'math', ico: '<path d="M4.5 2v5M2 4.5h5M9.5 4.5h5M2.5 10.5l4 4M6.5 10.5l-4 4M9.5 12.5h5"/><circle cx="12" cy="10.3" r=".7" fill="currentColor"/><circle cx="12" cy="14.7" r=".7" fill="currentColor"/>', pages: '122–129', ar: 'الرياضيات', en: 'Math', col: '1F71DE' },
     { id: 'physics', ico: '<ellipse cx="8" cy="8" rx="6.5" ry="2.6"/><ellipse cx="8" cy="8" rx="6.5" ry="2.6" transform="rotate(60 8 8)"/><ellipse cx="8" cy="8" rx="6.5" ry="2.6" transform="rotate(120 8 8)"/><circle cx="8" cy="8" r="1" fill="currentColor"/>', pages: '117–120', ar: 'الفيزياء', en: 'Physics', col: '7030A0' },
     { id: 'chemistry', ico: '<path d="M6 1.8h4M6.6 1.8v4.4L2.6 13a1.2 1.2 0 001 1.8h8.8a1.2 1.2 0 001-1.8L9.4 6.2V1.8M4.4 10h7.2"/>', pages: '114–115', ar: 'الكيمياء', en: 'Chemistry', col: '00B050' },
@@ -31,7 +30,9 @@ const USUB = (() => {
     // other rule of their own (no exceptions pages), so their pages are the shared tools + the verse and hadith tools
     { id: 'quran', ico: '<path d="M8 4.5C6.3 3.3 4 3 2 3.6v7c2-.6 4.3-.3 6 .9 1.7-1.2 4-1.5 6-.9v-7c-2-.6-4.3-.3-6 .9zM8 4.5v7M4 15l8-4M12 15l-8-4"/>', pages: '26', ar: 'القرآن الكريم', short: 'القرآن', en: 'Quran', col: '2AB672' },
     { id: 'social', ico: '<circle cx="8" cy="8" r="6.3"/><path d="M1.7 8h12.6M8 1.7c-3.2 3.5-3.2 9.1 0 12.6M8 1.7c3.2 3.5 3.2 9.1 0 12.6"/>', pages: '26', ar: 'الاجتماعيات', en: 'Social studies', col: 'C45A11' },
-    { id: 'ksa', ico: '<path d="M3.5 1.8h6.5l2.5 2.5v9.9h-9z"/><path d="M5.5 9l1.8 1.8 3.4-3.8"/>', pages: '138–139', short: 'KSA', ar: 'التحصيلي والقدرات (KSA)', short: 'KSA', en: 'KSA', col: '006C35' },
+    { id: 'ksa', ico: '<path d="M3.5 1.8h6.5l2.5 2.5v9.9h-9z"/><path d="M5.5 9l1.8 1.8 3.4-3.8"/>', pages: '138–139', short: 'KSA', ar: 'التحصيلي والقدرات (KSA)', short: 'KSA', en: 'KSA', col: '006C35', hr: true },
+    // Zaher 2026-12-21: «الاختبارات» last in the menu, under a line
+    { id: 'exams', ico: '<rect x="2.5" y="1.8" width="11" height="12.4" rx="1.5"/><path d="M5 5.5h6M5 8.5h6M5 11.5h3.5"/>', pages: '83–94', ar: 'الاختبارات', en: 'Exams', col: '595959', page: true },
   ];
 
   // ---------- the buttons of each subject ----------

@@ -1277,10 +1277,10 @@ const USUB = (() => {
     tip: ['● خلايا أو مؤشر في خلية ← صفوفها بارتفاع ' + v + ' سم (' + ['سطر', 'سطران', 'ثلاثة أسطر'][k] + ') · ● جدول ← كل صفوفه · ص73', '● cells or a caret in a cell → their rows ' + v + ' cm (' + (k + 1) + ' line' + (k ? 's' : '') + ') · ● a table → all its rows · p.73'] }));
   // Zaher 2026-12-21: «زرين فقط، واحد أفقي وواحد رأسي… على الخلية إذا كنت محدد خلية، أو على الجدول كاملًا»
   // (replace «جدول بجانب صورة», «ضبط المقاسات» and the three row buttons; their code is kept)
-  const ROW_MENU = [{ ar: '0.71 سم · سطر', en: '0.71 cm · 1 line', v: 0 }, { ar: '1.20 سم · سطران', en: '1.20 cm · 2 lines', v: 1 }, { ar: '1.65 سم · ثلاثة أسطر', en: '1.65 cm · 3 lines', v: 2 }];
+  const ROW_MENU = [{ ar: '0.71 سم · سطر', en: '0.71 cm · 1 line', v: 0 }, { ar: '1.20 سم · سطران', en: '1.20 cm · 2 lines', v: 1 }, { ar: '1.65 سم · ثلاثة أسطر', en: '1.65 cm · 3 lines', v: 2 }, { ar: 'تلقائي · كل صف حسب أسطره', en: 'Auto · each row by its lines', v: 'auto' }];
   const WIDTH_MENU = [{ ar: '16.51 سم · كامل العرض', en: '16.51 cm · full width', v: 'full' }, { ar: '14.75 سم · بجانب QR', en: '14.75 cm · beside a QR', v: 'qr' }, { ar: 'حتى الصورة · الصورة على الهامش', en: 'Up to the picture · picture on the margin', v: 'pic' }];
   const TROWH = { id: 'tRowH', ar: 'ارتفاع الصف', en: 'Row height', sign: '↕', menu: ROW_MENU,
-    tip: ['● خلية ← صفها · ● جدول ← كل صفوفه: 0.71 / 1.20 / 1.65 سم · ص73', '● a cell → its row · ● a table → all its rows: 0.71 / 1.20 / 1.65 cm · p.73'] };
+    tip: ['● خلية ← صفها · ● جدول ← كل صفوفه: 0.71 / 1.20 / 1.65 سم / تلقائي حسب الأسطر · ص73', '● a cell → its row · ● a table → all its rows: 0.71 / 1.20 / 1.65 cm / auto by lines · p.73'] };
   const TWIDTH = { id: 'tWidth', ar: 'عرض الجدول', en: 'Table width', sign: '↔', menu: WIDTH_MENU,
     tip: ['● جدول أو خلية فيه: 16.51 / 14.75 بجانب QR / حتى الصورة (● الجدول والصورة) · ص73–76', '● a table or a cell of it: 16.51 / 14.75 by a QR / up to the picture (● table + picture) · p.73–76'] };
   const UNUSED = { id: 'tUnused', ar: 'خلايا غير مستخدمة', en: 'Unused cells', sign: '▨', table: 'unused',

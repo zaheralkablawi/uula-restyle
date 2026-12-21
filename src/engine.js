@@ -952,7 +952,7 @@ function tableFit(pkg, o) {
     }
     // the rows: their heights, the cells' top and bottom margins 0 and single spacing (p.75, p.78: else PowerPoint
     // refuses 0.71 cm and the text is not in the middle)
-    const which = o.rows == null ? new Set() : cellRows[idOf(t)] && typeof o.rows === 'number' ? cellRows[idOf(t)] : new Set(rows.map((r, k) => k));
+    const which = o.rows == null ? new Set() : cellRows[idOf(t)] && (typeof o.rows === 'number' || o.cells) ? cellRows[idOf(t)] : new Set(rows.map((r, k) => k));
     for (const k of which) for (const tc of kids(rows[k], 'tc', 'a')) {
       let pr = kid(tc, 'tcPr', 'a'); if (!pr) { pr = mk(doc, 'a', 'tcPr'); tc.appendChild(pr); }
       pr.setAttribute('marT', '0'); pr.setAttribute('marB', '0');
@@ -964,7 +964,9 @@ function tableFit(pkg, o) {
       }
     }
     rowsN += which.size;
-    const hs = o.rows === 'auto' ? tableRowsH(rows, grid.map(c => +c.getAttribute('w') || 0)) : oldRh0.slice();
+    // «تلقائي» (Zaher 2026-12-21 22:32): each row of the chosen ones by its own lines (p.73); the others keep theirs
+    const autoH = o.rows === 'auto' ? tableRowsH(rows, grid.map(c => +c.getAttribute('w') || 0)) : null;
+    const hs = oldRh0.map((h, k) => autoH && which.has(k) ? autoH[k] : h);
     if (typeof o.rows === 'number') for (const k of which) hs[k] = Math.round(SG.table.rowH[o.rows]);
     for (const b of inside) { const need = Math.ceil((b.g.h + G) / G) * G; if (hs[b.cell.r] < need) hs[b.cell.r] = need; }
     rows.forEach((tr, k) => tr.setAttribute('h', String(hs[k])));

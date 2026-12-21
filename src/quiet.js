@@ -11,12 +11,16 @@ const kids = (el, n) => el ? [...el.children].filter(c => c.localName === n) : [
 const desc = (el, ns, n) => el ? [...el.getElementsByTagNameNS(ns, n)] : [];
 
 // ---------- a comparable picture of one object ----------
+const xmlOf = el => new XMLSerializer().serializeToString(el).replace(/\s+xmlns(:\w+)?="[^"]*"/g, '');
 function colorOf(fillParent) {
   if (!fillParent) return 'inherit';
   if (kid(fillParent, 'noFill', A)) return 'none';
   const sf = kid(fillParent, 'solidFill', A);
-  if (sf) { const c = kid(sf, 'srgbClr', A); return c && !c.children.length ? c.getAttribute('val').toUpperCase() : 'other'; }
-  if ([...fillParent.children].some(c => /Fill$/.test(c.localName))) return 'other';
+  if (sf) { const c = kid(sf, 'srgbClr', A); return c && !c.children.length ? c.getAttribute('val').toUpperCase() : 'other:' + xmlOf(sf); }
+  // a pattern, a gradient, a theme colour …: the XML itself, so that a change between two of them is seen
+  // (the API can't set them, so such a change takes the full way)
+  const f = [...fillParent.children].find(c => /Fill$/.test(c.localName));
+  if (f) return 'other:' + xmlOf(f);
   return 'inherit';
 }
 function lineOf(spPr) {
@@ -196,6 +200,13 @@ async function apply(slideId, beforeXml, afterXml, exportSlide) {
   why = '';
   if (!pl.changes.length) return true;
   const totalText = t => t.paras.reduce((n, p) => n + p.chars.length, 0) + Math.max(0, t.paras.length - 1);
+  // a fill the API can't set (pattern, gradient, theme colour): the full way
+  const setOk = v => v === 'none' || v === 'inherit' || /^[0-9A-F]{6}$/.test(v);
+  for (const ch of pl.changes) {
+    const a = ch.after.sig, b = ch.before.sig;
+    if (a.kind === 'sp' && a.fill !== b.fill && !setOk(a.fill)) return no('fill ' + ch.after.name) || false;
+    if (a.kind === 'graphicFrame' && a.rows && a.rows.some((r, i) => r.cells.some((c, j) => b.rows[i] && b.rows[i].cells[j] && c.fill !== b.rows[i].cells[j].fill && !setOk(c.fill)))) return no('cell fill ' + ch.after.name) || false;
+  }
   const ok = await PowerPoint.run(async ctx => {
     const sh = ctx.presentation.slides.getItem(slideId).shapes;
     sh.load('items/name,items/left,items/top,items/width,items/height,items/type'); await ctx.sync();

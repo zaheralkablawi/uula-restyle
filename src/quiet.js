@@ -37,7 +37,7 @@ function runChars(p) {
   for (const c of p.children) {
     if (c.localName === 'r') {
       const pr = kid(c, 'rPr', A), t = (kid(c, 't', A) || {}).textContent || '';
-      const look = pr ? [pr.getAttribute('sz') || '', pr.getAttribute('b') === '1' ? 'b' : '', pr.getAttribute('i') === '1' ? 'i' : '', colorOf(pr), (kid(pr, 'latin', A) || { getAttribute: () => '' }).getAttribute('typeface'), (kid(pr, 'cs', A) || { getAttribute: () => '' }).getAttribute('typeface')].join('|') : '||||';
+      const look = pr ? [pr.getAttribute('sz') || '', pr.getAttribute('b') === '1' ? 'b' : '', pr.getAttribute('i') === '1' ? 'i' : '', colorOf(pr), (kid(pr, 'latin', A) || { getAttribute: () => '' }).getAttribute('typeface'), (kid(pr, 'cs', A) || { getAttribute: () => '' }).getAttribute('typeface'), +(pr.getAttribute('baseline') || 0) ? pr.getAttribute('baseline') : ''].join('|') : '|||||';
       for (const ch of t) out.push([ch, look]);
     } else if (c.localName === 'br') out.push(['\v', '']);
     else if (c.localName === 'fld' || c.localName === 'AlternateContent') return null;   // fields and equations: not here

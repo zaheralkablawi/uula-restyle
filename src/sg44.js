@@ -68,6 +68,61 @@ const SG = (() => {
       afterLesson: 3, aroundSubtitle: 3,          // compulsory
       oneLineQuestions: 1, aroundQR: 1, aroundPicture: 1,
       overflowRow: 0.5                            // text more than half a row over the line counts as a whole row
+    },
+    // p.25–28 «Basic Text»: Quran, hadith and the Arabic hand-writing fonts (every subject)
+    quran: { font: 'KFGQPC HAFS Uthmanic Script', sz: 1300, lnSpc: 100000 },   // a verse on its own line: line spacing 1 (p.112)
+    hadithMarks: { chars: '«»', font: 'Times New Roman' },                      // the quote marks of a hadith (p.26, p.108)
+    ruqaa: { font: 'Aref Ruqaa', sz: 1600 }, naskh: { font: 'Traditional Arabic', sz: 1600 },   // Arabic, intermediate only (p.27)
+    // p.96–137 «Subjects Exceptions»: what each subject does differently from the general rules.
+    // Text styles: color, b (bold), i (italic), font, sz, algn, rtl, lnSpc; «only: 'latin'» = only the Latin letters,
+    // digits and symbols of the text (a formula inside an Arabic sentence).
+    subjects: {
+      math: {
+        pages: '122–129',
+        // p.122: the language of the numbers and symbols, by grade
+        numerals: [{ lang: 'ar', ar: 'الرياضيات – الصفوف 6، 7، 8، 9' }, { lang: 'ar', ar: 'الإحصاء – الصفان 11، 12' }, { lang: 'en', ar: 'الرياضيات – الصفوف 10، 11، 12' }],
+        questionGapRows: [5, 6],                  // p.122: an exception to the 3 rows between questions (or as the teacher sets)
+        example: { color: '000000', b: true }     // p.129: «مثال / حاول أن تحل / تحقق من فهمك» tied to one question: black bold, with Q
+      },
+      physics: {
+        pages: '117–120',
+        givens: { color: '00B050' }, law: { color: 'FE00FE' }, subst: { color: '1F71DE' },   // p.117: givens · the law used · substitution and result
+        values: { b: true, only: 'latin' }       // p.118: numbers, values and symbols in the question text are bold
+      },
+      chemistry: {
+        pages: '114–115',
+        formula: { font: 'Times New Roman', only: 'latin', chem: true },   // p.114: formulas, symbols and English words: Times New Roman
+        sub: -25000, sup: 30000,                               // p.115: H₂O, ₁H (subscript) and 1s² (superscript) as in the guide's XML
+        inQuestion: { b: true, only: 'latin' },                // p.114: formulas in the question text: bold
+        spaceAround: true                                      // p.115: one space before and after a formula in Arabic text
+      },
+      science: {
+        pages: '131–135',
+        head: { color: '000000', b: true },       // p.131: «استكشف», «الملاحظة», «الاستنتاج»: black bold
+        givens: { b: true, only: 'latin' }        // p.135: the givens in the question text are bold
+      },
+      arabic: {
+        pages: '98–103',
+        harakat: { lnSpc: 150000 },               // p.98: text with diacritics in the green box and in answers; questions stay 1
+        noteTitles: ['دلالة التعبير', 'الاستنتاج', 'الكلمة الدالة على الجمال', 'فائدة نحوية', 'الشرح والبيان', 'إضاءة'],   // p.99: in the yellow note
+        verse: { color: '000000', b: true },      // p.103: the verse: black bold, numbered; its explanation one row under the words table
+        verseGapRows: 3                           // p.103: three rows between the end of an explanation and the next verse
+      },
+      islamic: {
+        pages: '108–112',
+        evidence: { color: '000000', i: true },   // p.108: extra explanation and evidence: black italic, under the answer, one row apart
+        mainAnswer: { color: '1F71DE', b: true }, // p.108: the main answer: blue bold
+        evidenceGapRows: 1
+      },
+      english: {
+        pages: '105–106',
+        // p.105: the Arabic translation, aligned right
+        trHead: { color: 'FF0000', b: true, algn: 'r', rtl: true },      // headings and questions: dark red (as the heading) or plain black
+        trQuestion: { color: '000000', algn: 'r', rtl: true },
+        trAnswer: { color: '1F71DE', i: true, algn: 'r', rtl: true },    // written answers: blue italic
+        trChoice: { color: '000000', i: true, algn: 'r', rtl: true },    // multiple-choice options (the correct one too): black italic
+        writingLine: { color: '1F71DE', w: 6350 }                        // p.106: the line between the essay outline and the essay
+      }
     }
   };
 })();

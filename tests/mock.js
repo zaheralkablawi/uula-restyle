@@ -161,6 +161,14 @@ window.__mock = (() => {
       const items = s ? shapesOf(s).items.filter(sh => (window.__selText || []).some(t => (t[0] === '@' && (sh.name || '').includes(t.slice(1))) || (sh.type === 'TextBox' || sh.type === 'GeometricShape') && sh.name && s.doc && [...s.doc.getElementsByTagNameNS(A, 't')].length && (function(){ const c = [...s.doc.getElementsByTagNameNS(P, 'cNvPr')].find(n => n.getAttribute('name') === sh.name); const sp = c && c.parentNode.parentNode; return sp && sp.textContent.includes(t); })())) : [];
       return { items, load() { return this; } };
     },
+    // a part of a box's text selected: window.__textSel = { name, start, len } (by the box's name)
+    getSelectedTextRange() {
+      const q = window.__textSel; if (!q) throw new Error('InvalidSelection');
+      const s = slides.find(x => selected.includes(x.id));
+      const sh = s && shapesOf(s).items.find(x => (x.name || '').includes(q.name));
+      if (!sh) throw new Error('InvalidSelection');
+      return Object.assign(sh.textFrame.textRange.getSubstring(q.start, q.len), { isNullObject: false });
+    },
     insertSlidesFromBase64(b64, opt) {
       const i = slides.findIndex(s => s.id === (opt && opt.targetSlideId));
       pending.push((async () => { const s = await addPkg(b64, i >= 0 ? i + 1 : slides.length); })());

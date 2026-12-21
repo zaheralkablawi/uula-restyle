@@ -10,6 +10,8 @@ const L = (ar, en) => lang === 'en' ? en : ar;
 // the tool works on the current slide only (all slides at once was slow and risky)
 let scope = 'cur';
 let busy = false, supported = false;
+// the subject of the booklet (SG 4.4 p.96–137): «general» or one of USUB.LIST, kept in the file
+let subject = 'general';
 
 // ---------- status / results ----------
 const status = $('status'), res = $('res');
@@ -416,9 +418,9 @@ function iconHtml(id, col) {
 }
 // one card per group: a coloured strip and the title; every group always open
 const GROUP_COL = { 'عناوين': '1F71DE', 'نصوص': '8C8C8C', 'أسئلة': 'FF0000', 'الحلول': '1F71DE', 'إطارات': 'E69138', 'إطارات حول المحدد': 'E69138', 'جداول': '44546A', 'تنسيق جدول محدد': '44546A', 'نهاية الدرس': '7030A0', 'أخرى': '00B050' };
-function groupCard(where, key, title) {
+function groupCard(where, key, title, col) {
   const d = document.createElement('div'); d.className = 'tgroup';
-  d.innerHTML = '<div class="gt"><span class="bar" style="background:#' + (GROUP_COL[key] || '9aa3ad') + '"></span><span>' + title + '</span></div>';
+  d.innerHTML = '<div class="gt"><span class="bar" style="background:#' + (col || GROUP_COL[key] || '9aa3ad') + '"></span><span>' + title + '</span></div>';
   const grid = document.createElement('div'); grid.className = 'tgrid'; d.appendChild(grid);
   return { d, grid };
 }
@@ -1138,6 +1140,7 @@ function setMcqDir(v, store) {
 }
 function buildRoleList() {
   const host = $('roles'); host.innerHTML = '';
+  subjectCard(host);
   for (const g of MERGED) {
     const { d, grid } = groupCard('obj', g.g, L(g.g, g.ge));
     if (g.items) g.items.forEach(it => grid.appendChild(mergedBtn(it)));
@@ -1282,7 +1285,7 @@ function needSel(it) {
   h.dataset.on = 'need'; h.innerHTML = msg + ' <b>!</b>';
   clearTimeout(needTimer); needTimer = setTimeout(selPaint, 3500);
 }
-$('roles').addEventListener('click', e => { const b = e.target.closest('.tbtn'); if (b) mergedPress(b.dataset.item); });
+$('roles').addEventListener('click', e => { const b = e.target.closest('.tbtn'); if (!b) return; if (b.dataset.sitem) subjPress(b.dataset.sitem); else mergedPress(b.dataset.item); });
 // the same solution buttons beside «Hide solutions»
 function buildSolRoles() {
   const host = $('solRoles'); if (!host) return; host.innerHTML = '';
@@ -1820,6 +1823,112 @@ async function pinRole(role, keepColour, label) {
       : role === 'choice' ? L('حُوِّل إلى خيارات.', 'Turned into options.')
       : ITEM[label || role] ? L('حُوِّل إلى «' + ITEM[label || role].ar + '».', 'Turned into «' + ITEM[label || role].en + '».') : L('تم.', 'Done.'));
   } catch (e) { if (slideId) await clearSel(slideId); rsay(L('تعذّر التحويل: ', 'Could not restyle: ') + errText(e)); }
+  finally { busy = false; lock(); }
+}
+
+// ---------- subjects (SG 4.4 p.96–137; one tool with a subject switch, Zaher 2026-12-21) ----------
+// «عام» shows the general cards; another subject adds its own card at the top with the buttons of its exceptions.
+// The choice is kept in the file (and on this computer for this file), like the direction of the options.
+function subjName(id) { const s = USUB.LIST.find(x => x.id === id) || USUB.LIST[0]; return L(s.ar, s.en); }
+function setSubject(v, store) {
+  if (!USUB.LIST.some(x => x.id === v)) v = 'general';
+  subject = v;
+  if (store) keepOpt('urSubject', v);
+  buildRoleList(); lock();
+}
+function subjIcon(it) {
+  const o = it.op || {}, col = o.color || (it.line && it.line.color) || '333333';
+  return '<i class="ic" style="color:#' + col + ';font-weight:' + (o.b === false ? 400 : 700) + (o.i ? ';font-style:italic' : '') + '">' + it.sign + '</i>';
+}
+function subjectCard(host) {
+  $('subjLbl').textContent = subjName(subject);
+  const s = USUB.LIST.find(x => x.id === subject), items = USUB.ITEMS[subject];
+  if (!s || !items) return;
+  const { d, grid } = groupCard('obj', s.id, L(s.short || s.ar, s.en), s.col);
+  for (const it of items) {
+    if (it.ref) { if (ITEM[it.ref]) grid.appendChild(mergedBtn(ITEM[it.ref])); continue; }   // a button of the general cards, here too
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'tbtn'; b.dataset.sitem = it.id;
+    b.title = L(it.tip[0], it.tip[1]); b.innerHTML = subjIcon(it) + '<span>' + L(it.ar, it.en) + '</span>';
+    grid.appendChild(b);
+  }
+  d.appendChild(grid); host.appendChild(d);
+}
+function subjMenu(o) { $('subjMenu').hidden = !o; $('subjBtn').setAttribute('aria-expanded', String(o)); }
+$('subjBtn').addEventListener('click', e => {
+  e.stopPropagation();
+  $('subjMenu').innerHTML = USUB.LIST.map(x => '<button type="button" role="menuitemradio" data-subj="' + x.id + '" aria-checked="' + (x.id === subject) + '">' + L(x.ar, x.en) + '</button>').join('');
+  subjMenu($('subjMenu').hidden);
+});
+$('subjMenu').addEventListener('click', e => { const b = e.target.closest('button[data-subj]'); if (!b) return; subjMenu(false); setSubject(b.dataset.subj, true); say(L('المادة: ', 'Subject: ') + subjName(subject)); });
+document.addEventListener('click', e => { if (!$('subjMenu').hidden && !e.target.closest('#subjWrap')) subjMenu(false); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') subjMenu(false); });
+
+// a subject button: the selected text (a part of a box, when only a part is selected) or the selected objects
+// take the subject's style in their place; nothing moves
+async function subjPress(id) {
+  const it = (USUB.ITEMS[subject] || []).find(x => x.id === id);
+  if (!it || busy || !supported) return;
+  busy = true; lock(); rsay('');
+  await snapOp([await currentId().catch(() => null)].filter(Boolean));
+  let slideId = null;
+  try {
+    // 1) a part of the text of one box selected: only that part changes (the colours of a physics solution …)
+    if (USUB.rangeOk(it.op)) {
+      const part = await run(async ctx => {
+        const shapes = ctx.presentation.getSelectedShapes(); shapes.load('items/type'); await ctx.sync();
+        if (shapes.items.length > 1) return false;
+        let tr = null; try { tr = ctx.presentation.getSelectedTextRange(); tr.load('text'); await ctx.sync(); } catch (e) { return false; }
+        const t = tr && !tr.isNullObject ? (tr.text || '') : '';
+        if (!t.trim()) return false;
+        // the whole text of the box selected: the object path (it may also mark the box as a solution)
+        if (shapes.items.length === 1 && ['TextBox', 'GeometricShape'].includes(shapes.items[0].type)) {
+          const all = shapes.items[0].textFrame.textRange; all.load('text'); await ctx.sync();
+          if ((all.text || '').trim() === t.trim()) return false;
+        }
+        const f = tr.font, o = it.op;
+        if (o.color) f.color = '#' + o.color;
+        if (o.b != null) f.bold = !!o.b;
+        if (o.i != null) f.italic = !!o.i;
+        if (o.font) f.name = o.font;
+        if (o.sz) f.size = o.sz / 100;
+        await ctx.sync(); return true;
+      }).catch(() => false);
+      if (part) { rsay(L('تم على الجزء المحدد من النص: «' + it.ar + '».', 'Done on the selected part of the text: «' + it.en + '».')); return; }
+    }
+    // 2) the selected objects (XML of the slide, in place when it can be done exactly)
+    const got = await run(async ctx => {
+      const slides = ctx.presentation.getSelectedSlides(); slides.load('items/id');
+      const shapes = ctx.presentation.getSelectedShapes(); shapes.load('items/name'); await ctx.sync();
+      if (!slides.items.length) return null;
+      shapes.items.forEach(x => { x.name = (x.name || '').replace(/ #ursel$/, '') + ' #ursel'; });
+      await ctx.sync(); return { id: slides.items[0].id, n: shapes.items.length };
+    });
+    if (!got) return;
+    if (!got.n && !it.line) return needSel(it);
+    slideId = got.id;
+    const pkg = await UR.openPackage(await exportSlide(slideId));
+    let r;
+    try { r = it.line ? USUB.addLine(pkg, it.line) : USUB.apply(pkg, it.op, it.pin); }
+    catch (e) { await clearSel(slideId); slideId = null; if (e.message === 'nosel') return needSel(it); throw e; }
+    if (!it.line && !it.pin && !r.count) { await clearSel(slideId); slideId = null; rsay(L('لا يوجد في المحدد ما يتغيّر بـ«' + it.ar + '».', 'Nothing in the selection changes with «' + it.en + '».')); return; }
+    let newId = slideId;
+    if (!(await UQ.apply(slideId, pkg.files.slide, r.xml, exportSlide).catch(() => false))) {
+      newId = await insertAfter(await UR.buildPackage(pkg, r.xml, null), slideId);
+      await deleteSlide(slideId);
+    }
+    slideId = null;
+    // the same objects stay selected
+    await run(async ctx => {
+      ctx.presentation.setSelectedSlides([newId]); await ctx.sync();
+      const sh = ctx.presentation.slides.getItem(newId).shapes; sh.load('items/id,items/name'); await ctx.sync();
+      const sel = sh.items.filter(x => / #ursel$/.test(x.name || ''));
+      sel.forEach(x => { x.name = x.name.replace(/ #ursel$/, ''); }); await ctx.sync();
+      try { if (sel.length) ctx.presentation.slides.getItem(newId).setSelectedShapes(sel.map(x => x.id)); await ctx.sync(); } catch (e) {}
+    }).catch(() => {});
+    rsay(it.line ? L('أُضيف الخط الفاصل.', 'The divider line was added.')
+      : it.pin ? L('تم «' + it.ar + '»، ويُخفى مع الحلول.', '«' + it.en + '» done; it is hidden with the solutions.')
+      : L('تم «' + it.ar + '».', '«' + it.en + '» done.'));
+  } catch (e) { if (slideId) await clearSel(slideId); rsay(L('تعذّر التنفيذ: ', 'Could not do it: ') + errText(e)); }
   finally { busy = false; lock(); }
 }
 
@@ -2699,6 +2808,7 @@ ready.then(info => {
     const st = s.get('urNumStart'); if (st) $('numStart').value = st;
     const md = readOpt('urMcqDir'); if (md) setMcqDir(md);
     const ol = readOpt('urObjLet'); if (ol) setObjLet(ol);
+    const sj = readOpt('urSubject'); if (sj) setSubject(sj);
     const on = s.get('urNum'); if (on === false) $('numChk').checked = false;
   }
   $('numRow').style.opacity = $('numChk').checked ? '' : '.5';

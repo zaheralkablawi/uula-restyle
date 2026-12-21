@@ -1,0 +1,266 @@
+// Subjects (SG Design Template 4.4, p.96–137 «Subjects Exceptions»).
+// One tool with a subject switch (Zaher's choice, 2026-12-21): «عام» shows the general cards only, and every other
+// subject adds its own card with the buttons of its exceptions. The rules and values live in SG.subjects (sg44.js);
+// this module holds the list of subjects, their buttons, and the text operations those buttons run.
+//
+// Every operation changes the selected objects in their place (nothing moves): colour, bold, italic, font, size,
+// baseline, alignment, line spacing, digits, spaces. «only: 'latin'» touches only the Latin letters, digits and
+// symbols inside the text (a formula or a value inside an Arabic sentence) and leaves the Arabic words as they are.
+const USUB = (() => {
+  'use strict';
+  const S = SG.subjects, NS = UR.NS, U = UR.util;
+  const { topItems, core, cnvOf, desc, kid } = U;
+
+  // ---------- the subjects ----------
+  // short: the card's title (the long name is in the menu); col: the colour of the card's strip (4.4 gives subjects no colours)
+  const LIST = [
+    { id: 'general', ar: 'عام', en: 'General' },
+    { id: 'math', ar: 'الرياضيات', en: 'Math', col: '1F71DE' },
+    { id: 'physics', ar: 'الفيزياء', en: 'Physics', col: '7030A0' },
+    { id: 'chemistry', ar: 'الكيمياء', en: 'Chemistry', col: '00B050' },
+    { id: 'science', ar: 'العلوم', en: 'Science', col: '2AB672' },
+    { id: 'arabic', ar: 'اللغة العربية', short: 'العربي', en: 'Arabic', col: 'C45A11' },
+    { id: 'islamic', ar: 'التربية الإسلامية', short: 'الإسلامية', en: 'Islamic', col: '2AB672' },
+    { id: 'english', ar: 'اللغة الإنجليزية', short: 'الإنجليزي', en: 'English', col: 'FF0000' }
+  ];
+
+  // ---------- the buttons of each subject ----------
+  // op: the text style (see SG.subjects); pin: 'answer' = hidden with the solutions;
+  // ref: an existing button of the general cards; tip: [Arabic, English], one line, with its page in 4.4
+  const st = (o, extra) => Object.assign({}, o, extra || {});
+  const ITEMS = {
+    math: [
+      { id: 'mDigitsAr', ar: 'أرقام عربية', en: 'Arabic digits', sign: '٣', op: { digits: 'ar' },
+        tip: ['● ← الأرقام ١٢٣ (نص ومعادلات) · الرياضيات 6–9 والإحصاء 11–12 · ص122', '● → digits ١٢٣ (text and equations) · Math 6–9, Statistics 11–12 · p.122'] },
+      { id: 'mDigitsEn', ar: 'أرقام إنجليزية', en: 'English digits', sign: '3', op: { digits: 'en' },
+        tip: ['● ← الأرقام 123 (نص ومعادلات) · الرياضيات 10–12 · ص122', '● → digits 123 (text and equations) · Math 10–12 · p.122'] },
+      { id: 'mExample', ar: 'مثال في السؤال', en: 'Example in question', sign: 'م', op: S.math.example,
+        tip: ['● «مثال/حاول أن تحل/تحقق من فهمك» لسؤال واحد ← أسود عريض (مع Q) · ص129', '● «Example/Try/Check» of one question → black bold (with Q) · p.129'] }
+    ],
+    physics: [
+      { id: 'pGivens', ar: 'المعطيات', en: 'Givens', sign: 'م', op: S.physics.givens, tip: ['● ← أخضر · ص117', '● → green · p.117'] },
+      { id: 'pLaw', ar: 'القانون', en: 'Law', sign: 'ق', op: S.physics.law, tip: ['● ← بنفسجي · ص117', '● → purple · p.117'] },
+      { id: 'pSubst', ar: 'التعويض', en: 'Substitution', sign: 'ت', op: S.physics.subst, tip: ['● التعويض والناتج ← أزرق (حل) · ص117', '● substitution and result → blue (solution) · p.117'] },
+      { id: 'pValues', ar: 'قيم بالعريض', en: 'Bold values', sign: 'x', op: S.physics.values, tip: ['● ← الأرقام والقيم والرموز في نص السؤال عريضة · ص118', '● → numbers, values, symbols in the question bold · p.118'] }
+    ],
+    chemistry: [
+      { id: 'cFormula', ar: 'صيغة كيميائية', en: 'Chemical formula', sign: 'H₂', op: S.chemistry.formula,
+        tip: ['● ← الصيغ والإنجليزي Times New Roman مع H₂O و1s² · ص114–115', '● → formulas and English in Times New Roman, with H₂O and 1s² · p.114–115'] },
+      { id: 'cBold', ar: 'صيغ بالعريض', en: 'Bold formulas', sign: 'H', op: S.chemistry.inQuestion, tip: ['● ← الصيغ والأرقام في نص السؤال عريضة · ص114', '● → formulas and numbers in the question bold · p.114'] },
+      { id: 'cSpace', ar: 'مسافة حول الصيغ', en: 'Space around', sign: '␣', op: { space: true }, tip: ['● ← مسافة واحدة قبل الصيغة وبعدها في النص العربي · ص115', '● → one space before and after a formula in Arabic text · p.115'] }
+    ],
+    science: [
+      { id: 'activity', ref: 'activity' },
+      { id: 'sHead', ar: 'استكشف / الملاحظة', en: 'Explore / note', sign: 'س', op: S.science.head, tip: ['● «استكشف» «الملاحظة» «الاستنتاج» ← أسود عريض · ص131', '● «Explore» «Observation» «Conclusion» → black bold · p.131'] },
+      { id: 'sGivens', ar: 'معطيات بالعريض', en: 'Bold givens', sign: 'x', op: S.science.givens, tip: ['● ← المعطيات والقيم في نص السؤال عريضة · ص135', '● → givens and values in the question bold · p.135'] }
+    ],
+    arabic: [
+      { id: 'aHarakat', ar: 'نص مشكول', en: 'Diacritics', sign: 'َ', op: S.arabic.harakat, tip: ['● نص مشكول في الخانة الخضراء أو الإجابة ← تباعد 1.5 (السؤال يبقى 1) · ص98', '● text with diacritics in the green box or answer → spacing 1.5 (questions stay 1) · p.98'] },
+      { id: 'aVerse', ar: 'بيت شعر', en: 'Verse', sign: 'ب', op: S.arabic.verse, tip: ['● ← البيت أسود عريض · ثم جدول المفردات وتحته الشرح بسطر · ص103', '● → the verse black bold · then the words table, the explanation a row under it · p.103'] },
+      { id: 'aRuqaa', ar: 'خط رقعة', en: 'Ruqaa', sign: 'ر', op: SG.ruqaa, tip: ['● ← Aref Ruqaa 16 · المرحلة المتوسطة فقط · ص27', '● → Aref Ruqaa 16 · intermediate only · p.27'] },
+      { id: 'aNaskh', ar: 'خط نسخ', en: 'Naskh', sign: 'ن', op: SG.naskh, tip: ['● ← Traditional Arabic 16 · المرحلة المتوسطة فقط · ص27', '● → Traditional Arabic 16 · intermediate only · p.27'] }
+    ],
+    islamic: [
+      { id: 'iAnswer', ar: 'إجابة أساسية', en: 'Main answer', sign: 'ج', op: S.islamic.mainAnswer, pin: 'answer', tip: ['● ← أزرق عريض (حل) · ص108', '● → blue bold (solution) · p.108'] },
+      { id: 'iEvidence', ar: 'شرح ودليل', en: 'Evidence', sign: 'د', op: S.islamic.evidence, pin: 'answer', tip: ['● ← أسود مائل تحت الإجابة بسطر (يُحذف معها) · في الاختياري وصح وخطأ «جزء من السؤال» · ص108–109', '● → black italic a row under the answer (removed with it) · in choice/true-false use «part of question» · p.108–109'] },
+      { id: 'iQuran', ar: 'آية', en: 'Verse', sign: '﴿', op: SG.quran, tip: ['● ← KFGQPC HAFS Uthmanic Script 13 · تباعد 1 في سطر مستقل · ص25 وص112', '● → KFGQPC HAFS Uthmanic Script 13 · spacing 1 on its own line · p.25, p.112'] },
+      { id: 'iMarks', ar: 'علامات « »', en: 'Marks « »', sign: '«', op: { marks: true }, tip: ['● ← علامتا الحديث « » بخط Times New Roman · ص26', '● → the hadith marks « » in Times New Roman · p.26'] }
+    ],
+    english: [
+      { id: 'eQuestion', ar: 'ترجمة سؤال', en: 'Question translation', sign: 'س', op: S.english.trQuestion, tip: ['● ← أسود من اليمين (ترجمة عنوان: «عنوان الأسئلة») · ص105', '● → black, right-aligned (a heading: «Questions heading») · p.105'] },
+      { id: 'eAnswer', ar: 'ترجمة إجابة', en: 'Answer translation', sign: 'ج', op: S.english.trAnswer, pin: 'answer', tip: ['● ← أزرق مائل من اليمين (حل) · ص105', '● → blue italic, right-aligned (solution) · p.105'] },
+      { id: 'eChoice', ar: 'ترجمة خيارات', en: 'Choice translation', sign: 'خ', op: S.english.trChoice, tip: ['● ← أسود مائل من اليمين، والخيار الصحيح أيضًا · ص105', '● → black italic, right-aligned, the correct one too · p.105'] },
+      { id: 'eLine', ar: 'خط فاصل', en: 'Divider line', sign: '—', line: S.english.writingLine, tip: ['● ← خط أزرق تحت المحدد بسطر · ○ ← تحت آخر عنصر · بين مخطط الأفكار والموضوع · ص106', '● → blue line a row under it · ○ → under the last object · between outline and essay · p.106'] }
+    ]
+  };
+
+  // ---------- text ----------
+  // Latin letters, digits, Greek and the symbols of a formula; a run of them may hold spaces and operators inside
+  const LAT_CH = 'A-Za-z0-9\\u0370-\\u03FF\\u2070-\\u209F\\u00B0\\u00B5\\u2032\\u2033';
+  const LAT = new RegExp('[' + LAT_CH + '](?:[' + LAT_CH + '.,+\\-\\u2212=\\u00D7\\u00F7\\u2192\\u21CC()\\[\\]{}%/^ ]*[' + LAT_CH + ')\\]}%])?', 'g');
+  const AR_LETTER = /[\u0621-\u064A\u066E-\u06D3\u06FA-\u06FF]/;
+  const HARAKAT = /[\u064B-\u0652\u0670]/;
+  const AR_DIG = '٠١٢٣٤٥٦٧٨٩';
+  const toAr = t => t.replace(/[0-9]/g, d => AR_DIG[+d]);
+  const toEn = t => t.replace(/[٠-٩]/g, d => String(AR_DIG.indexOf(d))).replace(/[۰-۹]/g, d => String(d.charCodeAt(0) - 0x06F0));
+
+  const A = NS.a;
+  const mk = (doc, tag) => doc.createElementNS(A, 'a:' + tag);
+  const kidsA = (el, tag) => [...el.children].filter(x => x.namespaceURI === A && x.localName === tag);
+  // the order of the children of a:rPr (ECMA-376 CT_TextCharacterProperties)
+  const RPR_ORDER = ['ln', 'noFill', 'solidFill', 'gradFill', 'blipFill', 'pattFill', 'grpFill', 'effectLst', 'effectDag', 'highlight', 'uLnTx', 'uLn', 'uFillTx', 'uFill', 'latin', 'ea', 'cs', 'sym', 'hlinkClick', 'hlinkMouseOver', 'rtl', 'extLst'];
+  function putChild(pr, el) {
+    const k = RPR_ORDER.indexOf(el.localName);
+    const after = [...pr.children].find(x => RPR_ORDER.indexOf(x.localName) > k);
+    pr.insertBefore(el, after || null);
+  }
+  function setFont(pr, face) {
+    for (const tag of ['latin', 'cs']) {
+      let f = kidsA(pr, tag)[0];
+      if (!f) { f = mk(pr.ownerDocument, tag); putChild(pr, f); }
+      f.setAttribute('typeface', face);
+    }
+  }
+  function setColor(pr, col) {
+    [...pr.children].filter(x => /^(noFill|solidFill|gradFill|blipFill|pattFill|grpFill)$/.test(x.localName)).forEach(x => pr.removeChild(x));
+    const f = mk(pr.ownerDocument, 'solidFill'), c = mk(pr.ownerDocument, 'srgbClr');
+    c.setAttribute('val', col); f.appendChild(c); putChild(pr, f);
+  }
+  // one run's properties take the style (only what the style names changes)
+  function styleRPr(pr, o) {
+    if (o.color) setColor(pr, o.color);
+    if (o.b != null) pr.setAttribute('b', o.b ? '1' : '0');
+    if (o.i != null) pr.setAttribute('i', o.i ? '1' : '0');
+    if (o.sz) pr.setAttribute('sz', String(o.sz));
+    if (o.font) setFont(pr, o.font);
+    if (o.baseline != null) { if (o.baseline) pr.setAttribute('baseline', String(o.baseline)); else pr.removeAttribute('baseline'); }
+  }
+  function rPrOf(r) {
+    let pr = kidsA(r, 'rPr')[0];
+    if (!pr) { pr = mk(r.ownerDocument, 'rPr'); r.insertBefore(pr, r.firstChild); }
+    return pr;
+  }
+  // a run cut into pieces: [{ text, style|null }] → runs in its place (pieces with no style keep the run's own look)
+  function splitRun(r, pieces) {
+    const t = kidsA(r, 't')[0]; if (!t) return;
+    if (pieces.length === 1) { if (pieces[0].style) styleRPr(rPrOf(r), pieces[0].style); return; }
+    for (const p of pieces) {
+      if (!p.text) continue;
+      const n = r.cloneNode(true);
+      kidsA(n, 't')[0].textContent = p.text;
+      if (p.style) styleRPr(rPrOf(n), p.style);
+      r.parentNode.insertBefore(n, r);
+    }
+    r.parentNode.removeChild(r);
+  }
+  // the Latin parts of a text, and in chemistry their subscripts and superscripts:
+  // 1s², 2p⁶, 2px² (the electrons of a sub-level) and H₂O, CH₂O, (OH)₂, ₁H, ₁₁Na (an atom's count and its atomic number)
+  function chemPieces(seg, base) {
+    const out = [];
+    const re = /(\d[spdf][xyz]?)(\d+)|([A-Z][a-z]?|\))(\d+)|(\d+)(?=[A-Z])/g;
+    let at = 0, m;
+    while ((m = re.exec(seg))) {
+      if (m[1]) { out.push({ text: seg.slice(at, m.index) + m[1], style: base }, { text: m[2], style: Object.assign({}, base, { baseline: S.chemistry.sup }) }); }
+      else if (m[3]) { out.push({ text: seg.slice(at, m.index) + m[3], style: base }, { text: m[4], style: Object.assign({}, base, { baseline: S.chemistry.sub }) }); }
+      else { out.push({ text: seg.slice(at, m.index), style: base }, { text: m[5], style: Object.assign({}, base, { baseline: S.chemistry.sub }) }); }
+      at = re.lastIndex;
+    }
+    out.push({ text: seg.slice(at), style: base });
+    return out.filter(p => p.text);
+  }
+  function latinPieces(text, style, chem) {
+    const out = []; let at = 0, m;
+    LAT.lastIndex = 0;
+    while ((m = LAT.exec(text))) {
+      if (m.index > at) out.push({ text: text.slice(at, m.index), style: null });
+      if (chem) out.push(...chemPieces(m[0], style)); else out.push({ text: m[0], style });
+      at = LAT.lastIndex;
+    }
+    if (at < text.length) out.push({ text: text.slice(at), style: null });
+    return out;
+  }
+  // the text bodies of an object: a text box, the shapes of a group, the cells of a table
+  const bodies = el => desc(el, 'p', 'txBody').concat(desc(el, 'a', 'txBody'));
+  const paras = el => bodies(el).flatMap(b => kidsA(b, 'p'));
+  const runsOf = p => kidsA(p, 'r');
+
+  // one space between Arabic words and a formula / value: «عدد3» → «عدد 3», «H2Oفي» → «H2O في»
+  function spaceAround(p) {
+    const ts = runsOf(p).map(r => kidsA(r, 't')[0]).filter(Boolean);
+    const LATC = new RegExp('[' + LAT_CH + ')\\]]'), LATO = new RegExp('[' + LAT_CH + '(\\[]');
+    const arThenLat = new RegExp('(' + AR_LETTER.source + ')(' + LATO.source + ')', 'g');
+    const latThenAr = new RegExp('(' + LATC.source + ')(' + AR_LETTER.source + ')', 'g');
+    let n = 0;
+    ts.forEach((t, k) => {
+      const v = t.textContent.replace(arThenLat, '$1 $2').replace(latThenAr, '$1 $2');
+      if (v !== t.textContent) { t.textContent = v; n++; }
+      // across two runs
+      const next = ts[k + 1];
+      if (next && next.textContent && t.textContent) {
+        const a = t.textContent.slice(-1), b = next.textContent[0];
+        if ((AR_LETTER.test(a) && LATO.test(b)) || (LATC.test(a) && AR_LETTER.test(b))) { next.textContent = ' ' + next.textContent; n++; }
+      }
+    });
+    return n;
+  }
+
+  // ---------- the operation on the selected objects (marked « #ursel» by the pane) ----------
+  // returns { xml, count } or throws 'nosel'
+  function apply(pkg, op, pin) {
+    const doc = UR.parseXml(pkg.files.slide);
+    const sel = topItems(doc).filter(el => { const n = cnvOf(core(el)); return n && / #ursel$/.test(n.getAttribute('name') || ''); });
+    if (!sel.length) throw new Error('nosel');
+    let count = 0;
+    for (const el of sel) {
+      for (const p of paras(el)) {
+        // the paragraph: alignment, direction, line spacing
+        if (op.algn || op.rtl != null || op.lnSpc) {
+          let pPr = kidsA(p, 'pPr')[0];
+          if (!pPr) { pPr = mk(doc, 'pPr'); p.insertBefore(pPr, p.firstChild); }
+          if (op.algn) pPr.setAttribute('algn', op.algn);
+          if (op.rtl != null) pPr.setAttribute('rtl', op.rtl ? '1' : '0');
+          if (op.lnSpc) {
+            kidsA(pPr, 'lnSpc').forEach(x => pPr.removeChild(x));
+            const ls = mk(doc, 'lnSpc'), pc = mk(doc, 'spcPct'); pc.setAttribute('val', String(op.lnSpc)); ls.appendChild(pc);
+            pPr.insertBefore(ls, pPr.firstChild);
+          }
+          count++;
+        }
+        if (op.space) count += spaceAround(p) || 0;
+        for (const r of runsOf(p)) {
+          const t = kidsA(r, 't')[0]; if (!t) continue;
+          const text = t.textContent;
+          if (op.digits) { const v = op.digits === 'ar' ? toAr(text) : toEn(text); if (v !== text) { t.textContent = v; count++; } continue; }
+          if (op.marks) {
+            const re = new RegExp('[' + SG.hadithMarks.chars + ']', 'g'); if (!re.test(text)) continue;
+            const out = []; let at = 0, m; re.lastIndex = 0;
+            while ((m = re.exec(text))) { if (m.index > at) out.push({ text: text.slice(at, m.index), style: null }); out.push({ text: m[0], style: { font: SG.hadithMarks.font } }); at = re.lastIndex; }
+            if (at < text.length) out.push({ text: text.slice(at), style: null });
+            splitRun(r, out); count++; continue;
+          }
+          const style = { color: op.color, b: op.b, i: op.i, sz: op.sz, font: op.font };
+          if (!['color', 'b', 'i', 'sz', 'font'].some(k => op[k] != null)) continue;
+          if (op.only === 'latin') {
+            const pieces = latinPieces(text, style, !!op.chem);
+            if (pieces.some(x => x.style)) { splitRun(r, pieces); count++; }
+          } else { styleRPr(rPrOf(r), style); count++; }
+        }
+        // the equations: digits follow the choice too (their style stays the equation's own)
+        if (op.digits) for (const mt of desc(p, 'm', 't')) { const v = op.digits === 'ar' ? toAr(mt.textContent) : toEn(mt.textContent); if (v !== mt.textContent) { mt.textContent = v; count++; } }
+      }
+      // hidden with the solutions: the name keeps the choice (as «حل السؤال» does)
+      if (pin) {
+        const n = cnvOf(core(el));
+        const base = (n.getAttribute('name') || '').replace(/ #ursel$/, '').replace(/^UULA:[a-z]+\s*/, '');
+        n.setAttribute('name', 'UULA:' + pin + ' ' + base + ' #ursel');
+      }
+    }
+    return { xml: UR.serialize(doc), count };
+  }
+
+  // the line between the essay outline and the essay (English, p.106): one row under the selection,
+  // or under the last object of the page; from margin to margin
+  function addLine(pkg, line) {
+    const doc = UR.parseXml(pkg.files.slide);
+    const W = pkg.slideW, H = pkg.slideH, ROW = UR.ROW, M = UR.M;
+    const items = topItems(doc).map(el => ({ el, n: cnvOf(core(el)), g: U.geomOf(el, pkg) })).filter(t => t.g && t.n);
+    const content = items.filter(t => !/^UULA (Footer|Watermark)|^CustomPageNumber_/.test(t.n.getAttribute('name') || '') && t.g.y < H - SG.grid.footer);
+    const sel = content.filter(t => / #ursel$/.test(t.n.getAttribute('name') || ''));
+    const from = sel.length ? sel : content;
+    const bottom = from.length ? Math.max(...from.map(t => t.g.y + t.g.h)) : UR.Y0;
+    const y = Math.round(UR.snapUp(bottom) + ROW);
+    const id = U.maxId(doc) + 1;
+    const xml = '<p:cxnSp xmlns:p="' + NS.p + '" xmlns:a="' + NS.a + '"><p:nvCxnSpPr><p:cNvPr id="' + id + '" name="UULA Writing Divider"/><p:cNvCxnSpPr/><p:nvPr/></p:nvCxnSpPr>'
+      + '<p:spPr><a:xfrm><a:off x="' + Math.round(M) + '" y="' + y + '"/><a:ext cx="' + Math.round(W - 2 * M) + '" cy="0"/></a:xfrm><a:prstGeom prst="line"><a:avLst/></a:prstGeom>'
+      + '<a:ln w="' + line.w + '"><a:solidFill><a:srgbClr val="' + line.color + '"/></a:solidFill></a:ln></p:spPr></p:cxnSp>';
+    const el = U.frag(doc, xml);
+    U.spTreeOf(doc).appendChild(el);
+    return { xml: UR.serialize(doc), y };
+  }
+
+  // a style that only colours, bolds, slants or changes the font can go on the text range selected inside a box
+  const rangeOk = op => op && !op.only && !op.digits && !op.marks && !op.space && !op.lnSpc && !op.algn && op.rtl == null && ['color', 'b', 'i', 'font', 'sz'].some(k => op[k] != null);
+
+  return { LIST, ITEMS, apply, addLine, rangeOk, HARAKAT, latinPieces, toAr, toEn };
+})();
+if (typeof module !== 'undefined') module.exports = USUB;

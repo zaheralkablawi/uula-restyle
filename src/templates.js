@@ -3,6 +3,9 @@
 const URT = (() => {
 'use strict';
 const { PT, ROW, M, C } = UR;
+// SG 4.4 p.22: a «row» of the guide is one line of its Grid page (85040 EMU) — the gaps of the templates count in those
+// (Zaher 2026-12-21: «التأكيد على هذه التعليمات كلها»; they counted in ROW = 2 of them before, so every gap was double)
+const G = SG.spacing.row;
 const U = UR.util;
 const T = (t, o) => [t, o || {}];
 
@@ -67,6 +70,13 @@ function spec(id, W) {
       { cells: [txt(U.pX('الوحدة 1 / اسم الوحدة', { b: 1, c: C.chapter }))], y: 22.6 * PT },
       { cells: [txt(U.pX('(1 – 1) اسم الدرس', { sz: 2200, b: 1, c: C.lesson }))], y: 42.7 * PT }
     ], gap: 0 };
+    // «قائمة المحتوى» (SG 4.4 p.16–19, «عام» page): the guide's own boxes (src/toc.js), 3 rows of the guide between boxes
+    case 'tocHead': { const h = UTOC.tocHead[0]; return { fixed: true, gap: 0, rows: [{ y: h.y, cells: [{ t: 'raw', xml: h.xml, x: h.x, w: h.w, h: h.h, role: 'head' }] }] }; }
+    case 'tocOne': case 'tocUnit': case 'tocAns': case 'tocAnsShort': case 'tocSub': {
+      const num = String(OPT.tocNum || 1).padStart(2, '0');
+      return { gap: 3, rows: [{ side: true, cells: UTOC[id].map(c => ({ t: 'raw', role: c.role, x: c.x, w: c.w, h: c.h, dy: c.dy,
+        xml: c.role === 'num' ? c.xml.replace(/<a:t>\d+<\/a:t>/, '<a:t>' + num + '</a:t>') : c.xml })) }] };
+    }
     case 'topic': return { gap: 3, rows: [{ cells: [txt(P.topic('عنوان الموضوع'))] }] };
     case 'body': return { gap: 1, rows: [{ cells: [txt(P.body('اكتب الفقرة هنا. النص بحجم 11 والكلمات المهمة يمكن جعلها غامقة.'))] }] };
     case 'bullets': return { gap: 1, rows: [{ cells: [txt(P.dot('النقطة الأولى') + P.dot('النقطة الثانية') + P.dot('النقطة الثالثة'))] }] };
@@ -76,13 +86,13 @@ function spec(id, W) {
     }
     case 'pill': return { gap: 1, rows: [{ side: true, cells: [{ t: 'pill', term: 'المصطلح' }, txt(P.body('اكتب التعريف هنا بجانب الكبسولة.'), { pillText: true })] }] };
     case 'qhead': return { gap: 3, rows: [{ cells: [txt(P.qhead('أجب عن الأسئلة التالية:'))] }] };
-    case 'question': return { gap: 1, rows: [{ cells: [txt(P.q('اكتب نص السؤال هنا؟'))] }] };
-    case 'qa': return { gap: 1, rows: [{ cells: [txt(P.q('اكتب نص السؤال هنا؟'))] }, { gap: 0, cells: [txt(P.a('اكتب الإجابة هنا.'))] }] };
+    case 'question': return { gap: 3, rows: [{ cells: [txt(P.q('اكتب نص السؤال هنا؟'))] }] };
+    case 'qa': return { gap: 3, rows: [{ cells: [txt(P.q('اكتب نص السؤال هنا؟'))] }, { gap: 0, cells: [txt(P.a('اكتب الإجابة هنا.'))] }] };
     case 'answer': return { gap: 0, rows: [{ cells: [txt(P.a('اكتب الإجابة هنا.'))] }] };
     // a subject button pressed with nothing selected (Zaher 2026-12-21): a body text box with its sample text, under the
     // last object; the button's own conversion then styles it (USUB.sample)
     case 'subjSample': return { gap: OPT.sampleGap || 1, rows: [{ cells: [txt((OPT.sample || ['اكتب النص هنا']).map(t => P.body(t)).join(''))] }] };
-    case 'qqr': return { gap: 1, rows: [{ side: true, cells: [
+    case 'qqr': return { gap: 3, rows: [{ side: true, cells: [
       { t: 'pic', key: 'qr', w: 40.4 * PT, h: 46.7 * PT, x: M, name: 'QR' },
       txt(P.q('اكتب نص السؤال هنا؟') + P.a('اكتب الإجابة هنا.'), { x: 86.5 * PT, w: CW - 50.5 * PT })
     ] }] };
@@ -104,7 +114,7 @@ function spec(id, W) {
     }
     // the booklet's example heading (MA12S2, 2026-12): red bold «مثال 1 & حاول أن تحل 1 ، أوجد:», the width of the content
     // (no QR picture: Zaher 2026-12-21 «احذف الكيو ار»)
-    case 'exHead': return { gap: 2, rows: [{ cells: [txt(U.pX('مثال 1 & حاول أن تحل 1 ، أوجد:', { b: 1, c: C.qhead }))] }] };
+    case 'exHead': return { gap: 3, rows: [{ cells: [txt(U.pX('مثال 1 & حاول أن تحل 1 ، أوجد:', { b: 1, c: C.qhead }))] }] };
     // two columns as the booklet: the example on the right, «حاول أن تحل» on the left, a thin blue line (4472C4, 0.5pt)
     // in the middle of the page between them, from the top of the questions to the bottom of the solutions
     case 'cols2': {
@@ -115,7 +125,7 @@ function spec(id, W) {
         { gap: 0, side: true, cells: [txt(P.a('اكتب الحل هنا.'), { x: W / 2 + 12 * PT, w: cw }), txt(P.a('اكتب الحل هنا.'), { x: M, w: cw })] }
       ] };
     }
-    case 'problem': return { gap: 1, rows: [
+    case 'problem': return { gap: 3, rows: [
       { cells: [txt(P.q('اكتب نص المسألة هنا؟'))] },
       { gap: 0, cells: [txt(P.runs([T('المعطيات: '), T('اكتب المعطيات هنا', { c: C.givens })], { marL: 182880 }))] },
       { gap: 0, cells: [txt(P.runs([T('القانون: '), T('اكتب القانون هنا', { c: C.formula, b: 1 })], { marL: 182880 }))] },
@@ -258,14 +268,14 @@ function place(id, W, top, built, heights) {
   const boxK = built.shapes.findIndex(x => x.role === 'box');
   const pTop = box && box.practice && practiceAtTop(top);         // «تدرب وتفوق» at the top of a page: from the page edge
   if (pTop) top = 0;
-  let y = top + (box && !box.small && !box.exact ? ROW : 0) + (pTop ? SG.practice.hTop - SG.practice.h : 0);
+  let y = top + (box && !box.small && !box.exact ? G * SG.spacing.containerTop : 0) + (pTop ? SG.practice.hTop - SG.practice.h : 0);
   if (s.snap) y = U.snapUp(y);
   if (box && box.small) y = top + 4 * PT;
   const x1 = box && box.icon && !box.small ? W - M - 15 * PT : W - M;
   let bottom = y;
   s.rows.forEach((r, ri) => {
     if (s.fixed) y = r.y;
-    else if (ri > 0) { y = bottom + (r.gap != null ? r.gap : 1) * ROW; if (s.snap) y = U.snapUp(y); }   // on the page grid, as the UULA spacing rules
+    else if (ri > 0) { y = bottom + (r.gap != null ? r.gap : 1) * G; if (s.snap) y = U.snapUp(y); }   // on the page grid, as the UULA spacing rules
     let rb = y;
     let pillW = 0;
     r.cells.forEach((c, ci) => {
@@ -302,16 +312,16 @@ function place(id, W, top, built, heights) {
   if (dk >= 0) out[dk] = { x: Math.round(W / 2), y: top, w: 0, h: Math.max(ROW, bottom + 4 * ROW - top) };
   if (box) {
     const bk = boxK;
-    let h = box.small ? (bottom - top + 4 * PT) : (bottom + 2 * ROW - top);
+    let h = box.small ? (bottom - top + 4 * PT) : (bottom + G * SG.spacing.containerBottom - top);
     if (box.h) h = box.exact ? box.h : Math.max(box.h, h);
     if (pTop) h = SG.practice.hTop;
     const sk = built.shapes.findIndex(x => x.role === 'sep');
     if (sk >= 0) out[sk] = { x: 0, y: top + h - SG.practice.sep.h - 2603, w: W, h: SG.practice.sep.h };   // as p.56: its bottom 2603 EMU above the box's
     out[bk] = box.small ? { x: M, y: top, w: CW, h } : { x: 0, y: top, w: W, h };
     const ik = built.shapes.findIndex(x => x.role === 'icon');
-    if (ik >= 0) out[ik] = box.small ? { x: W - M - 18 * PT, y: top + 2 * PT } : { x: W - 47 * PT, y: top + ROW - 2 * PT };
+    if (ik >= 0) out[ik] = box.small ? { x: W - M - 18 * PT, y: top + 2 * PT } : { x: W - 47 * PT, y: top + G - 2 * PT };
     const lk = built.shapes.findIndex(x => x.role === 'line');
-    if (lk >= 0) out[lk] = { x: W - 40 * PT, y: top + ROW + 17 * PT, w: 0, h: Math.max(ROW, bottom - (top + ROW + 17 * PT)) };
+    if (lk >= 0) out[lk] = { x: W - 40 * PT, y: top + G + 17 * PT, w: 0, h: Math.max(ROW, bottom - (top + G + 17 * PT)) };
     bottom = top + h;
   }
   return { pos: out, bottom };
@@ -321,7 +331,7 @@ function place(id, W, top, built, heights) {
 function freeTop(pkg, gapRows, fixed) {
   const doc = UR.parseXml(pkg.files.slide);
   const W = pkg.slideW, H = pkg.slideH;
-  let low = null, hasHeader = false;
+  let low = null, hasHeader = false, lowName = '';
   for (const el of U.topItems(doc)) {
     const c = U.core(el), n = U.cnvOf(c), name = n ? n.getAttribute('name') || '' : '';
     if (/^UULA (Footer|Watermark)|^CustomPageNumber_/.test(name)) continue;
@@ -331,11 +341,16 @@ function freeTop(pkg, gapRows, fixed) {
     if (g.x + g.w <= 0 || g.x >= W || g.y >= H - UR.FOOT * 0.6) continue;        // outside the slide / in the footer
     if (g.w > W * 0.85 && g.h > H * 0.6) continue;                               // background picture
     if (g.y < 75 * PT && g.y + g.h < 75 * PT) hasHeader = true;
+    if (low == null || g.y + g.h > low) lowName = name;
     low = low == null ? g.y + g.h : Math.max(low, g.y + g.h);
   }
   if (fixed) return { top: 0, empty: low == null };
   if (low == null) return { top: Math.round(22.6 * PT), empty: true };
-  return { top: Math.round(low + gapRows * ROW), empty: false };
+  // SG 4.4 p.22: three rows after the lesson name and around a subtitle, never fewer
+  if (/^UULA (header|topic|lesson)|UULA:(lesson|topic)/.test(lowName)) gapRows = Math.max(gapRows, SG.spacing.aroundSubtitle);
+  // on the guide's grid lines (the 50% rule of p.22: a text less than half a row past a line ends on it)
+  const end = UR.Y0 + Math.max(0, Math.ceil((low - UR.Y0 - 0.3 * PT) / G - SG.spacing.overflowRow)) * G;
+  return { top: Math.round(end + gapRows * G), empty: false };
 }
 
 // put a template on a slide package; returns the new slide XML + what is needed to refine it later
@@ -357,6 +372,8 @@ function dirFor(pkg) {
   return low && !/[\u0600-\u06FF]/.test(low.t) ? 'ltr' : 'rtl';
 }
 function apply(pkg, id) {
+  // the next unit number of «قائمة المحتوى»: one more than the highest on this slide
+  if (/^toc/.test(id)) OPT.tocNum = 1 + Math.max(0, ...[...pkg.files.slide.matchAll(/name="UULA TOC Num[^"]*"[\s\S]*?<a:t>(\d+)<\/a:t>/g)].map(m => +m[1]));
   if (id === 'mcq' || id === 'mcqV') OPT.dirNow = dirFor(pkg);
   const s = spec(id, pkg.slideW); if (!s) throw new Error('template?');
   const doc = UR.parseXml(pkg.files.slide);

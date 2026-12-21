@@ -390,6 +390,9 @@ function iconHtml(id, col) {
   const box = (fill, line, t) => '<i class="ic"><b style="width:13px;height:11px;background:#' + fill + ';border:1px solid #' + line + ';font-size:8px;line-height:10px;color:#555">' + (t || '') + '</b></i>';
   const tbl = (head, col1) => '<i class="ic"><svg viewBox="0 0 14 12" width="14" height="12"><rect x=".5" y=".5" width="13" height="11" fill="#fff" stroke="#9aa3ad"/>' + (head ? '<rect x=".5" y=".5" width="13" height="3.5" fill="#' + head + '"/>' : '') + (col1 ? '<rect x="9.5" y="4" width="4" height="7.5" fill="#' + col1 + '"/>' : '') + '<path d="M.5 4h13M.5 7.7h13M5 .5v11M9.5 .5v11" stroke="#9aa3ad" stroke-width=".6"/></svg></i>';
   switch (id) {
+    case 'tocHead': return g('Aa', '1F71DE', ';font-size:11px');
+    case 'tocOne': case 'tocAnsShort': return '<i class="ic"><svg viewBox="0 0 16 10" width="16" height="10"><rect x=".5" y="1.5" width="15" height="7" rx="1.6" fill="#F2F2F2" stroke="#BFBFBF" stroke-width=".7"/><path d="M3 5h1.5M7 5h5" stroke="#595959" stroke-width="1.1" stroke-linecap="round"/><path d="M13.6 5h.6" stroke="#A6A6A6" stroke-width="1.6" stroke-linecap="round"/></svg></i>';
+    case 'tocUnit': case 'tocSub': case 'tocAns': return '<i class="ic"><svg viewBox="0 0 16 13" width="16" height="13"><rect x=".5" y=".5" width="15" height="12" rx="2" fill="#F2F2F2" stroke="#BFBFBF" stroke-width=".7"/><path d="M7 3.5h5M7 6.5h5M7 9.5h5M3 3.5h1.5M3 6.5h1.5M3 9.5h1.5" stroke="#595959" stroke-width="1" stroke-linecap="round"/></svg></i>';
     case 'chapter': return g('Aa', 'A6A6A6', ';font-size:9px');
     case 'lesson': case 'header': return g('Aa', '1F71DE', ';font-size:12px');
     case 'topic': return g('Aa', '000000', ';font-size:11px');
@@ -1169,7 +1172,9 @@ function setMcqDir(v, store) {
 function buildRoleList() {
   const host = $('roles'); host.innerHTML = '';
   $('subjLbl').textContent = subjName(subject);
+  // «عام» shows only its own cards (the general pages of the booklet), the subjects never show them
   const fits = x => !x.only || x.only.includes(subject);
+  const cardFits = g => subject === 'general' ? !!(g.only && g.only.includes('general')) : fits(g);
   const btn = it => it.s ? subjBtn(USUB.item(it.s)) : it.ref ? (ITEM[it.ref] ? mergedBtn(ITEM[it.ref]) : null) : it.sign ? subjBtn(it) : mergedBtn(it);
   const fill = (tg, r) => {
     // the direction and letters buttons first, at the right (Zaher 2026-12-15), then the buttons, all in one row
@@ -1180,7 +1185,7 @@ function buildRoleList() {
     if (cols.length > 4 || cols.includes('28px')) tg.style.gridTemplateColumns = cols.join(' ');
   };
   for (const g of MERGED) {
-    if (!fits(g)) continue;
+    if (!cardFits(g)) continue;
     const { d, grid } = groupCard('obj', g.g, L(g.title[0], g.title[1]));
     d.querySelector('.gt').title = L(g.full[0], g.full[1]);
     const own = g.sec ? subjRows(g.sec) : [];
@@ -1236,7 +1241,7 @@ const MERGED = [
     { id: 'topic', ar: 'عنوان موضوع', en: 'Topic heading', col: '000000', role: 'topic', tpl: 'topic' },
     { id: 'body', ar: 'فقرة شرح', en: 'Paragraph', col: 'FFFFFF', role: 'body', tpl: 'body' },
     { id: 'bullets', ar: 'نقاط مرقّمة', en: 'Bullet list', col: 'FFFFFF', role: 'bullets', tpl: 'bullets' },
-    { id: 'cols', ar: 'نقاط بأعمدة', en: 'Bullet columns', col: 'FFFFFF', tpl: 'cols' },
+    { s: 'bCols' },                                                                               // p.22: short points in a row (insert or convert)
     { id: 'pill', ar: 'كبسولة تعريف', en: 'Term pill', col: '1F71DE', tpl: 'pill' },
     { s: 'iQuran', only: NO_MATH }, { s: 'iMarks', only: NO_MATH }, { s: 'iBrackets', only: VERSES }, { s: 'iHonor', only: VERSES },                                   // p.25–26: every booklet with a verse or a hadith
     { s: 'aRuqaa', only: ['arabic'] }, { s: 'aNaskh', only: ['arabic'] }] },   // p.27: Arabic, intermediate
@@ -1277,6 +1282,15 @@ const MERGED = [
     { s: 'tUnused' }] },                                                                          // p.77
   // p.83–94 Design Guidelines by Document Type: the exams
   { g: 'ملفات', ge: 'Documents', title: ['أنواع الملفات', 'Document types'], full: ['Design Guidelines by Document Type · ص83–94', 'Design Guidelines by Document Type · p.83–94'], items: USUB.DOCS.map(x => ({ s: x.id })) },
+  // «عام» (Zaher 2026-12-21): SG 4.4 p.16–19 Table of Contents — the guide's own boxes (src/toc.js, «انسخ المربعات من هذا القسم»),
+  // 3 rows of the guide between boxes; the unit number goes on by itself
+  { g: 'فهرس', ge: 'Contents', title: ['قائمة المحتوى', 'Table of Contents'], full: ['Table of Contents · ص16–19', 'Table of Contents · p.16–19'], only: ['general'], items: [
+    { id: 'tocHead', ar: 'العنوان', en: 'Heading', col: '1F71DE', tpl: 'tocHead' },
+    { id: 'tocOne', ar: 'وحدة بدرس واحد', en: 'One-lesson unit', col: 'A6A6A6', tpl: 'tocOne' },
+    { id: 'tocUnit', ar: 'وحدة ودروس', en: 'Unit + lessons', col: 'A6A6A6', tpl: 'tocUnit' },
+    { id: 'tocSub', ar: 'عناوين فرعية', en: 'Sub-headings', col: 'A6A6A6', tpl: 'tocSub' },
+    { id: 'tocAns', ar: 'الأجوبة', en: 'Answers', col: 'A6A6A6', tpl: 'tocAns' },
+    { id: 'tocAnsShort', ar: 'الأجوبة مختصر', en: 'Answers (short)', col: 'A6A6A6', tpl: 'tocAnsShort' }] },
   // p.147–152 QR Guide
   { g: 'QR', ge: 'QR', title: ['QR', 'QR'], full: ['تعليمات الكيو آر / QR Guide · ص147–152', 'QR Guide · p.147–152'], items: [
     { id: 'qrPic', ar: 'صورة QR', en: 'QR picture', col: '1F71DE', tpl: 'qrPic' },
@@ -1307,6 +1321,12 @@ const SHORT_TIP = {
   grid: ['● صور ← شبكة بمقاسها · ○ ← شبكة جديدة', '● pictures → grid at their size · ○ → new grid'],
   cancelled: ['● ← إطار معلّق فوقه · ○ ← إطار بعرض الصفحة', '● → suspended frame over it · ○ → page-wide frame'],
   exHead: ['＋ «مثال 1 & حاول أن تحل 1 ، أوجد:» أحمر عريض', '＋ red bold «Example 1 & Try 1, find:»'],
+  tocHead: ['＋ «قائمة المحتوى» أعلى الصفحة كالدليل', '＋ «Table of contents» at the top of the page, as the guide'],
+  tocOne: ['＋ مربع سطر واحد: الوحدة والدرس بنفس الاسم، الرقم يكمل وحده', '＋ one-line box: unit and lesson of the same name; the number goes on by itself'],
+  tocUnit: ['＋ مربع وحدة ودروسها وأرقام صفحاتها، الرقم يكمل وحده', '＋ a unit box with its lessons and pages; the number goes on by itself'],
+  tocSub: ['＋ عناوين فرعية تحت الدرس (فقط بطلب المعلم، ص18)', '＋ sub-headings under a lesson (only when the teacher asks, p.18)'],
+  tocAns: ['＋ مربع «الأجوبة» (ملفات KSA، عند الطلب فقط)', '＋ the «Answers» box (KSA files, on request only)'],
+  tocAnsShort: ['＋ «الأجوبة» مختصر لتوفير مساحة', '＋ short «Answers» box, to save room'],
   cols2: ['● أعمدة (2، 3، 4) ← خط أزرق 0.5pt في كل فراغ بينها · ○ ← مثال | حاول أن تحل · ص66–67', '● columns (2, 3, 4) → a blue 0.5 pt line in every gap · ○ → example | try · p.66–67'],
   suspNote: ['＋ «ملاحظة: التمرين الموضوعي n معلق» فوق جدول الحل (الأرقام الناقصة منه)', '＋ «Note: exercise n suspended» above the answer table (its missing numbers)'],
   match: ['● جدول قديم ← تصميم التوصيل · ○ ＋ «اختر من القائمة (2)…» + جدول (1) | (2)', '● old table → matching design · ○ ＋ «Choose from list (2)…» + (1) | (2) table'],
@@ -1942,7 +1962,7 @@ function subjBtn(it) {
 function subjMenu(o) { $('subjMenu').hidden = !o; $('subjBtn').setAttribute('aria-expanded', String(o)); }
 $('subjBtn').addEventListener('click', e => {
   e.stopPropagation();
-  $('subjMenu').innerHTML = USUB.LIST.map(x => '<button type="button" role="menuitemradio" data-subj="' + x.id + '" aria-checked="' + (x.id === subject) + '">' + L(x.ar, x.en) + '</button>').join('');
+  $('subjMenu').innerHTML = USUB.LIST.map(x => (x.general ? '<hr style="margin:4px 0;border:0;border-top:1px solid #e1e4e8">' : '') + '<button type="button" role="menuitemradio" data-subj="' + x.id + '" aria-checked="' + (x.id === subject) + '">' + L(x.ar, x.en) + '</button>').join('');
   subjMenu($('subjMenu').hidden);
 });
 $('subjMenu').addEventListener('click', e => { const b = e.target.closest('button[data-subj]'); if (!b) return; subjMenu(false); setSubject(b.dataset.subj, true); say(L('المادة: ', 'Subject: ') + subjName(subject)); });
@@ -2123,7 +2143,7 @@ async function subjPress(id, btn, force) {
       rels = t.rels;
     }
     let r;
-    try { r = range ? (it.symbols ? USUB.honorRange(pkg, range.start, range.length) : USUB.wrapRange(pkg, range.start, range.length, it.op.brackets ? 'verse' : 'hadith')) : pick ? USUB.insertAt(pkg, mode.none ? 'all' : mode.at, pick.pieces) : it.line ? USUB.addLine(pkg, it.line) : it.pics ? USUB.pics(pkg, it.pics) : it.table ? USUB.unusedCells(pkg, cellSel && cellSel.cells) : it.words ? USUB.wordsTable(pkg) : it.ksaAnswers ? USUB.ksaAnswers(pkg) : it.choices ? USUB.options(pkg, it.choices) : USUB.apply(pkg, it.op, it.pin); }
+    try { r = range ? (it.symbols ? USUB.honorRange(pkg, range.start, range.length) : USUB.wrapRange(pkg, range.start, range.length, it.op.brackets ? 'verse' : 'hadith')) : pick ? USUB.insertAt(pkg, mode.none ? 'all' : mode.at, pick.pieces) : it.line ? USUB.addLine(pkg, it.line) : it.pics ? USUB.pics(pkg, it.pics) : it.table ? USUB.unusedCells(pkg, cellSel && cellSel.cells) : it.words ? USUB.wordsTable(pkg) : it.ksaAnswers ? USUB.ksaAnswers(pkg) : it.choices ? USUB.options(pkg, it.choices, it.bullet) : USUB.apply(pkg, it.op, it.pin); }
     catch (e) { await clearSel(slideId); slideId = null; if (e.message === 'nosel') return needSel(it); if (e.message === 'notable') { say(L('حدّد جدولًا أولًا !', 'Select a table first!')); return; } if (e.message === 'two') { say(L('حدّد صورتين أو أكثر أولًا !', 'Select two or more pictures first!')); return; } throw e; }
     if (it.symbols && !pick && !r.count) { await clearSel(slideId); slideId = null; again = { at: ts ? (range ? range.start + range.length : ts.start + (ts.length || 0)) : -1 }; return; }
     if (!it.line && !it.choices && !it.pin && !r.count) { await clearSel(slideId); slideId = null; rsay(L('لا يوجد في المحدد ما يتغيّر بـ«' + it.ar + '».', 'Nothing in the selection changes with «' + it.en + '».')); return; }
@@ -2148,6 +2168,7 @@ async function subjPress(id, btn, force) {
     if (sample) { rsay(L('أُضيف «' + it.ar + '» في الأسفل، اكتب فيه.', '«' + it.en + '» was added at the bottom: type in it.')); return; }
     rsay(it.ksaAnswers ? (r.empty ? L('أُضيف جدول أجوبة فارغ: اكتب الحروف واسم الوحدة والدرس', 'An empty answers table was added: type the letters and the names') : L('أُضيف جدول الأجوبة، وفيه ' + r.count + ' من الإجابات', 'Answers table added: ' + r.count + ' answers')) + (r.over ? L('، وتجاوز أسفل الصفحة.', ', and it goes past the bottom.') : '.')
       : it.line ? L('أُضيف الخط الفاصل.', 'The divider line was added.')
+      : it.choices && it.bullet ? L('رُتّبت ' + r.count + ' نقاط في صف.', r.count + ' points arranged in a row.')
       : it.choices ? L('رُتّبت ' + r.count + ' خيارات بنقاط O.', r.count + ' options arranged with O bullets.')
       : it.pin ? L('تم «' + it.ar + '»، ويُخفى مع الحلول.', '«' + it.en + '» done; it is hidden with the solutions.')
       : L('تم «' + it.ar + '».', '«' + it.en + '» done.'));

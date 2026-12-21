@@ -149,7 +149,7 @@ function spec(id, W) {
       { gap: 0, cells: [txt(P.body('اكتب نص التعريف هنا.'), { w: CW - 15 * PT })] }
     ] };
     case 'formula': return { gap: 1, box: { fill: 'D3E4F5', name: 'Formula' }, rows: [
-      { side: true, cells: [{ t: 'pill', term: 'اسم القانون' }, txt(P.body(''), { pillText: true, x: M + 40.4 * PT + 8 * PT }), { t: 'pic', key: 'qr', w: 40.4 * PT, h: 46.7 * PT, x: M, name: 'QR' }] },
+      { side: true, cells: [{ t: 'pill', term: 'اسم القانون' }, txt(P.body(''), { pillText: true })] },
       { gap: 1, cells: [txt(U.pX('a² + b² = c²', { b: 1, algn: 'ctr', ar: false }))] }
     ] };
     case 'activity': return { gap: 1, box: { fill: 'F1F1F1', icon: 'palette', name: 'Activity' }, rows: [

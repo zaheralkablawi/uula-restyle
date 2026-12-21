@@ -180,8 +180,21 @@ window.__mock = (() => {
   const settings = {};
   window.Office = {
     HostType: { PowerPoint: 'PowerPoint' },
+    CoercionType: { Text: 'text' },
     onReady: () => Promise.resolve({ host: 'PowerPoint' }),
-    context: { requirements: { isSetSupported: () => true }, document: { settings: { get: k => settings[k], set: (k, v) => { settings[k] = v; }, saveAsync() {} } } }
+    context: { requirements: { isSetSupported: () => true }, document: {
+      // the cursor in a table cell (window.__cellCaret = { name, r, c }): the text goes into that cell, like PowerPoint
+      setSelectedDataAsync(text, opt, cb) {
+        const q = window.__cellCaret, s = slides.find(x => selected.includes(x.id));
+        const fr = q && s && [...s.doc.getElementsByTagNameNS(P, 'graphicFrame')].find(f => (f.getElementsByTagNameNS(P, 'cNvPr')[0].getAttribute('name') || '').includes(q.name));
+        const tr = fr && [...fr.getElementsByTagNameNS(A, 'tr')][q.r], tc = tr && [...tr.children].filter(x => x.localName === 'tc')[q.c];
+        const p = tc && tc.getElementsByTagNameNS(A, 'p')[0];
+        if (!p) { cb({ status: 'failed' }); return; }
+        const r = s.doc.createElementNS(A, 'a:r'), t = s.doc.createElementNS(A, 'a:t'); t.textContent = text; r.appendChild(t);
+        p.insertBefore(r, [...p.children].find(x => x.localName === 'endParaRPr') || null);
+        cb({ status: 'succeeded' });
+      },
+      settings: { get: k => settings[k], set: (k, v) => { settings[k] = v; }, saveAsync() {} } } }
   };
   return {
     addPkg, slides,

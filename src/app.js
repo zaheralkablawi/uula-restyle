@@ -1923,19 +1923,36 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') subjMenu(fal
 // «خلايا غير مستخدمة» on the cells the user selected (or put the cursor in), Zaher 2026-12-21. The API does not say
 // which cells are selected, so a marker colour goes on the selected text for a moment: the cells that carry it in
 // the slide's XML are the selected ones. The slide is then rebuilt from its XML before the marker (nothing of it stays)
-const CELL_MARK = '010203';
+const CELL_MARK = '010203', CELL_CH = '\u2063\u2063';
 async function selectedCells(slideId) {
   const before = await exportSlide(slideId);
+  const find = async hit => {
+    const doc = UR.parseXml((await UR.openPackage(await exportSlide(slideId))).files.slide), cells = [];
+    for (const fr of doc.getElementsByTagNameNS(UR.NS.p, 'graphicFrame')) {
+      const id = (fr.getElementsByTagNameNS(UR.NS.p, 'cNvPr')[0] || { getAttribute: () => '' }).getAttribute('id');
+      for (const tbl of fr.getElementsByTagNameNS(UR.NS.a, 'tbl')) [...tbl.children].filter(x => x.localName === 'tr').forEach((tr, r) =>
+        [...tr.children].filter(x => x.localName === 'tc').forEach((tc, c) => { if (hit(tc)) cells.push({ frame: id, r, c }); }));
+    }
+    return cells;
+  };
+  const marked = tc => (tc.textContent || '').includes(CELL_CH);
+  // 1) cells with selected text: a marker colour on it
   const ok = await run(async ctx => { const tr = ctx.presentation.getSelectedTextRange(); tr.font.color = '#' + CELL_MARK; await ctx.sync(); return true; }).catch(() => false);
-  if (!ok) return null;
-  const doc = UR.parseXml((await UR.openPackage(await exportSlide(slideId))).files.slide), cells = [];
-  for (const fr of doc.getElementsByTagNameNS(UR.NS.p, 'graphicFrame')) {
-    const id = (fr.getElementsByTagNameNS(UR.NS.p, 'cNvPr')[0] || { getAttribute: () => '' }).getAttribute('id');
-    for (const tbl of fr.getElementsByTagNameNS(UR.NS.a, 'tbl')) [...tbl.children].filter(x => x.localName === 'tr').forEach((tr, r) =>
-      [...tr.children].filter(x => x.localName === 'tc').forEach((tc, c) => {
-        if ([...tc.getElementsByTagNameNS(UR.NS.a, 'srgbClr')].some(x => (x.getAttribute('val') || '').toUpperCase() === CELL_MARK)) cells.push({ frame: id, r, c });
-      }));
+  let cells = ok ? await find(tc => [...tc.getElementsByTagNameNS(UR.NS.a, 'srgbClr')].some(x => (x.getAttribute('val') || '').toUpperCase() === CELL_MARK)) : [];
+  // 2) a text cursor in a cell (an unused cell is usually empty, so no colour reaches the XML): a marker character at
+  // the cursor. The slide is always rebuilt from its XML before the markers, so nothing of them stays
+  let put = false;
+  if (!cells.length) {
+    put = await run(async ctx => { const tr = ctx.presentation.getSelectedTextRange(); tr.text = CELL_CH; await ctx.sync(); return true; }).catch(() => false);
+    if (put) cells = await find(marked);
   }
+  // 3) PowerPoint for Mac gives no text range for a cursor in a table cell (Zaher 2026-12-21: only the last row
+  // changed): the older Office API writes the marker at the selection instead
+  if (!cells.length && typeof Office !== 'undefined' && Office.context && Office.context.document && Office.context.document.setSelectedDataAsync) {
+    const done = await new Promise(res => { try { Office.context.document.setSelectedDataAsync(CELL_CH, { coercionType: Office.CoercionType.Text }, r => res(!!r && r.status === 'succeeded')); } catch (e) { res(false); } });
+    if (done) { put = true; cells = await find(marked); }
+  }
+  if (!ok && !put) return null;
   return { cells, pkg: await UR.openPackage(before) };
 }
 // «رموز إسلامية»: { none } = nothing selected (a new box), { at } = a text cursor in one box (no characters selected),

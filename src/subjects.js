@@ -14,14 +14,13 @@ const USUB = (() => {
   // ---------- the subjects ----------
   // short: the card's title (the long name is in the menu); col: the colour of the card's strip (4.4 gives subjects no colours)
   const LIST = [
-    { id: 'general', ar: 'عام', en: 'General' },
-    { id: 'math', ar: 'الرياضيات', en: 'Math', col: '1F71DE' },
-    { id: 'physics', ar: 'الفيزياء', en: 'Physics', col: '7030A0' },
-    { id: 'chemistry', ar: 'الكيمياء', en: 'Chemistry', col: '00B050' },
-    { id: 'science', ar: 'العلوم', en: 'Science', col: '2AB672' },
-    { id: 'arabic', ar: 'اللغة العربية', short: 'العربي', en: 'Arabic', col: 'C45A11' },
-    { id: 'islamic', ar: 'التربية الإسلامية', short: 'الإسلامية', en: 'Islamic', col: '2AB672' },
-    { id: 'english', ar: 'اللغة الإنجليزية', short: 'الإنجليزي', en: 'English', col: 'FF0000' }
+    { id: 'math', pages: '122–129', ar: 'الرياضيات', en: 'Math', col: '1F71DE' },
+    { id: 'physics', pages: '117–120', ar: 'الفيزياء', en: 'Physics', col: '7030A0' },
+    { id: 'chemistry', pages: '114–115', ar: 'الكيمياء', en: 'Chemistry', col: '00B050' },
+    { id: 'science', pages: '131–135', ar: 'العلوم', en: 'Science', col: '2AB672' },
+    { id: 'arabic', pages: '98–103', ar: 'اللغة العربية', short: 'العربي', en: 'Arabic', col: 'C45A11' },
+    { id: 'islamic', pages: '108–112', ar: 'التربية الإسلامية', short: 'الإسلامية', en: 'Islamic', col: '2AB672' },
+    { id: 'english', pages: '105–106', ar: 'اللغة الإنجليزية', short: 'الإنجليزي', en: 'English', col: 'FF0000' }
   ];
 
   // ---------- the buttons of each subject ----------
@@ -33,7 +32,6 @@ const USUB = (() => {
     math: { rows: [
       { label: 'أسئلة', le: 'Questions', items: [
         { id: 'exHead', ref: 'exHead' },   // p.129: «مثال & حاول أن تحل» heading of several questions: red bold (+ QR)
-        { id: 'cols2', ref: 'cols2' },     // the example and «حاول أن تحل» side by side with the line between them
         { id: 'mExample', ar: 'مثال في السؤال', en: 'Example in question', sign: 'م', op: S.math.example,
           tip: ['● «مثال/حاول أن تحل/تحقق من فهمك» لسؤال واحد ← أسود عريض (مع Q) · ص129', '● «Example/Try/Check» of one question → black bold (with Q) · p.129'] }] },
       { label: 'أرقام', le: 'Digits', items: [
@@ -58,21 +56,15 @@ const USUB = (() => {
       { id: 'cSpace', ar: 'مسافة حول الصيغ', en: 'Space around', sign: '␣', op: { space: true }, tip: ['● ← مسافة واحدة قبل الصيغة وبعدها في النص العربي · ص115', '● → one space before and after a formula in Arabic text · p.115'] }
     ],
     science: [
-      { id: 'activity', ref: 'activity' },
       { id: 'sHead', ar: 'استكشف / الملاحظة', en: 'Explore / note', sign: 'س', op: S.science.head, tip: ['● «استكشف» «الملاحظة» «الاستنتاج» ← أسود عريض · ص131', '● «Explore» «Observation» «Conclusion» → black bold · p.131'] },
       { id: 'sGivens', ar: 'معطيات بالعريض', en: 'Bold givens', sign: 'x', op: S.science.givens, tip: ['● ← المعطيات والقيم في نص السؤال عريضة · ص135', '● → givens and values in the question bold · p.135'] }
     ],
     arabic: [
-      { id: 'aHarakat', ar: 'نص مشكول', en: 'Diacritics', sign: 'َ', op: S.arabic.harakat, tip: ['● نص مشكول في الخانة الخضراء أو الإجابة ← تباعد 1.5 (السؤال يبقى 1) · ص98', '● text with diacritics in the green box or answer → spacing 1.5 (questions stay 1) · p.98'] },
-      { id: 'aVerse', ar: 'بيت شعر', en: 'Verse', sign: 'ب', op: S.arabic.verse, tip: ['● ← البيت أسود عريض · ثم جدول المفردات وتحته الشرح بسطر · ص103', '● → the verse black bold · then the words table, the explanation a row under it · p.103'] },
-      { id: 'aRuqaa', ar: 'خط رقعة', en: 'Ruqaa', sign: 'ر', op: SG.ruqaa, tip: ['● ← Aref Ruqaa 16 · المرحلة المتوسطة فقط · ص27', '● → Aref Ruqaa 16 · intermediate only · p.27'] },
-      { id: 'aNaskh', ar: 'خط نسخ', en: 'Naskh', sign: 'ن', op: SG.naskh, tip: ['● ← Traditional Arabic 16 · المرحلة المتوسطة فقط · ص27', '● → Traditional Arabic 16 · intermediate only · p.27'] }
+      { id: 'aHarakat', ar: 'نص مشكول', en: 'Diacritics', sign: 'َ', op: S.arabic.harakat, tip: ['● نص مشكول في الخانة الخضراء أو الإجابة ← تباعد 1.5 (السؤال يبقى 1) · ص98', '● text with diacritics in the green box or answer → spacing 1.5 (questions stay 1) · p.98'] }
     ],
     islamic: [
       { id: 'iAnswer', ar: 'إجابة أساسية', en: 'Main answer', sign: 'ج', op: S.islamic.mainAnswer, pin: 'answer', tip: ['● ← أزرق عريض (حل) · ص108', '● → blue bold (solution) · p.108'] },
       { id: 'iEvidence', ar: 'شرح ودليل', en: 'Evidence', sign: 'د', op: S.islamic.evidence, pin: 'answer', tip: ['● ← أسود مائل تحت الإجابة بسطر (يُحذف معها) · في الاختياري وصح وخطأ «جزء من السؤال» · ص108–109', '● → black italic a row under the answer (removed with it) · in choice/true-false use «part of question» · p.108–109'] },
-      { id: 'iQuran', ar: 'آية', en: 'Verse', sign: '﴿', op: SG.quran, tip: ['● ← KFGQPC HAFS Uthmanic Script 13 · تباعد 1 في سطر مستقل · ص25 وص112', '● → KFGQPC HAFS Uthmanic Script 13 · spacing 1 on its own line · p.25, p.112'] },
-      { id: 'iMarks', ar: 'علامات « »', en: 'Marks « »', sign: '«', op: { marks: true }, tip: ['● ← علامتا الحديث « » بخط Times New Roman · ص26', '● → the hadith marks « » in Times New Roman · p.26'] }
     ],
     english: [
       { id: 'eQuestion', ar: 'ترجمة سؤال', en: 'Question translation', sign: 'س', op: S.english.trQuestion, tip: ['● ← أسود من اليمين (ترجمة عنوان: «عنوان الأسئلة») · ص105', '● → black, right-aligned (a heading: «Questions heading») · p.105'] },
@@ -81,6 +73,22 @@ const USUB = (() => {
       { id: 'eLine', ar: 'خط فاصل', en: 'Divider line', sign: '—', line: S.english.writingLine, tip: ['● ← خط أزرق تحت المحدد بسطر · ○ ← تحت آخر عنصر · بين مخطط الأفكار والموضوع · ص106', '● → blue line a row under it · ○ → under the last object · between outline and essay · p.106'] }
     ]
   };
+
+  // buttons of the guide's own sections (Basic Text p.25–27, Arabic poetry), shown in those cards of the subjects they serve
+  const SECTION = [
+    { id: 'aVerse', ar: 'بيت شعر', en: 'Verse', sign: 'ب', op: S.arabic.verse, tip: ['● ← البيت أسود عريض · ثم جدول المفردات وتحته الشرح بسطر · ص103', '● → the verse black bold · then the words table, the explanation a row under it · p.103'] },
+    { id: 'aRuqaa', ar: 'خط رقعة', en: 'Ruqaa', sign: 'ر', op: SG.ruqaa, tip: ['● ← Aref Ruqaa 16 · المرحلة المتوسطة فقط · ص27', '● → Aref Ruqaa 16 · intermediate only · p.27'] },
+    { id: 'aNaskh', ar: 'خط نسخ', en: 'Naskh', sign: 'ن', op: SG.naskh, tip: ['● ← Traditional Arabic 16 · المرحلة المتوسطة فقط · ص27', '● → Traditional Arabic 16 · intermediate only · p.27'] },
+    { id: 'iQuran', ar: 'آية', en: 'Verse', sign: '﴿', op: SG.quran, tip: ['● ← KFGQPC HAFS Uthmanic Script 13 · تباعد 1 في سطر مستقل · ص25 وص112', '● → KFGQPC HAFS Uthmanic Script 13 · spacing 1 on its own line · p.25, p.112'] },
+    { id: 'iMarks', ar: 'علامات « »', en: 'Marks « »', sign: '«', op: { marks: true }, tip: ['● ← علامتا الحديث « » بخط Times New Roman · ص26', '● → the hadith marks « » in Times New Roman · p.26'] }
+  ];
+
+  // any button by its id: the subject cards, the sections and the «موضوعي» row
+  function item(id) {
+    const all = [].concat(SECTION, GENERAL);
+    for (const v of Object.values(ITEMS)) (Array.isArray(v) ? [v] : v.rows.map(r => r.items)).forEach(a => all.push(...a));
+    return all.find(it => it.id === id) || null;
+  }
 
   // ---------- text ----------
   // Latin letters, digits, Greek and the symbols of a formula; a run of them may hold spaces and operators inside
@@ -353,6 +361,7 @@ const USUB = (() => {
   // a style that only colours, bolds, slants or changes the font can go on the text range selected inside a box
   const rangeOk = op => op && !op.only && !op.digits && !op.marks && !op.space && !op.lnSpc && !op.algn && op.rtl == null && ['color', 'b', 'i', 'font', 'sz'].some(k => op[k] != null);
 
-  return { LIST, ITEMS, GENERAL, apply, addLine, options, rangeOk, HARAKAT, latinPieces, toAr, toEn };
+
+  return { LIST, ITEMS, GENERAL, SECTION, item, apply, addLine, options, rangeOk, HARAKAT, latinPieces, toAr, toEn };
 })();
 if (typeof module !== 'undefined') module.exports = USUB;

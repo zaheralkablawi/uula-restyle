@@ -10,8 +10,8 @@ const L = (ar, en) => lang === 'en' ? en : ar;
 // the tool works on the current slide only (all slides at once was slow and risky)
 let scope = 'cur';
 let busy = false, supported = false;
-// the subject of the booklet (SG 4.4 p.96–137): «general» or one of USUB.LIST, kept in the file
-let subject = 'general';
+// the subject of the booklet (SG 4.4 p.96–137): one of USUB.LIST, kept in the file; its page shows the guide's sections
+let subject = 'math';
 
 // ---------- status / results ----------
 const status = $('status'), res = $('res');
@@ -417,7 +417,7 @@ function iconHtml(id, col) {
   return '<i style="background:#' + (col || 'FFFFFF') + '"></i>';
 }
 // one card per group: a coloured strip and the title; every group always open
-const GROUP_COL = { 'عناوين': '1F71DE', 'نصوص': '8C8C8C', 'أسئلة': 'FF0000', 'الحلول': '1F71DE', 'إطارات': 'E69138', 'إطارات حول المحدد': 'E69138', 'جداول': '44546A', 'تنسيق جدول محدد': '44546A', 'نهاية الدرس': '7030A0', 'أخرى': '00B050' };
+const GROUP_COL = { 'عناوين': '1F71DE', 'نصوص': '8C8C8C', 'أسئلة': 'FF0000', 'الحلول': '1F71DE', 'إطارات': 'E69138', 'إطارات حول المحدد': 'E69138', 'جداول': '44546A', 'تنسيق جدول محدد': '44546A', 'نهاية الدرس': '7030A0', 'أخرى': '00B050', 'شعر': 'C45A11', 'رموز': '00B050', 'معلق': 'FFC000', 'QR': '44546A' };
 function groupCard(where, key, title, col) {
   const d = document.createElement('div'); d.className = 'tgroup';
   d.innerHTML = '<div class="gt"><span class="bar" style="background:#' + (col || GROUP_COL[key] || '9aa3ad') + '"></span><span>' + title + '</span></div>';
@@ -1140,20 +1140,26 @@ function setMcqDir(v, store) {
 }
 function buildRoleList() {
   const host = $('roles'); host.innerHTML = '';
-  subjectCard(host);
+  $('subjLbl').textContent = subjName(subject);
+  const fits = x => !x.only || x.only.includes(subject);
+  const btn = it => it.s ? subjBtn(USUB.item(it.s)) : mergedBtn(it);
   for (const g of MERGED) {
-    const { d, grid } = groupCard('obj', g.g, L(g.g, g.ge));
-    if (g.items) g.items.forEach(it => grid.appendChild(mergedBtn(it)));
+    if (g.exceptions) { subjectCard(host); continue; }
+    if (!fits(g)) continue;
+    const { d, grid } = groupCard('obj', g.g, L(g.title[0], g.title[1]));
+    d.querySelector('.gt').title = L(g.full[0], g.full[1]);
+    if (g.items) g.items.filter(fits).forEach(it => grid.appendChild(btn(it)));
     else {
       grid.className = 'subrows';
       for (const r of g.rows) {
+        const items = r.items.filter(fits); if (!items.length) continue;
         const row = document.createElement('div'); row.className = 'subrow';
         const lab = document.createElement('span'); lab.className = 'sublab'; lab.textContent = r.label ? L(r.label, r.le) : '';
         const tg = document.createElement('div'); tg.className = 'tgrid';
         // the direction and letters buttons first, at the right (Zaher 2026-12-15), then the buttons, all in one row
         if (r.dir) tg.appendChild(dirSeg());
         if (r.letters) tg.appendChild(letSeg());
-        r.items.forEach(it => tg.appendChild(it.s ? subjBtn(USUB.GENERAL.find(x => x.id === it.s)) : mergedBtn(it)));
+        items.forEach(it => tg.appendChild(btn(it)));
         const cols = [...tg.children].map(c => c.classList.contains('cyc') ? '28px' : 'minmax(0,1fr)');
         if (cols.length > 4 || cols.includes('28px')) tg.style.gridTemplateColumns = cols.join(' ');
         row.appendChild(lab); row.appendChild(tg); grid.appendChild(row);
@@ -1165,61 +1171,72 @@ function buildRoleList() {
 }
 // ---------- Format & Insert in one list ----------
 // a box selected → it becomes the type pressed (role); nothing selected → a new one is added at the bottom (template)
+// SG 4.4 order (Zaher 2026-12-21: «اجعل تقسيمات الأداة بنفس تقسيمات الملف تماما، وبنفس الترتيب»): no general page;
+// the subject switch opens the subject's page, and its cards are the guide's sections in the guide's order, each
+// showing only what applies to the subject (only: [...]). { s: id } = a button of the subjects module (USUB).
+// The subject's own exceptions (p.96–137) are one card in its place in the guide (exceptions: true).
+const SCI = ['math', 'physics', 'chemistry', 'science'];
 const MERGED = [
-  // «عناوين» and «نصوص» merged into one card «نصوص» (Zaher 2026-12-15)
-  { g: 'نصوص', ge: 'Text', items: [
+  // p.21–32 Basic Text & Spacing
+  { g: 'نصوص', ge: 'Text', title: ['النص', 'Text'], full: ['Basic Text & Spacing · ص21–32', 'Basic Text & Spacing · p.21–32'], items: [
     { id: 'lesson', ar: 'عنوان الدرس', en: 'Lesson title', col: '1F71DE', role: 'lesson', tpl: 'header' },
     { id: 'topic', ar: 'عنوان موضوع', en: 'Topic heading', col: '000000', role: 'topic', tpl: 'topic' },
     { id: 'body', ar: 'فقرة شرح', en: 'Paragraph', col: 'FFFFFF', role: 'body', tpl: 'body' },
     { id: 'bullets', ar: 'نقاط مرقّمة', en: 'Bullet list', col: 'FFFFFF', role: 'bullets', tpl: 'bullets' },
     { id: 'cols', ar: 'نقاط بأعمدة', en: 'Bullet columns', col: 'FFFFFF', tpl: 'cols' },
-    { id: 'pill', ar: 'كبسولة تعريف', en: 'Term pill', col: '1F71DE', tpl: 'pill' }] },
-  // one card for questions: the general ones, then written (essay) questions with their solution,
-  // then multiple choice with the correct choice and the direction of the options
-  { g: 'أسئلة', ge: 'Questions', rows: [
-    // («عنوان مثال» and «عمودان بفاصل» removed by Zaher 2026-12-11; their templates stay in templates.js)
-    // the general row and «مقالي» are one row of 4 (Zaher 2026-12-15)
+    { id: 'pill', ar: 'كبسولة تعريف', en: 'Term pill', col: '1F71DE', tpl: 'pill' },
+    { s: 'iQuran' }, { s: 'iMarks' },                                   // p.25–26: every booklet with a verse or a hadith
+    { s: 'aRuqaa', only: ['arabic'] }, { s: 'aNaskh', only: ['arabic'] }] },   // p.27: Arabic, intermediate
+  // p.33–48 Questions and Formulas
+  { g: 'أسئلة', ge: 'Questions', title: ['الأسئلة', 'Questions'], full: ['Questions and Formulas · ص33–48', 'Questions and Formulas · p.33–48'], rows: [
     { label: 'مقالي', le: 'Essay', items: [
       { id: 'qhead', ar: 'عنوان الأسئلة', en: 'Questions heading', col: 'FF0000', role: 'qhead', tpl: 'qhead' },
       { id: 'question', ar: 'سؤال', en: 'Question', col: 'FF0000', role: 'question', tpl: 'question' },
       { id: 'problem', ar: 'مسألة', en: 'Problem', col: '00B050', tpl: 'problem' },
-      // («سؤال مع QR» removed by Zaher 2026-12-15; its template qqr stays in templates.js)
-      { id: 'answer', ar: 'حل السؤال', en: 'Solution', col: '1F71DE', role: 'answer', tpl: 'answer' }] },
-    // («حل بياني» removed from here by Zaher 2026-12-11; it stays in the «الحلول» tab)
-    // (the old option buttons — options in a row / in a column, correct choice, ⓐ ⓑ — were removed: the tables replace them;
-    // «الخيار الصحيح» stays in the Solutions tab)
-    // SG 4.4 p.33–36: multiple choice with the O bullet for every subject; the objective tables «ظلل…» are the Math
-    // design (p.124–125) and moved to the Math card (Zaher 2026-12-21: «كما في الدليل»)
+      { id: 'answer', ar: 'حل السؤال', en: 'Solution', col: '1F71DE', role: 'answer', tpl: 'answer' },
+      { id: 'other', ar: 'صيغة أخرى', en: 'Other form', role: 'other', tpl: 'other' }] },          // p.42
+    // p.33–36: multiple choice with the O bullet (the objective tables «ظلل…» are in the Math exceptions)
     { label: 'موضوعي', le: 'Objective', items: USUB.GENERAL.map(x => ({ s: x.id })) }] },
-  { g: 'إطارات', ge: 'Frames', items: [
+  // p.49–54 Arabic poetry
+  { g: 'شعر', ge: 'Poetry', title: ['الشعر', 'Poetry'], full: ['تنسيق أبيات الشعر العربي · ص49–54', 'Arabic poetry · p.49–54'], only: ['arabic'], items: [{ s: 'aVerse' }] },
+  // p.61–64 Sections & Backgrounds
+  { g: 'إطارات', ge: 'Frames', title: ['الإطارات', 'Frames'], full: ['Sections & Backgrounds · ص61–64', 'Sections & Backgrounds · p.61–64'], items: [
     { id: 'note', ar: 'ملاحظة', en: 'Note', role: 'note', tpl: 'note' },
     { id: 'quote', ar: 'نص مقتطف', en: 'Quote', role: 'quote', tpl: 'quote' },
     { id: 'def', ar: 'تعريف', en: 'Definition', role: 'def', tpl: 'def' },
     { id: 'formula', ar: 'قوانين', en: 'Formulas', role: 'formula', tpl: 'formula' },
-    { id: 'other', ar: 'صيغة أخرى', en: 'Other form', role: 'other', tpl: 'other' },
     { id: 'activity', ar: 'نشاط', en: 'Activity', role: 'activity', tpl: 'activity' },
-    { id: 'mars', ar: 'من المريخ', en: 'From Mars', role: 'mars', tpl: 'mars' },
-    { id: 'cancelled', ar: 'معلّق', en: 'Suspended', role: 'cancelled', tpl: 'cancelled' }] },
-  { g: 'جداول', ge: 'Tables', items: [
+    { id: 'mars', ar: 'من المريخ', en: 'From Mars', role: 'mars', tpl: 'mars' }] },
+  // p.65–70 تدرب و تفوق
+  { g: 'نهاية الدرس', ge: 'Practice', title: ['تدرب وتفوق', 'Practice'], full: ['تدرب و تفوق · ص65–70', 'Practice & excel · p.65–70'], items: [
+    { id: 'practice', ar: 'تدرب وتفوق', en: 'Practice & excel', col: 'EBE6FE', tpl: 'practice' }] },
+  // p.71–80 Math & Arabic Symbols: the math grids (blue 0.5pt line between the columns) and the graph grid
+  { g: 'رموز', ge: 'Symbols', title: ['الرموز', 'Symbols'], full: ['Math & Arabic Symbols · ص71–80', 'Math & Arabic Symbols · p.71–80'], only: SCI, items: [
+    { id: 'cols2', ar: 'عمودان بفاصل', en: 'Two columns', col: '4472C4', tpl: 'cols2', only: ['math'] },
+    { id: 'grid', ar: 'شبكة بيانية', en: 'Graph grid', col: 'D3D8E0', tpl: 'grid' }] },
+  // p.81–90 Tables
+  { g: 'جداول', ge: 'Tables', title: ['الجداول', 'Tables'], full: ['Tables · ص81–90', 'Tables · p.81–90'], items: [
     { id: 'table', ar: 'جدول برأس', en: 'Table with header', col: 'CAD0D8', role: 'table', tpl: 'table' },
     { id: 'tableMain', ar: 'رأس وعمود رئيسي', en: 'Header + main column', col: 'DAE0E9', role: 'tableMain', tpl: 'tableMain' },
-    { id: 'tablePlain', ar: 'جدول بلا رأس', en: 'No header', col: 'F1F1F1', role: 'tablePlain' },
-    // («جدول الحل» moved to the «موضوعي» row by Zaher 2026-12-15)
-    { id: 'grid', ar: 'شبكة بيانية', en: 'Graph grid', col: 'D3D8E0', tpl: 'grid' }] },
-  { g: 'نهاية الدرس', ge: 'End of lesson', items: [
-    { id: 'practice', ar: 'تدرب وتفوق', en: 'Practice & excel', col: 'EBE6FE', tpl: 'practice' },
+    { id: 'tablePlain', ar: 'جدول بلا رأس', en: 'No header', col: 'F1F1F1', role: 'tablePlain' }] },
+  // p.96–137 Subjects Exceptions: the subject's own card
+  { exceptions: true },
+  // p.140–143 Cancelled Content
+  { g: 'معلق', ge: 'Cancelled', title: ['المعلّق', 'Cancelled'], full: ['Cancelled Content · ص140–143', 'Cancelled Content · p.140–143'], items: [
+    { id: 'cancelled', ar: 'معلّق', en: 'Suspended', role: 'cancelled', tpl: 'cancelled' }] },
+  // p.146–152 QR Guide
+  { g: 'QR', ge: 'QR', title: ['QR', 'QR'], full: ['تعليمات الكيو آر / QR Guide · ص146–152', 'QR Guide · p.146–152'], items: [
     { id: 'qrPic', ar: 'صورة QR', en: 'QR picture', col: '1F71DE', tpl: 'qrPic' },
     { id: 'qrlink', ar: 'QR برابط', en: 'Linked QR', col: '1F71DE' }] }
 ];
-const ALL_ITEMS = MERGED.flatMap(g => g.items || g.rows.flatMap(r => r.items)).filter(x => x.id);
-// buttons kept off the general cards but shown in a subject's card (Math, SG 4.4 p.129; Zaher 2026-12-21: 4.4 is the reference)
+// buttons that are not on a section card but on a subject's exceptions card (Math, p.124–129)
 const CARD_EXTRA = [
   { id: 'tfTable', ar: 'صح وخطأ', en: 'True / false', col: 'FF0000' },
   { id: 'mcqTable', ar: 'جدول اختيارات', en: 'Choice table', col: 'FF0000' },
   { id: 'solTable', ar: 'جدول الحل', en: 'Answer table', col: 'DAE0E9', tpl: 'solTable' },
-  { id: 'exHead', ar: 'عنوان مثال', en: 'Example heading', col: 'FF0000', tpl: 'exHead' },
-  { id: 'cols2', ar: 'عمودان بفاصل', en: 'Two columns', col: '4472C4', tpl: 'cols2' }
+  { id: 'exHead', ar: 'عنوان مثال', en: 'Example heading', col: 'FF0000', tpl: 'exHead' }
 ];
+const ALL_ITEMS = MERGED.filter(g => !g.exceptions).flatMap(g => g.items || g.rows.flatMap(r => r.items)).filter(x => x.id);
 const ITEM = Object.fromEntries(ALL_ITEMS.concat(CARD_EXTRA).map(x => [x.id, x]));
 function tplName(tid) { const it = ALL_ITEMS.concat(CARD_EXTRA).find(x => x.tpl === tid); return it ? [it.ar, it.en] : ['قالب', 'block']; }
 // the tip of a button: one short line (● = something selected, ○ = nothing selected)
@@ -1834,11 +1851,11 @@ async function pinRole(role, keepColour, label) {
 }
 
 // ---------- subjects (SG 4.4 p.96–137; one tool with a subject switch, Zaher 2026-12-21) ----------
-// «عام» shows the general cards; another subject adds its own card at the top with the buttons of its exceptions.
+// Each subject has its own page: the guide's sections in the guide's order, and the subject's exceptions card in its place.
 // The choice is kept in the file (and on this computer for this file), like the direction of the options.
 function subjName(id) { const s = USUB.LIST.find(x => x.id === id) || USUB.LIST[0]; return L(s.ar, s.en); }
 function setSubject(v, store) {
-  if (!USUB.LIST.some(x => x.id === v)) v = 'general';
+  if (!USUB.LIST.some(x => x.id === v)) v = USUB.LIST[0].id;   // no general page any more (Zaher 2026-12-21): an old «general» → Math
   subject = v;
   if (store) keepOpt('urSubject', v);
   buildRoleList(); lock();
@@ -1848,11 +1865,11 @@ function subjIcon(it) {
   return '<i class="ic" style="color:#' + col + ';font-weight:' + (o.b === false ? 400 : 700) + (o.i ? ';font-style:italic' : '') + '">' + it.sign + '</i>';
 }
 function subjectCard(host) {
-  $('subjLbl').textContent = subjName(subject);
   const s = USUB.LIST.find(x => x.id === subject), items = USUB.ITEMS[subject];
   if (!s || !items) return;
-  const { d, grid } = groupCard('obj', s.id, L(s.short || s.ar, s.en), s.col);
-  const btn = it => it.ref ? (ITEM[it.ref] ? mergedBtn(ITEM[it.ref]) : null) : subjBtn(it);   // a ref: a button of the general cards, here too
+  const { d, grid } = groupCard('obj', s.id, L('استثناءات ' + (s.short || s.ar), s.en + ' exceptions'), s.col);
+  d.querySelector('.gt').title = L('Subjects Exceptions · ' + s.ar + ' · ص' + s.pages, 'Subjects Exceptions · ' + s.en + ' · p.' + s.pages);
+  const btn = it => it.ref ? (ITEM[it.ref] ? mergedBtn(ITEM[it.ref]) : null) : subjBtn(it);   // a ref: a button of the section cards, here too
   if (Array.isArray(items)) items.map(btn).filter(Boolean).forEach(b => grid.appendChild(b));
   else {
     // rows with a label, as in the «أسئلة» card (the objective tables keep their direction and letters switches)
@@ -1888,8 +1905,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') subjMenu(fal
 // a subject button: the selected text (a part of a box, when only a part is selected) or the selected objects
 // take the subject's style in their place; nothing moves
 async function subjPress(id) {
-  const own = USUB.ITEMS[subject], list = !own ? [] : Array.isArray(own) ? own : own.rows.flatMap(r => r.items);
-  const it = list.concat(USUB.GENERAL).find(x => x.id === id);
+  const it = USUB.item(id);
   if (!it || busy || !supported) return;
   busy = true; lock(); rsay('');
   await snapOp([await currentId().catch(() => null)].filter(Boolean));

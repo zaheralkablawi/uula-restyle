@@ -148,7 +148,8 @@ function spec(id, W) {
       { gap: 0, cells: [txt(P.src('المصدر'), { w: CW - 15 * PT })] }
     ] };
     // a definition: the same green box, book and line as a quote; the term in bold, then its meaning
-    case 'def': return { gap: 1, box: { fill: 'E1EFD8', icon: 'book', line: '2AB672', name: 'Definition' }, rows: [
+    case 'def': return { gap: 1, box: { fill: 'E1EFD8', icon: 'book', name: 'Definition' },   // two lines: no green line (p.57)
+ rows: [
       { cells: [txt(P.bold('المصطلح'), { w: CW - 15 * PT })] },
       { gap: 0, cells: [txt(P.body('اكتب نص التعريف هنا.'), { w: CW - 15 * PT })] }
     ] };

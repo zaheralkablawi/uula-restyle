@@ -21,27 +21,34 @@ const USUB = (() => {
     { id: 'arabic', pages: '98–103', ar: 'اللغة العربية', short: 'العربي', en: 'Arabic', col: 'C45A11' },
     { id: 'islamic', pages: '108–112', ar: 'التربية الإسلامية', short: 'الإسلامية', en: 'Islamic', col: '2AB672' },
     { id: 'english', pages: '105–106', ar: 'اللغة الإنجليزية', short: 'الإنجليزي', en: 'English', col: 'FF0000' },
+    // p.26: verses and hadiths come above all in Islamic, Quran, Arabic and Social studies booklets; the guide has no
+    // other rule of their own (no exceptions pages), so their pages are the shared tools + the verse and hadith tools
+    { id: 'quran', pages: '26', ar: 'القرآن الكريم', short: 'القرآن', en: 'Quran', col: '2AB672' },
+    { id: 'social', pages: '26', ar: 'الاجتماعيات', en: 'Social studies', col: 'C45A11' },
     { id: 'ksa', pages: '138–139', ar: 'التحصيلي والقدرات (KSA)', short: 'KSA', en: 'KSA', col: '006C35' }
   ];
 
   // ---------- the buttons of each subject ----------
+  // Each goes inside the card of the guide's section it belongs to (Zaher 2026-12-21: the shared tools stay in the
+  // guide's order on every page, and a subject's tools appear in their section, not in a card of their own):
+  // sec 'text' = «النص» (p.22–32), else «الأسئلة» (p.33–48), as a row labelled with the subject (or the row's label).
   // op: the text style (see SG.subjects); pin: 'answer' = hidden with the solutions;
   // ref: an existing button of the general cards; tip: [Arabic, English], one line, with its page in 4.4
   const st = (o, extra) => Object.assign({}, o, extra || {});
   const ITEMS = {
     // rows: [label, items]; dir/letters: the direction and letters switches of the objective tables
     math: { rows: [
-      { label: 'أسئلة', le: 'Questions', items: [
+      { label: 'أمثلة', le: 'Examples', items: [
         { id: 'exHead', ref: 'exHead' },   // p.129: «مثال & حاول أن تحل» heading of several questions: red bold (+ QR)
         { id: 'mExample', ar: 'مثال في السؤال', en: 'Example in question', sign: 'م', op: S.math.example,
           tip: ['● «مثال/حاول أن تحل/تحقق من فهمك» لسؤال واحد ← أسود عريض (مع Q) · ص129', '● «Example/Try/Check» of one question → black bold (with Q) · p.129'] }] },
-      { label: 'أرقام', le: 'Digits', items: [
+      { label: 'أرقام', le: 'Digits', sec: 'text', items: [
         { id: 'mDigitsAr', ar: 'أرقام عربية', en: 'Arabic digits', sign: '٣', op: { digits: 'ar' },
           tip: ['● ← الأرقام ١٢٣ (نص ومعادلات) · الرياضيات 6–9 والإحصاء 11–12 · ص122', '● → digits ١٢٣ (text and equations) · Math 6–9, Statistics 11–12 · p.122'] },
         { id: 'mDigitsEn', ar: 'أرقام إنجليزية', en: 'English digits', sign: '3', op: { digits: 'en' },
           tip: ['● ← الأرقام 123 (نص ومعادلات) · الرياضيات 10–12 · ص122', '● → digits 123 (text and equations) · Math 10–12 · p.122'] }] },
       // p.124–125 and p.67: the objective tables «ظلل…» are the Math design (Zaher 2026-12-21: «كما في الدليل»)
-      { label: 'موضوعي', le: 'Objective', dir: true, letters: true, items: [
+      { label: 'جداول', le: 'Tables', dir: true, letters: true, items: [
         { id: 'tfTable', ref: 'tfTable' }, { id: 'mcqTable', ref: 'mcqTable' }, { id: 'solTable', ref: 'solTable' }] }
     ] },
     physics: [
@@ -51,17 +58,17 @@ const USUB = (() => {
       { id: 'pValues', ar: 'قيم بالعريض', en: 'Bold values', sign: 'x', op: S.physics.values, tip: ['● ← الأرقام والقيم والرموز في نص السؤال عريضة · ص118', '● → numbers, values, symbols in the question bold · p.118'] }
     ],
     chemistry: [
-      { id: 'cFormula', ar: 'صيغة كيميائية', en: 'Chemical formula', sign: 'H₂', op: S.chemistry.formula,
+      { id: 'cFormula', ar: 'صيغة كيميائية', en: 'Chemical formula', sign: 'H₂', sec: 'text', op: S.chemistry.formula,
         tip: ['● ← الصيغ والإنجليزي Times New Roman مع H₂O و1s² · ص114–115', '● → formulas and English in Times New Roman, with H₂O and 1s² · p.114–115'] },
       { id: 'cBold', ar: 'صيغ بالعريض', en: 'Bold formulas', sign: 'H', op: S.chemistry.inQuestion, tip: ['● ← الصيغ والأرقام في نص السؤال عريضة · ص114', '● → formulas and numbers in the question bold · p.114'] },
-      { id: 'cSpace', ar: 'مسافة حول الصيغ', en: 'Space around', sign: '␣', op: { space: true }, tip: ['● ← مسافة واحدة قبل الصيغة وبعدها في النص العربي · ص115', '● → one space before and after a formula in Arabic text · p.115'] }
+      { id: 'cSpace', ar: 'مسافة حول الصيغ', en: 'Space around', sign: '␣', sec: 'text', op: { space: true }, tip: ['● ← مسافة واحدة قبل الصيغة وبعدها في النص العربي · ص115', '● → one space before and after a formula in Arabic text · p.115'] }
     ],
     science: [
-      { id: 'sHead', ar: 'استكشف / الملاحظة', en: 'Explore / note', sign: 'س', op: S.science.head, tip: ['● «استكشف» «الملاحظة» «الاستنتاج» ← أسود عريض · ص131', '● «Explore» «Observation» «Conclusion» → black bold · p.131'] },
+      { id: 'sHead', ar: 'استكشف / الملاحظة', en: 'Explore / note', sign: 'س', sec: 'text', op: S.science.head, tip: ['● «استكشف» «الملاحظة» «الاستنتاج» ← أسود عريض · ص131', '● «Explore» «Observation» «Conclusion» → black bold · p.131'] },
       { id: 'sGivens', ar: 'معطيات بالعريض', en: 'Bold givens', sign: 'x', op: S.science.givens, tip: ['● ← المعطيات والقيم في نص السؤال عريضة · ص135', '● → givens and values in the question bold · p.135'] }
     ],
     arabic: [
-      { id: 'aHarakat', ar: 'نص مشكول', en: 'Diacritics', sign: 'َ', op: S.arabic.harakat, tip: ['● نص مشكول في الخانة الخضراء أو الإجابة ← تباعد 1.5 (السؤال يبقى 1) · ص98', '● text with diacritics in the green box or answer → spacing 1.5 (questions stay 1) · p.98'] }
+      { id: 'aHarakat', ar: 'نص مشكول', en: 'Diacritics', sign: 'َ', sec: 'text', op: S.arabic.harakat, tip: ['● نص مشكول في الخانة الخضراء أو الإجابة ← تباعد 1.5 (السؤال يبقى 1) · ص98', '● text with diacritics in the green box or answer → spacing 1.5 (questions stay 1) · p.98'] }
     ],
     islamic: [
       { id: 'iAnswer', ar: 'إجابة أساسية', en: 'Main answer', sign: 'ج', op: S.islamic.mainAnswer, pin: 'answer', tip: ['● ← أزرق عريض (حل) · ص108', '● → blue bold (solution) · p.108'] },
@@ -69,7 +76,7 @@ const USUB = (() => {
     ],
     // p.138–139: the multiple choice of each lesson numbered from 1, letters أ ب ج د in circles; the answers at the end
     ksa: { rows: [
-      { label: 'موضوعي', le: 'Objective', dir: true, letters: true, items: [{ id: 'mcqTable', ref: 'mcqTable' }] },
+      { label: 'جداول', le: 'Tables', dir: true, letters: true, items: [{ id: 'mcqTable', ref: 'mcqTable' }] },
       { label: 'الأجوبة', le: 'Answers', items: [
         { id: 'kAnswers', ar: 'جدول الأجوبة', en: 'Answers table', sign: '▦', ksaAnswers: true,
           tip: ['● «الوحدة…» «الدرس…» وحروف الأجوبة ← جدول الأجوبة · ○ ← جدول فارغ لدرس · ص139', '● «unit…» «lesson…» and the answer letters → the answers table · ○ → an empty lesson table · p.139'] }] }
@@ -78,7 +85,7 @@ const USUB = (() => {
       { id: 'eQuestion', ar: 'ترجمة سؤال', en: 'Question translation', sign: 'س', op: S.english.trQuestion, tip: ['● ← أسود من اليمين (ترجمة عنوان: «عنوان الأسئلة») · ص105', '● → black, right-aligned (a heading: «Questions heading») · p.105'] },
       { id: 'eAnswer', ar: 'ترجمة إجابة', en: 'Answer translation', sign: 'ج', op: S.english.trAnswer, pin: 'answer', tip: ['● ← أزرق مائل من اليمين (حل) · ص105', '● → blue italic, right-aligned (solution) · p.105'] },
       { id: 'eChoice', ar: 'ترجمة خيارات', en: 'Choice translation', sign: 'خ', op: S.english.trChoice, tip: ['● ← أسود مائل من اليمين، والخيار الصحيح أيضًا · ص105', '● → black italic, right-aligned, the correct one too · p.105'] },
-      { id: 'eLine', ar: 'خط فاصل', en: 'Divider line', sign: '—', line: S.english.writingLine, tip: ['● ← خط أزرق تحت المحدد بسطر · ○ ← تحت آخر عنصر · بين مخطط الأفكار والموضوع · ص106', '● → blue line a row under it · ○ → under the last object · between outline and essay · p.106'] }
+      { id: 'eLine', ar: 'خط فاصل', en: 'Divider line', sign: '—', sec: 'text', line: S.english.writingLine, tip: ['● ← خط أزرق تحت المحدد بسطر · ○ ← تحت آخر عنصر · بين مخطط الأفكار والموضوع · ص106', '● → blue line a row under it · ○ → under the last object · between outline and essay · p.106'] }
     ]
   };
 

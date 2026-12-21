@@ -1161,26 +1161,32 @@ function buildRoleList() {
   const host = $('roles'); host.innerHTML = '';
   $('subjLbl').textContent = subjName(subject);
   const fits = x => !x.only || x.only.includes(subject);
-  const btn = it => it.s ? subjBtn(USUB.item(it.s)) : mergedBtn(it);
+  const btn = it => it.s ? subjBtn(USUB.item(it.s)) : it.ref ? (ITEM[it.ref] ? mergedBtn(ITEM[it.ref]) : null) : it.sign ? subjBtn(it) : mergedBtn(it);
+  const fill = (tg, r) => {
+    // the direction and letters buttons first, at the right (Zaher 2026-12-15), then the buttons, all in one row
+    if (r.dir) tg.appendChild(dirSeg());
+    if (r.letters) tg.appendChild(letSeg());
+    r.items.map(btn).filter(Boolean).forEach(b => tg.appendChild(b));
+    const cols = [...tg.children].map(c => c.classList.contains('cyc') ? '28px' : 'minmax(0,1fr)');
+    if (cols.length > 4 || cols.includes('28px')) tg.style.gridTemplateColumns = cols.join(' ');
+  };
   for (const g of MERGED) {
-    if (g.exceptions) { subjectCard(host); continue; }
     if (!fits(g)) continue;
     const { d, grid } = groupCard('obj', g.g, L(g.title[0], g.title[1]));
     d.querySelector('.gt').title = L(g.full[0], g.full[1]);
-    if (g.items) g.items.filter(fits).forEach(it => grid.appendChild(btn(it)));
-    else {
+    const own = g.sec ? subjRows(g.sec) : [];
+    if (g.items) {
+      // a card of buttons: the subject's buttons of this section after the shared ones
+      fill(grid, { items: g.items.filter(fits).concat(own.flatMap(r => r.items)) });
+      grid.style.gridTemplateColumns = '';
+    } else {
       grid.className = 'subrows';
-      for (const r of g.rows) {
-        const items = r.items.filter(fits); if (!items.length) continue;
+      for (const r of g.rows.map(r => Object.assign({}, r, { items: r.items.filter(fits) })).concat(own)) {
+        if (!r.items.length) continue;
         const row = document.createElement('div'); row.className = 'subrow';
         const lab = document.createElement('span'); lab.className = 'sublab'; lab.textContent = r.label ? L(r.label, r.le) : '';
         const tg = document.createElement('div'); tg.className = 'tgrid';
-        // the direction and letters buttons first, at the right (Zaher 2026-12-15), then the buttons, all in one row
-        if (r.dir) tg.appendChild(dirSeg());
-        if (r.letters) tg.appendChild(letSeg());
-        items.forEach(it => tg.appendChild(btn(it)));
-        const cols = [...tg.children].map(c => c.classList.contains('cyc') ? '28px' : 'minmax(0,1fr)');
-        if (cols.length > 4 || cols.includes('28px')) tg.style.gridTemplateColumns = cols.join(' ');
+        fill(tg, r);
         row.appendChild(lab); row.appendChild(tg); grid.appendChild(row);
       }
     }
@@ -1193,21 +1199,23 @@ function buildRoleList() {
 // SG 4.4 order (Zaher 2026-12-21: «اجعل تقسيمات الأداة بنفس تقسيمات الملف تماما، وبنفس الترتيب»): no general page;
 // the subject switch opens the subject's page, and its cards are the guide's sections in the guide's order, each
 // showing only what applies to the subject (only: [...]). { s: id } = a button of the subjects module (USUB).
-// The subject's own exceptions (p.96–137) are one card in its place in the guide (exceptions: true).
+// The subject's own exceptions (p.98–139) go inside the section they belong to (sec in USUB.ITEMS, subjRows).
 const SCI = ['math', 'physics', 'chemistry', 'science', 'ksa'];
+// p.26: the subjects whose booklets carry verses and hadiths
+const VERSES = ['islamic', 'quran', 'arabic', 'social'];
 const MERGED = [
   // p.22–32 Basic Text & Spacing
-  { g: 'نصوص', ge: 'Text', title: ['النص', 'Text'], full: ['Basic Text & Spacing · ص22–32', 'Basic Text & Spacing · p.22–32'], items: [
+  { g: 'نصوص', ge: 'Text', sec: 'text', title: ['النص', 'Text'], full: ['Basic Text & Spacing · ص22–32', 'Basic Text & Spacing · p.22–32'], items: [
     { id: 'lesson', ar: 'عنوان الدرس', en: 'Lesson title', col: '1F71DE', role: 'lesson', tpl: 'header' },
     { id: 'topic', ar: 'عنوان موضوع', en: 'Topic heading', col: '000000', role: 'topic', tpl: 'topic' },
     { id: 'body', ar: 'فقرة شرح', en: 'Paragraph', col: 'FFFFFF', role: 'body', tpl: 'body' },
     { id: 'bullets', ar: 'نقاط مرقّمة', en: 'Bullet list', col: 'FFFFFF', role: 'bullets', tpl: 'bullets' },
     { id: 'cols', ar: 'نقاط بأعمدة', en: 'Bullet columns', col: 'FFFFFF', tpl: 'cols' },
     { id: 'pill', ar: 'كبسولة تعريف', en: 'Term pill', col: '1F71DE', tpl: 'pill' },
-    { s: 'iQuran' }, { s: 'iMarks' }, { s: 'iBrackets', only: ['islamic', 'arabic'] }, { s: 'iHonor', only: ['islamic', 'arabic'] },                                   // p.25–26: every booklet with a verse or a hadith
+    { s: 'iQuran' }, { s: 'iMarks' }, { s: 'iBrackets', only: VERSES }, { s: 'iHonor', only: VERSES },                                   // p.25–26: every booklet with a verse or a hadith
     { s: 'aRuqaa', only: ['arabic'] }, { s: 'aNaskh', only: ['arabic'] }] },   // p.27: Arabic, intermediate
   // p.33–45 Question & Answer (in Basic Text & Spacing), p.47–48 Questions and Formulas
-  { g: 'أسئلة', ge: 'Questions', title: ['الأسئلة', 'Questions'], full: ['Question & Answer · ص33–45 · Questions and Formulas · ص47–48', 'Question & Answer · p.33–45 · Questions and Formulas · p.47–48'], rows: [
+  { g: 'أسئلة', ge: 'Questions', sec: 'questions', title: ['الأسئلة', 'Questions'], full: ['Question & Answer · ص33–45 · Questions and Formulas · ص47–48', 'Question & Answer · p.33–45 · Questions and Formulas · p.47–48'], rows: [
     { label: 'مقالي', le: 'Essay', items: [
       { id: 'qhead', ar: 'عنوان الأسئلة', en: 'Questions heading', col: 'FF0000', role: 'qhead', tpl: 'qhead' },
       { id: 'question', ar: 'سؤال', en: 'Question', col: 'FF0000', role: 'question', tpl: 'question' },
@@ -1215,7 +1223,7 @@ const MERGED = [
       { id: 'answer', ar: 'حل السؤال', en: 'Solution', col: '1F71DE', role: 'answer', tpl: 'answer' },
       { id: 'other', ar: 'صيغة أخرى', en: 'Other form', role: 'other', tpl: 'other' },             // p.42
       { s: 'qBlank' }] },                                                                           // p.37–38
-    // p.33–36: multiple choice with the O bullet (the objective tables «ظلل…» are in the Math exceptions)
+    // p.33–36: multiple choice with the O bullet (the objective tables «ظلل…» are a Math / KSA row, subjRows)
     { label: 'موضوعي', le: 'Objective', items: USUB.GENERAL.map(x => ({ s: x.id })) }] },
   // p.50 Arabic poetry
   { g: 'شعر', ge: 'Poetry', title: ['الشعر', 'Poetry'], full: ['تنسيق أبيات الشعر العربي · ص50', 'Arabic poetry · p.50'], only: ['arabic'], items: [{ s: 'aVerse' }, { s: 'aWords' }] },
@@ -1242,8 +1250,6 @@ const MERGED = [
     { s: 'tUnused' }] },                                                                          // p.77
   // p.83–94 Design Guidelines by Document Type: the exams
   { g: 'ملفات', ge: 'Documents', title: ['أنواع الملفات', 'Document types'], full: ['Design Guidelines by Document Type · ص83–94', 'Design Guidelines by Document Type · p.83–94'], items: USUB.DOCS.map(x => ({ s: x.id })) },
-  // p.98–139 Subjects Exceptions: the subject's own card
-  { exceptions: true },
   // p.141–143 Cancelled Content
   { g: 'معلق', ge: 'Cancelled', title: ['المعلّق', 'Cancelled'], full: ['Cancelled Content · ص141–143', 'Cancelled Content · p.141–143'], items: [
     { id: 'cancelled', ar: 'معلّق', en: 'Suspended', role: 'cancelled', tpl: 'cancelled' }] },
@@ -1255,14 +1261,14 @@ const MERGED = [
   { g: 'نهاية الدرس', ge: 'Practice', title: ['تدرب وتفوق', 'Practice'], full: ['تدرب و تفوق · ص62–64', 'Practice & excel · p.62–64'], items: [
     { id: 'practice', ar: 'تدرب وتفوق', en: 'Practice & excel', col: 'EBE6FE', tpl: 'practice' }] }
 ];
-// buttons that are not on a section card but on a subject's exceptions card (Math, p.124–129)
+// buttons that are not on a section card but in a subject's rows (Math, p.124–129)
 const CARD_EXTRA = [
   { id: 'tfTable', ar: 'صح وخطأ', en: 'True / false', col: 'FF0000' },
   { id: 'mcqTable', ar: 'جدول اختيارات', en: 'Choice table', col: 'FF0000' },
   { id: 'solTable', ar: 'جدول الحل', en: 'Answer table', col: 'DAE0E9', tpl: 'solTable' },
   { id: 'exHead', ar: 'عنوان مثال', en: 'Example heading', col: 'FF0000', tpl: 'exHead' }
 ];
-const ALL_ITEMS = MERGED.filter(g => !g.exceptions).flatMap(g => g.items || g.rows.flatMap(r => r.items)).filter(x => x.id);
+const ALL_ITEMS = MERGED.flatMap(g => g.items || g.rows.flatMap(r => r.items)).filter(x => x.id);
 const ITEM = Object.fromEntries(ALL_ITEMS.concat(CARD_EXTRA).map(x => [x.id, x]));
 function tplName(tid) { const it = ALL_ITEMS.concat(CARD_EXTRA).find(x => x.tpl === tid); return it ? [it.ar, it.en] : ['قالب', 'block']; }
 // the tip of a button: one short line (● = something selected, ○ = nothing selected)
@@ -1877,7 +1883,7 @@ async function pinRole(role, keepColour, label) {
 }
 
 // ---------- subjects (SG 4.4 p.96–137; one tool with a subject switch, Zaher 2026-12-21) ----------
-// Each subject has its own page: the guide's sections in the guide's order, and the subject's exceptions card in its place.
+// Each subject has its own page: the guide's sections in the guide's order, the subject's own buttons inside their section.
 // The choice is kept in the file (and on this computer for this file), like the direction of the options.
 function subjName(id) { const s = USUB.LIST.find(x => x.id === id) || USUB.LIST[0]; return L(s.ar, s.en); }
 function setSubject(v, store) {
@@ -1890,28 +1896,14 @@ function subjIcon(it) {
   const o = it.op || {}, col = o.color || (it.line && it.line.color) || '333333';
   return '<i class="ic" style="color:#' + col + ';font-weight:' + (o.b === false ? 400 : 700) + (o.i ? ';font-style:italic' : '') + '">' + it.sign + '</i>';
 }
-function subjectCard(host) {
-  const s = USUB.LIST.find(x => x.id === subject), items = USUB.ITEMS[subject];
-  if (!s || !items) return;
-  const { d, grid } = groupCard('obj', s.id, L('استثناءات ' + (s.short || s.ar), s.en + ' exceptions'), s.col);
-  d.querySelector('.gt').title = L('Subjects Exceptions · ' + s.ar + ' · ص' + s.pages, 'Subjects Exceptions · ' + s.en + ' · p.' + s.pages);
-  const btn = it => it.ref ? (ITEM[it.ref] ? mergedBtn(ITEM[it.ref]) : null) : subjBtn(it);   // a ref: a button of the section cards, here too
-  if (Array.isArray(items)) items.map(btn).filter(Boolean).forEach(b => grid.appendChild(b));
-  else {
-    // rows with a label, as in the «أسئلة» card (the objective tables keep their direction and letters switches)
-    grid.className = 'subrows';
-    for (const r of items.rows) {
-      const lab = document.createElement('span'); lab.className = 'sublab'; lab.textContent = L(r.label, r.le);
-      const tg = document.createElement('div'); tg.className = 'tgrid';
-      if (r.dir) tg.appendChild(dirSeg());
-      if (r.letters) tg.appendChild(letSeg());
-      r.items.map(btn).filter(Boolean).forEach(b => tg.appendChild(b));
-      const cols = [...tg.children].map(c => c.classList.contains('cyc') ? '28px' : 'minmax(0,1fr)');
-      if (cols.length > 4 || cols.includes('28px')) tg.style.gridTemplateColumns = cols.join(' ');
-      grid.appendChild(lab); grid.appendChild(tg);
-    }
-  }
-  d.appendChild(grid); host.appendChild(d);
+// the subject's own buttons of one section of the guide ('text' | 'questions'), as labelled rows: a list of buttons is
+// one row with the subject's name; rows keep their own label (and the direction / letters switches)
+function subjRows(sec) {
+  const s = USUB.LIST.find(x => x.id === subject), it = USUB.ITEMS[subject];
+  if (!s || !it) return [];
+  const rows = Array.isArray(it) ? [{ label: s.short || s.ar, le: s.en, items: it }] : it.rows;
+  return rows.map(r => Object.assign({}, r, { items: r.items.filter(x => (x.sec || r.sec || 'questions') === sec) })).filter(r => r.items.length)
+    .map(r => (r.dir || r.letters) && !r.items.length ? null : r).filter(Boolean);
 }
 function subjBtn(it) {
   const b = document.createElement('button'); b.type = 'button'; b.className = 'tbtn'; b.dataset.sitem = it.id;

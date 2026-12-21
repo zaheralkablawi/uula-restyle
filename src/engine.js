@@ -29,9 +29,9 @@ const REL_LINK = 'http://schemas.openxmlformats.org/officeDocument/2006/relation
 
 // ---------- the UULA design system ----------
 const C = {
-  chapter: 'A6A6A6', lesson: '1F71DD', topic: '000000', body: '000000', qhead: 'FF0000', q: 'FF0000',
+  chapter: 'A6A6A6', lesson: '1F71DE', topic: '000000', body: '000000', qhead: 'FF0000', q: 'FF0000',
   answer: '1F71DE', answerOk: '2070DF', givens: '00B050', formula: 'FE00FE', otherform: 'C45A11',
-  pill: '1F71DC', grid: 'D9D9D9', head: 'CAD0D8', mainCol: 'DAE0E9', alt: 'F1F1F1'
+  pill: '1F71DE', grid: 'D9D9D9', head: 'CAD0D8', mainCol: 'DAE0E9', alt: 'F1F1F1'
 };
 const STY = {
   chapter: { sz: 1100, b: 1, c: C.chapter },
@@ -50,8 +50,8 @@ const STY = {
 // containers: fill, icon, icon tint (for the vertical line)
 const BOX = {
   note: { fill: 'FBEBD3', icon: 'bulb', name: 'Note' },
-  quote: { fill: 'E2F0D9', icon: 'book', line: '2AB672', name: 'Quote' },
-  def: { fill: 'E2F0D9', icon: 'book', line: '2AB672', name: 'Definition' },
+  quote: { fill: 'E1EFD8', icon: 'book', line: '2AB672', name: 'Quote' },
+  def: { fill: 'E1EFD8', icon: 'book', line: '2AB672', name: 'Definition' },
   formula: { fill: 'D3E4F5', icon: null, name: 'Formula' },
   other: { fill: 'FBEBD3', icon: 'star', name: 'Other Form' },
   activity: { fill: 'F1F1F1', icon: 'palette', name: 'Activity' },
@@ -519,6 +519,7 @@ function classify(it, items, pkg, ctx) {
   const pin = PIN.exec(it.name);
   if (pin) { if (TEXT_ROLES.includes(pin[1])) it.pinText = pin[1]; else if (BOX_ROLES.includes(pin[1])) it.pinBox = pin[1]; else it.pinObj = pin[1]; if (it.kind === 'text') return; }
   if (['sldNum', 'ftr', 'dt'].includes(it.ph)) { it.drop = 'footer'; return; }
+  if (it.kind === 'text' && /^UULA Other Form(\s|$)/.test(it.name)) { it.kind = 'chip'; return; }   // SG 4.4 «بصيغة أخرى»: already styled
   if (it.kind === 'text') {
     const t = it.text.replace(/\s+/g, ' ');
     if (/^[0-9٠-٩]{1,4}$/.test(t) && g.w < W * 0.25 && g.y > H * 0.85) { it.drop = 'pagenum'; return; }
@@ -585,7 +586,7 @@ function boxType(k, members) {
   if (KW.def.test(first)) return 'def';
   const f = k.fill ? k.fill.toUpperCase() : '';
   if (f === 'FBEBD3') return 'note';
-  if (f === 'E2F0D9') return 'def';
+  if (f === 'E2F0D9' || f === 'E1EFD8') return 'def';
   if (f === 'F1F1F1') return 'activity';
   return 'formula';
 }
@@ -818,6 +819,26 @@ function labelOnly(p) {
   }
 }
 // ---------- tables ----------
+// a table row's height from its lines (SG 4.4 p.73): 0.71 / 1.20 / 1.65 cm for 1 / 2 / 3 lines
+function tableRowH(tr, colW) {
+  let lines = 1;
+  kids(tr, 'tc', 'a').forEach((tc, ci) => {
+    const span = +(tc.getAttribute('gridSpan') || 1);
+    const w = colW.slice(ci, ci + span).reduce((a, b) => a + b, 0) || colW[ci] || 0;
+    let n = 0;
+    for (const p of desc(tc, 'a', 'p')) {
+      const t = paraText(p), sz = (runSz(p) || 1100) / 100;
+      n += w ? Math.max(1, Math.ceil(t.length * sz * 0.5 * PT / Math.max(PT * 20, w - 2 * 91440))) : 1;
+    }
+    lines = Math.max(lines, n);
+  });
+  const H = SG.table.rowH;
+  return Math.round(lines <= 3 ? H[lines - 1] : H[2] + (lines - 3) * (H[2] - H[1]));
+}
+function tableCellBlue(tc, ctx) {
+  const fills = desc(tc, 'a', 'rPr').map(r => colorOf(kid(r, 'solidFill', 'a'), ctx)).filter(Boolean);
+  return fills.length > 0 && fills.every(h => isBlue(rgb(h)));
+}
 function styleTable(it, ctx, W) {
   const doc = it.c.ownerDocument;
   const tbl = desc(it.c, 'a', 'tbl')[0]; if (!tbl) return;
@@ -834,12 +855,17 @@ function styleTable(it, ctx, W) {
   // a header row has short labels; a table of statements (true / false, sentences) has none
   const headRow = opt.head === false ? false : opt.head === true ? rows.length > 1
     : rows.length > 1 && kids(rows[0], 'tc', 'a').every(tc => cellText(tc).length <= 25 && !/[.؟?]\s*$/.test(cellText(tc)));
+  // SG 4.4 p.73: a row is 0.71 cm for one line, 1.20 for two, 1.65 for three (more: 0.45 cm a line)
+  const colW = grid.map(g => +g.getAttribute('w') || 0);
   rows.forEach((tr, ri) => {
-    tr.setAttribute('h', '255600');
+    tr.setAttribute('h', String(tableRowH(tr, colW)));
     kids(tr, 'tc', 'a').forEach((tc, ci) => {
       const txt = cellText(tc);
       const head = headRow && ri === 0;
-      let fill = head ? C.head : ((ri + (headRow ? 0 : 1)) % 2 ? 'FFFFFF' : C.alt), bold = head;
+      // SG 4.4 p.78: without a main row the first row is light gray, then white and gray in turn
+      let fill = head ? C.head : ((ri + (headRow ? 1 : 0)) % 2 ? C.alt : 'FFFFFF'), bold = head;
+      // SG 4.4 p.80: an answer in a table is blue and never bold (a blue cell before restyling is an answer)
+      if (!head && txt && tableCellBlue(tc, ctx)) tc.setAttribute('data-ur-sol', '1');
       if (sol) {
         const ansRow = ri > 0;
         const solCol = kids(tr, 'tc', 'a').findIndex(x => /^(الحل|الإجابة|الاجابة|السؤال)$/.test(cellText(x)));
@@ -858,7 +884,7 @@ function styleTable(it, ctx, W) {
       } else if (firstColHead && ci === 0 && ri > 0) { fill = C.mainCol; bold = true; }
       let tcPr = kid(tc, 'tcPr', 'a');
       if (tcPr) tc.removeChild(tcPr);
-      tcPr = frag(doc, '<a:tcPr ' + (sol ? '' : 'marL="72000" marR="72000" ') + 'marT="0" marB="0" anchor="ctr">'
+      tcPr = frag(doc, '<a:tcPr marT="0" marB="0" anchor="ctr">'   // SG 4.4 p.75: top and bottom 0, left and right left as they are
         + ['lnL', 'lnR', 'lnT', 'lnB'].map(n => '<a:' + n + ' w="6350"><a:solidFill><a:srgbClr val="D9D9D9"/></a:solidFill></a:' + n + '>').join('')
         + '<a:solidFill><a:srgbClr val="' + fill + '"/></a:solidFill></a:tcPr>');
       // before a cell's extLst, if PowerPoint saved one (schema order: txBody, tcPr, extLst)
@@ -934,27 +960,84 @@ function txX(name, x, y, w, h, paras, o) {
 function boxX(name, y, h, fill, W) {
   return '<p:sp><p:nvSpPr><p:cNvPr id="' + nid() + '" name="UULA ' + esc(name) + ' Container"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="0" y="' + Math.round(y) + '"/><a:ext cx="' + W + '" cy="' + Math.round(h) + '"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:solidFill><a:srgbClr val="' + fill + '"/></a:solidFill><a:ln><a:noFill/></a:ln></p:spPr><p:txBody><a:bodyPr rtlCol="0" anchor="ctr"/><a:lstStyle/><a:p><a:endParaRPr lang="ar-KW" dirty="0"/></a:p></p:txBody></p:sp>';
 }
+// «تدرب وتفوق»'s box (SG 4.4 p.56, p.148): the round gradient from the page colour (bg1 95%) to EBE6FE
 function gradBoxX(name, y, h, W) {
-  return '<p:sp><p:nvSpPr><p:cNvPr id="' + nid() + '" name="UULA ' + esc(name) + ' Container"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="0" y="' + Math.round(y) + '"/><a:ext cx="' + W + '" cy="' + Math.round(h) + '"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:gradFill flip="none" rotWithShape="1"><a:gsLst><a:gs pos="0"><a:srgbClr val="F2F2F2"/></a:gs><a:gs pos="100000"><a:srgbClr val="EBE6FE"/></a:gs></a:gsLst><a:path path="circle"><a:fillToRect l="50000" t="50000" r="50000" b="50000"/></a:path><a:tileRect/></a:gradFill><a:ln><a:noFill/></a:ln></p:spPr><p:txBody><a:bodyPr rtlCol="0" anchor="ctr"/><a:lstStyle/><a:p><a:endParaRPr lang="ar-KW" dirty="0"/></a:p></p:txBody></p:sp>';
+  return '<p:sp><p:nvSpPr><p:cNvPr id="' + nid() + '" name="UULA ' + esc(name) + ' Container"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="0" y="' + Math.round(y) + '"/><a:ext cx="' + W + '" cy="' + Math.round(h) + '"/></a:xfrm>'
+    + '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:gradFill><a:gsLst><a:gs pos="100000"><a:srgbClr val="EBE6FE"/></a:gs><a:gs pos="0"><a:schemeClr val="bg1"><a:lumMod val="95000"/></a:schemeClr></a:gs></a:gsLst>'
+    + '<a:path path="circle"><a:fillToRect t="100000" r="100000"/></a:path></a:gradFill><a:ln w="9525"><a:noFill/></a:ln></p:spPr><p:txBody><a:bodyPr rtlCol="0" anchor="ctr"/><a:lstStyle/><a:p><a:endParaRPr lang="ar-KW" dirty="0"/></a:p></p:txBody></p:sp>';
+}
+// the striped line under «تدرب وتفوق» at the top of a page (SG 4.4 p.56)
+function practiceSepX(y, W) {
+  return '<p:sp><p:nvSpPr><p:cNvPr id="' + nid() + '" name="UULA Practice Separator"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="0" y="' + Math.round(y) + '"/><a:ext cx="' + W + '" cy="' + SG.practice.sep.h + '"/></a:xfrm>'
+    + '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:pattFill prst="' + SG.practice.sep.patt + '"><a:fgClr><a:schemeClr val="bg1"/></a:fgClr><a:bgClr><a:schemeClr val="bg1"><a:lumMod val="75000"/></a:schemeClr></a:bgClr></a:pattFill><a:ln><a:noFill/></a:ln></p:spPr>'
+    + '<p:txBody><a:bodyPr rtlCol="0" anchor="ctr"/><a:lstStyle/><a:p><a:endParaRPr lang="ar-KW" dirty="0"/></a:p></p:txBody></p:sp>';
 }
 function picX(name, rId, x, y, w, h, o) {
   o = o || {};
-  return '<p:pic><p:nvPicPr><p:cNvPr id="' + nid() + '" name="' + esc(name) + '"' + (o.descr ? ' descr="' + esc(o.descr) + '"' : '') + '>' + (o.link ? '<a:hlinkClick r:id="' + o.link + '"/>' : '') + '</p:cNvPr><p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="' + rId + '"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr><a:xfrm><a:off x="' + Math.round(x) + '" y="' + Math.round(y) + '"/><a:ext cx="' + Math.round(w) + '" cy="' + Math.round(h) + '"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom>' + (o.border ? '<a:ln w="6350"><a:solidFill><a:srgbClr val="D9D9D9"/></a:solidFill></a:ln>' : '') + '</p:spPr></p:pic>';
+  return '<p:pic><p:nvPicPr><p:cNvPr id="' + nid() + '" name="' + esc(name) + '"' + (o.descr ? ' descr="' + esc(o.descr) + '"' : '') + '>' + (o.link ? '<a:hlinkClick r:id="' + o.link + '"/>' : '') + '</p:cNvPr><p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr><p:blipFill' + (o.crop ? ' rotWithShape="1"' : '') + '><a:blip r:embed="' + rId + '"/>' + (o.crop ? '<a:srcRect l="' + (o.crop.l || 0) + '" r="' + (o.crop.r || 0) + '"/><a:stretch/>' : '<a:stretch><a:fillRect/></a:stretch>') + '</p:blipFill><p:spPr><a:xfrm><a:off x="' + Math.round(x) + '" y="' + Math.round(y) + '"/><a:ext cx="' + Math.round(w) + '" cy="' + Math.round(h) + '"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom>' + (o.border ? '<a:ln w="6350"><a:solidFill><a:srgbClr val="D9D9D9"/></a:solidFill></a:ln>' : '') + '</p:spPr></p:pic>';
 }
 function pillX(term, x, y, w) {
-  return '<p:sp><p:nvSpPr><p:cNvPr id="' + nid() + '" name="UULA Definition Pill"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="' + Math.round(x) + '" y="' + Math.round(y) + '"/><a:ext cx="' + Math.round(w) + '" cy="254000"/></a:xfrm><a:prstGeom prst="roundRect"><a:avLst><a:gd name="adj" fmla="val 50000"/></a:avLst></a:prstGeom><a:solidFill><a:srgbClr val="1F71DC"/></a:solidFill><a:ln><a:noFill/></a:ln></p:spPr><p:txBody><a:bodyPr wrap="none" lIns="0" tIns="0" rIns="0" bIns="0" rtlCol="0" anchor="ctr"><a:noAutofit/></a:bodyPr><a:lstStyle/>'
+  return '<p:sp><p:nvSpPr><p:cNvPr id="' + nid() + '" name="UULA Definition Pill"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="' + Math.round(x) + '" y="' + Math.round(y) + '"/><a:ext cx="' + Math.round(w) + '" cy="254000"/></a:xfrm><a:prstGeom prst="roundRect"><a:avLst><a:gd name="adj" fmla="val 50000"/></a:avLst></a:prstGeom><a:solidFill><a:srgbClr val="1F71DE"/></a:solidFill><a:ln><a:noFill/></a:ln></p:spPr><p:txBody><a:bodyPr wrap="none" lIns="0" tIns="0" rIns="0" bIns="0" rtlCol="0" anchor="ctr"><a:noAutofit/></a:bodyPr><a:lstStyle/>'
     + pX(term, { algn: 'ctr', b: 1, c: 'FFFFFF' }) + '</p:txBody></p:sp>';
 }
 const pillW = term => Math.max(75.6, term.length * 6 + 24) * PT;
+// «بصيغة أخرى» (SG 4.4 p.42): one rounded box holding the text, as wide as its text, its right edge at `right`;
+// the star inside it on the right. The heading «ممكن أن يأتي السؤال بصيغة أخرى:» is regular, the other wording
+// after it bold only when it is two words or less. Returns { box, star, w, h, lines }.
+const OF_HEAD = /^\s*ممكن\s+أن\s+يأتي\s+السؤال\s+(?:ب|في\s+)?صي?غ(?:ة|ـة)?\s*أخرى\s*[:：]?\s*/;
+function otherFormParts(text) {
+  const O = SG.otherForm;
+  const t = String(text || '').replace(/\s+/g, ' ').trim();
+  const m = OF_HEAD.exec(t);
+  const rest = m ? t.slice(m[0].length).trim() : t;
+  const head = m && /صيغ\s*أخرى|بصيغ\s/.test(m[0]) && !/صيغة/.test(m[0]) ? O.many : O.one;
+  return { head, rest, bold: rest && rest.split(/\s+/).length <= O.boldMaxWords };
+}
+// «المحتوى المعلّق» (SG 4.4 p.141–143): white 15% see-through, FFC000 1.5pt, «مــــعـــلـــق» in its middle with the
+// warning icon on its right. Returns { box, icon: { x, y, w, h } } for a box at (x, y) of size w × h.
+function cancelledX(x, y, w, h) {
+  const K = SG.cancelled;
+  const box = '<p:sp><p:nvSpPr><p:cNvPr id="' + nid() + '" name="UULA Cancelled Container"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="' + Math.round(x) + '" y="' + Math.round(y) + '"/><a:ext cx="' + Math.round(w) + '" cy="' + Math.round(h) + '"/></a:xfrm>'
+    + '<a:prstGeom prst="roundRect"><a:avLst><a:gd name="adj" fmla="val ' + K.adj + '"/></a:avLst></a:prstGeom><a:solidFill><a:srgbClr val="' + K.fill + '"><a:alpha val="' + K.alpha + '"/></a:srgbClr></a:solidFill>'
+    + '<a:ln w="' + K.lineW + '"><a:solidFill><a:srgbClr val="' + K.line + '"/></a:solidFill></a:ln></p:spPr>'
+    + '<p:txBody><a:bodyPr wrap="square" tIns="0" bIns="0" rtlCol="0" anchor="ctr"><a:noAutofit/></a:bodyPr><a:lstStyle/>' + pX(K.text, { algn: 'ctr', sz: K.sz, b: 1, c: K.textColor }) + '</p:txBody></p:sp>';
+  return { box, icon: cancelledIcon(x, y, w, h) };
+}
+// the icon's place: on the right of the word, in the middle of the box (measured on p.141)
+function cancelledIcon(x, y, w, h) {
+  const I = SG.cancelled.icon;
+  return { x: x + w / 2 + I.dx, y: y + h / 2 + I.dy, w: I.w, h: I.h };
+}
+// the right edge of an «other form» box under a text: where a Q question's text starts, else the right margin
+function otherFormRight(above, W) {
+  const p = desc(above.c, 'a', 'p')[0], pPr = p && kid(p, 'pPr', 'a');
+  const q = pPr && desc(pPr, 'a', 'buChar').some(b => b.getAttribute('char') === 'Q');
+  if (!q) return W - M;
+  const marL = Math.max(0, +(pPr.getAttribute('marL') || 0));
+  return Math.min(W - M, above.g.x + above.g.w - marL);
+}
+function otherFormX(text, right, y, maxW) {
+  const O = SG.otherForm, p = otherFormParts(text);
+  const sz = O.sz / 100;
+  const natural = (p.head.length + 1 + p.rest.length) * sz * 0.5 * PT + O.padL + O.padR;   // the pane measures the real width
+  const lines = natural > maxW ? 2 : 1;
+  const w = Math.round(Math.min(maxW, natural)), h = lines === 1 ? O.h1 : O.h2;
+  const runs = [[p.head + ' ', {}]]; if (p.rest) runs.push([p.rest, { b: p.bold ? 1 : 0 }]);
+  const para = pX(runs, { sz: O.sz, c: O.color });
+  const box = '<p:sp><p:nvSpPr><p:cNvPr id="' + nid() + '" name="UULA Other Form"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="' + Math.round(right - w) + '" y="' + Math.round(y) + '"/><a:ext cx="' + w + '" cy="' + h + '"/></a:xfrm>'
+    + '<a:prstGeom prst="roundRect"><a:avLst/></a:prstGeom><a:solidFill><a:srgbClr val="' + O.fill + '"/></a:solidFill><a:ln><a:noFill/></a:ln></p:spPr>'
+    + '<p:txBody><a:bodyPr wrap="square" lIns="' + Math.round(O.padL) + '" tIns="0" rIns="' + Math.round(O.padR) + '" bIns="0" rtlCol="0" anchor="ctr"><a:noAutofit/></a:bodyPr><a:lstStyle/>' + para + '</p:txBody></p:sp>';
+  return { box, w, h, lines, starX: right - O.star.inset - O.star.w, starY: y + (h - O.star.h) / 2 };
+}
 function lineX(x, y, h, color) {
-  return '<p:cxnSp><p:nvCxnSpPr><p:cNvPr id="' + nid() + '" name="UULA Container Line"/><p:cNvCxnSpPr/><p:nvPr/></p:nvCxnSpPr><p:spPr><a:xfrm><a:off x="' + Math.round(x) + '" y="' + Math.round(y) + '"/><a:ext cx="0" cy="' + Math.round(h) + '"/></a:xfrm><a:prstGeom prst="line"><a:avLst/></a:prstGeom><a:ln w="29210"><a:solidFill><a:srgbClr val="' + color + '"/></a:solidFill></a:ln></p:spPr></p:cxnSp>';
+  return '<p:cxnSp><p:nvCxnSpPr><p:cNvPr id="' + nid() + '" name="UULA Container Line"/><p:cNvCxnSpPr/><p:nvPr/></p:nvCxnSpPr><p:spPr><a:xfrm><a:off x="' + Math.round(x) + '" y="' + Math.round(y) + '"/><a:ext cx="0" cy="' + Math.round(h) + '"/></a:xfrm><a:prstGeom prst="line"><a:avLst/></a:prstGeom><a:ln w="28575" cap="rnd"><a:solidFill><a:srgbClr val="' + color + '"/></a:solidFill><a:round/></a:ln></p:spPr></p:cxnSp>';
 }
 function tableX(rows, W, o) {
   o = o || {};
   const CW = W - 2 * M, n = rows[0].length;
   const ws = o.widths ? o.widths.map(f => Math.round(f * CW)) : Array.from({ length: n }, () => Math.floor(CW / n));
   ws[n - 1] = CW - ws.slice(0, n - 1).reduce((a, b) => a + b, 0);
-  const cell = (t, fill, b, c) => '<a:tc><a:txBody><a:bodyPr/><a:lstStyle/>' + pX(t, { algn: 'ctr', b, c: c || '000000', ar: AR.test(t) || !t }) + '</a:txBody><a:tcPr ' + (o.sol ? '' : 'marL="72000" marR="72000" ') + 'marT="0" marB="0" anchor="ctr">'
+  const cell = (t, fill, b, c) => '<a:tc><a:txBody><a:bodyPr/><a:lstStyle/>' + pX(t, { algn: 'ctr', b, c: c || '000000', ar: AR.test(t) || !t }) + '</a:txBody><a:tcPr ' + 'marT="0" marB="0" anchor="ctr">'
     + ['lnL', 'lnR', 'lnT', 'lnB'].map(k => '<a:' + k + ' w="6350"><a:solidFill><a:srgbClr val="D9D9D9"/></a:solidFill></a:' + k + '>').join('')
     + '<a:solidFill><a:srgbClr val="' + fill + '"/></a:solidFill></a:tcPr></a:tc>';
   const trs = rows.map((r, ri) => '<a:tr h="255600">' + r.map((t, ci) => {
@@ -1560,6 +1643,19 @@ function applyRole(pkg, role, opt) {
     }
     if (t.kind === 'pic' || t.kind === 'grpSp') { stylePic(t, false); rename(t, role === 'answer' ? 'answer' : 'pic'); out.push({ idx: t.i, kind: 'pic' }); continue; }
     if (t.kind !== 'text') { rename(t, role); continue; }
+    if (role === 'other') {
+      // SG 4.4 p.42: under a question (Q) the box starts where the question's text starts; otherwise at the right margin
+      const above = items.filter(o => !sel.includes(o) && o.kind === 'text' && o.text && o.g.y + o.g.h <= t.g.y + 2 * PT && o.g.y + o.g.h >= t.g.y - 3 * ROW)
+        .sort((a, b) => (b.g.y + b.g.h) - (a.g.y + a.g.h))[0];
+      const right = above ? otherFormRight(above, W) : W - M;
+      const of = otherFormX(t.text, right, t.g.y, right - M);
+      const box = frag(doc, of.box);
+      t.el.parentNode.replaceChild(box, t.el); t.el = box; t.c = core(box);   // named «UULA Other Form»: a full restyle keeps it as it is
+      const star = frag(doc, picX('UULA Other Form Icon', rels.image('star'), of.starX, of.starY, SG.otherForm.star.w, SG.otherForm.star.h));
+      spTree.insertBefore(star, box.nextSibling);
+      out.push({ idx: t.i, kind: 'text', role: 'other', iconEl: star, otherForm: { right, h: of.h } });
+      continue;
+    }
     const isBox = BOX_ROLES.includes(role);
     // multiple-choice options: right-to-left (ⓐ on the right) or left-to-right (ⓐ on the left, as in English).
     // «auto»: Arabic options, or an Arabic question above them → right-to-left; otherwise left-to-right
@@ -1679,6 +1775,10 @@ function questionFlags(pkg) {
 
 // ceil: the bottom of something fixed at the top of the page («تدرب وتفوق» opening a page, a header): the content starts
 // one line under it, never on it (it was moved up onto the banner, then counted as part of it, 2026-12-15)
+// the empty rows between two rows of objects (SG 4.4 p.22): rects may carry gapBefore / gapAfter (in rows)
+function rowGap(prev, r) {
+  return Math.max(1, ...prev.items.map(u => u.gapAfter || 0), ...r.items.map(u => u.gapBefore || 0));
+}
 function spacing(rects, W, H, toTop, ceil) {
   // a long vertical line (the line between two columns) runs beside many rows: it is not laid out as a row (it joined
   // the rows above with the ones under it, and a second ↕ moved them again, 2026-12-15). It follows the objects
@@ -1718,7 +1818,8 @@ function spacing(rects, W, H, toTop, ceil) {
       else if (start === Y0 && k === 1 && rows[0].y0 < 40 * PT && r.y0 < 60 * PT && Math.max(Y0 + 3 * G, snapUp(bottom) + G) < 60 * PT) top = Math.max(Y0 + 3 * G, snapUp(bottom) + G);
       // rows that touch (≤ 3pt apart) keep exactly their gap: snapping them opened up to half a line between them,
       // so a second ↕ saw them apart and added a line (2026-12-15)
-      else top = (r.y0 - prev.y1 <= 3 * PT) ? bottom + (r.y0 - prev.y1) : snapUp(bottom) + ROW;
+      // SG 4.4 p.22: one row between objects; three (compulsory) after the lesson name and around a subtitle
+      else top = (r.y0 - prev.y1 <= 3 * PT) ? bottom + (r.y0 - prev.y1) : snapUp(bottom) + ROW * rowGap(prev, r);
       let rb = top;
       for (const u of r.items) {
         const ny = top + (u.y - r.y0);
@@ -2037,10 +2138,27 @@ function wrapBox(pkg, type) {
     for (const t of gone) if (t.el.parentNode) t.el.parentNode.removeChild(t.el);
     sel = content;
   }
+  // «بصيغة أخرى» around texts (SG 4.4 p.42): their words become one small box of its own, as wide as its text
+  if (type === 'other' && sel.every(t => t.c.localName === 'sp' && kid(t.c, 'txBody', 'p'))) {
+    sel.sort((a, b) => a.g.y - b.g.y || b.g.x - a.g.x);
+    const y = sel[0].g.y, text = sel.map(t => textOf(t.c).trim()).filter(Boolean).join(' ');
+    const above = all.filter(o => !sel.includes(o) && o.c.localName === 'sp' && textOf(o.c).trim() && o.g.y + o.g.h <= y + 2 * PT && o.g.y + o.g.h >= y - 3 * ROW)
+      .sort((a, b) => (b.g.y + b.g.h) - (a.g.y + a.g.h))[0];
+    const right = above ? otherFormRight(above, W) : W - M;
+    const of = otherFormX(text, right, y, right - M);
+    const box = frag(doc, of.box), star = frag(doc, picX('UULA Other Form Icon', rels.image('star'), of.starX, of.starY, SG.otherForm.star.w, SG.otherForm.star.h));
+    spTree.insertBefore(box, sel[0].el); spTree.insertBefore(star, box.nextSibling);
+    for (const t of sel) if (t.el.parentNode) t.el.parentNode.removeChild(t.el);
+    for (const d of all) if (/^UULA Other Form Icon/.test(d.name) && d.el.parentNode && sel.some(t => inside(d, t))) d.el.parentNode.removeChild(d.el);
+    markNames(doc);
+    const order = topItems(doc);
+    return { xml: serialize(doc), rels, W, H, small: true, minH: 0, otherForm: { right, h: of.h }, sel: [order.indexOf(box)], box: null, icon: order.indexOf(star), line: null };
+  }
   const B = type === 'cancelled' ? { name: 'Cancelled', frame: 'FFC000' } : type === 'practice' ? { name: 'Practice', grad: true } : BOX[type];
   let x0 = Math.min(...sel.map(t => t.g.x)), x1 = Math.max(...sel.map(t => t.g.x + t.g.w));
   const y0 = Math.min(...sel.map(t => t.g.y)), y1 = Math.max(...sel.map(t => t.g.y + t.g.h));
   const small = type === 'other';
+  if (type === 'cancelled') return cancelledOver(doc, rels, all, sel, y0, y1, W, H);
   // something beside the selection (a graph …): the container covers only the selection's side
   const others = all.filter(t => !sel.includes(t) && t.g.w && !/^UULA (Footer|Watermark)|^CustomPageNumber_/.test(t.name) && !(t.g.w > W * 0.85 && t.g.h > H * 0.6));
   const besideL = others.some(o => Math.min(o.g.y + o.g.h, y1) - Math.max(o.g.y, y0) > 4 * PT && o.g.x + o.g.w <= x0 + 2 * PT);
@@ -2077,6 +2195,32 @@ function wrapBox(pkg, type) {
   const order = topItems(doc);
   return { xml: serialize(doc), rels, W, H, small, minH: B.grad ? 68 * PT : 0,
     sel: sel.map(t => order.indexOf(t.el)), box: order.indexOf(box), icon: icon ? order.indexOf(icon) : null, line: line ? order.indexOf(line) : null };
+}
+// «معلّق» over the selection (SG 4.4 p.141–143): the full width of the page, on top of the content (which shows faded
+// under it), one empty row above and below it; at the top of the page it reaches the page edge; next to another
+// container it keeps one row from it. The content does not move.
+function cancelledBounds(all, sel, y0, y1) {
+  const pad = SG.cancelled.padRows * ROW;
+  let top = y0 - pad, bottom = y1 + pad;
+  const boxes = all.filter(t => !sel.includes(t) && / Container( #ur\d+)?$/.test(t.name) && t.g && t.g.w);
+  for (const b of boxes) {
+    const bb = b.g.y + b.g.h;
+    if (bb <= y0 + 2 * PT && bb > top - ROW) top = bb + ROW;                 // a container just above
+    if (b.g.y >= y1 - 2 * PT && b.g.y < bottom + ROW) bottom = b.g.y - ROW;  // a container just under
+  }
+  if (top <= Y0 + 2 * PT && !boxes.some(b => b.g.y + b.g.h <= y0 + 2 * PT)) top = 0;   // the page starts with it
+  return { top, bottom: Math.max(bottom, top + ROW) };
+}
+function cancelledOver(doc, rels, all, sel, y0, y1, W, H) {
+  const spTree = spTreeOf(doc);
+  const { top, bottom } = cancelledBounds(all, sel, y0, y1);
+  const c = cancelledX(0, top, W, bottom - top);
+  const box = frag(doc, c.box), icon = frag(doc, picX('UULA Cancelled Icon', rels.image('warn'), c.icon.x, c.icon.y, c.icon.w, c.icon.h));
+  spTree.appendChild(box); spTree.appendChild(icon);
+  markNames(doc);
+  const order = topItems(doc);
+  return { xml: serialize(doc), rels, W, H, small: false, minH: 0, cancelled: { top0: top === 0, padTop: y0 - top, padBot: bottom - y1 },
+    sel: sel.map(t => order.indexOf(t.el)), box: order.indexOf(box), icon: order.indexOf(icon), line: null };
 }
 // ---------- hide / show the solutions ----------
 // Hidden originals keep everything: each object holding a solution gets hidden="1" and the name prefix
@@ -2216,7 +2360,8 @@ function findSolutions(pkg) {
 // empty writing lines in the place of a hidden solution box (one group, removed again by showSolutions)
 // g: the box; ys (optional): the y of each line, else one under every text line of the box
 function writingLines(doc, g, ys) {
-  const x = Math.round(g.x), w = Math.round(g.w), top = Math.round(g.y);
+  // SG 4.4 p.154–166: from the left margin to 452.2pt across at most (where a Q text starts), BFBFBF 0.5pt
+  const x = Math.round(Math.max(M, g.x)), w = Math.round(Math.max(ROW, Math.min(g.x + g.w, M + SG.lines.wFull) - x)), top = Math.round(g.y);
   if (!ys) { const n = Math.max(1, Math.round((g.h - 7.2 * PT) / ROW)); ys = []; for (let k = 1; k <= n; k++) ys.push(top + Math.round(3.6 * PT) + k * ROW); }
   if (!ys.length) return null;
   const y0 = ys[0], hh = Math.max(1, ys[ys.length - 1] - y0);
@@ -2224,7 +2369,7 @@ function writingLines(doc, g, ys) {
   ys.forEach((y, k) => {
     lines += '<p:cxnSp><p:nvCxnSpPr><p:cNvPr id="' + (NEXT++) + '" name="UULA SolLine ' + (k + 1) + '"/><p:cNvCxnSpPr/><p:nvPr/></p:nvCxnSpPr>'
       + '<p:spPr><a:xfrm><a:off x="' + x + '" y="' + y + '"/><a:ext cx="' + w + '" cy="0"/></a:xfrm><a:prstGeom prst="line"><a:avLst/></a:prstGeom>'
-      + '<a:ln w="9525"><a:solidFill><a:srgbClr val="A6A6A6"/></a:solidFill></a:ln></p:spPr></p:cxnSp>';
+      + '<a:ln w="' + SG.lines.w + '"><a:solidFill><a:srgbClr val="' + SG.lines.color + '"/></a:solidFill></a:ln></p:spPr></p:cxnSp>';
   });
   return frag(doc, '<p:grpSp><p:nvGrpSpPr><p:cNvPr id="' + (NEXT++) + '" name="UULA SolView Lines"/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr>'
     + '<p:grpSpPr><a:xfrm><a:off x="' + x + '" y="' + y0 + '"/><a:ext cx="' + w + '" cy="' + hh + '"/><a:chOff x="' + x + '" y="' + y0 + '"/><a:chExt cx="' + w + '" cy="' + hh + '"/></a:xfrm></p:grpSpPr>'
@@ -2466,7 +2611,7 @@ return {
   questionFlags,
   NS, PT, ROW, M, FOOT, C, STY, BOX, openPackage, buildPackage, parseXml, serialize, restyle, layout, applyLayout, splitParts, splitPoint, markNames, MARK, applyRole, wrapBox, gridOver, flipChoices, arrangeChoices, qrLink, fillCorrect, WRAP, reflow, spacing, align, findSolutions, hideSolutions, showSolutions, hasSolutions, TEXT_ROLES, BOX_ROLES, G, Y0, snapUp, snapX,
   // used by the templates module
-  util: { pX, txX, boxX, gradBoxX, picX, pillX, pillW, lineX, tableX, makeRels, frag, topItems, core, cnvOf, maxId, spTreeOf, kid, kids, desc, xfrmOf, geomOf, setNext: n => { NEXT = n; }, snapUp, yearText, pageNumX, estimateText, iconW, iconH }
+  util: { pX, txX, boxX, gradBoxX, practiceSepX, picX, pillX, pillW, lineX, tableX, otherFormX, otherFormRight, cancelledX, cancelledIcon, cancelledBounds, makeRels, frag, topItems, core, cnvOf, maxId, spTreeOf, kid, kids, desc, xfrmOf, geomOf, setNext: n => { NEXT = n; }, snapUp, yearText, pageNumX, estimateText, iconW, iconH }
 };
 })();
 if (typeof module !== 'undefined') module.exports = UR;

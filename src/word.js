@@ -16,7 +16,7 @@ const PT = 12700;
 // id, Arabic, English, frame colour in Word (and the swatch in the pane)
 const TYPES = [
   { g: 'عناوين', ge: 'Headings', items: [
-    ['chapter', 'عنوان الوحدة', 'Unit title', 'A6A6A6'], ['lesson', 'عنوان الدرس', 'Lesson title', '1F71DD'], ['topic', 'عنوان موضوع', 'Topic heading', '404040']] },
+    ['chapter', 'عنوان الوحدة', 'Unit title', 'A6A6A6'], ['lesson', 'عنوان الدرس', 'Lesson title', '1F71DE'], ['topic', 'عنوان موضوع', 'Topic heading', '404040']] },
   { g: 'نصوص', ge: 'Text', items: [
     ['body', 'فقرة شرح', 'Paragraph', '8C8C8C'], ['bullets', 'نقاط مرقّمة', 'Bullet list', '8C8C8C']] },
   { g: 'أسئلة', ge: 'Questions', items: [

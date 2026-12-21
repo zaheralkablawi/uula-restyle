@@ -123,18 +123,24 @@ function spec(id, W) {
       { gap: 0, cells: [txt(P.runs([T('القانون: '), T('اكتب القانون هنا', { c: C.formula, b: 1 })], { marL: 182880 }))] },
       { gap: 0, cells: [txt(P.a('الحل: اكتب خطوات الحل هنا.'))] }
     ] };
-    case 'other': return { gap: 0, rows: [{ cells: [txt(U.pX('اكتب السؤال بصيغة أخرى هنا', { c: C.otherform }), { x: M + 6 * PT, w: CW - 6 * PT - 24 * PT })] }],
-      box: { fill: 'FBEBD3', icon: 'star', name: 'Other Form', small: true } };
+    // SG 4.4 p.42: a small box as wide as its text, at the right margin, the star inside it on the right
+    case 'other': {
+      const O = SG.otherForm, of = U.otherFormX(O.one + ' اكتب الصيغة الأخرى هنا', R, 0, CW);
+      return { gap: 1, otherForm: { right: R, h: of.h }, rows: [{ side: true, cells: [
+        { t: 'raw', xml: of.box, x: R - of.w, w: of.w, h: of.h, role: 'otherForm' },
+        { t: 'pic', key: 'star', w: O.star.w, h: O.star.h, x: of.starX, dy: (of.h - O.star.h) / 2, name: 'Other Form Icon' }
+      ] }] };
+    }
     case 'note': return { gap: 1, box: { fill: 'FBEBD3', icon: 'bulb', name: 'Note' }, rows: [
       { cells: [txt(P.bold('ملاحظة مهمه'), { w: CW - 15 * PT })] },
       { gap: 0, cells: [txt(P.body('اكتب نص الملاحظة هنا.'), { w: CW - 15 * PT })] }
     ] };
-    case 'quote': return { gap: 1, box: { fill: 'E2F0D9', icon: 'book', line: '2AB672', name: 'Quote' }, rows: [
+    case 'quote': return { gap: 1, box: { fill: 'E1EFD8', icon: 'book', line: '2AB672', name: 'Quote' }, rows: [
       { cells: [txt(P.body('اكتب النص المقتطف هنا (آية، حديث، بيت شعر، اقتباس من كتاب).') + P.body('السطر الثاني من النص.') + P.body('السطر الثالث من النص.'), { w: CW - 15 * PT })] },
       { gap: 0, cells: [txt(P.src('المصدر'), { w: CW - 15 * PT })] }
     ] };
     // a definition: the same green box, book and line as a quote; the term in bold, then its meaning
-    case 'def': return { gap: 1, box: { fill: 'E2F0D9', icon: 'book', line: '2AB672', name: 'Definition' }, rows: [
+    case 'def': return { gap: 1, box: { fill: 'E1EFD8', icon: 'book', line: '2AB672', name: 'Definition' }, rows: [
       { cells: [txt(P.bold('المصطلح'), { w: CW - 15 * PT })] },
       { gap: 0, cells: [txt(P.body('اكتب نص التعريف هنا.'), { w: CW - 15 * PT })] }
     ] };
@@ -150,10 +156,14 @@ function spec(id, W) {
       { cells: [txt(P.bold('أسئلة من المريخ:'), { w: CW - 15 * PT })] },
       { gap: 1, cells: [txt(P.q('اكتب سؤال التحدي هنا؟'), { w: CW - 15 * PT })] }
     ] };
-    case 'cancelled': return { gap: 1, box: { frame: 'FFC000', name: 'Cancelled' }, rows: [
-      { cells: [txt(U.pX('محتوى معلّق', { b: 1, c: 'FFC000' }))] },
-      { gap: 0, cells: [txt(U.pX('اكتب المحتوى المعلّق هنا.', { c: 'FFC000' }))] }
-    ] };
+    // SG 4.4 p.141: on its own (nothing selected) the full width of the page, about 74pt high, «مــــعـــلـــق» and the icon in its middle
+    case 'cancelled': {
+      const h = Math.round(5.5 * ROW), c = U.cancelledX(0, 0, W, h);
+      return { gap: 1, rows: [{ side: true, cells: [
+        { t: 'raw', xml: c.box, x: 0, w: W, h, role: 'cancelled' },
+        { t: 'pic', key: 'warn', w: c.icon.w, h: c.icon.h, x: c.icon.x, dy: c.icon.y, name: 'Cancelled Icon' }
+      ] }] };
+    }
     case 'table': return { gap: 1, rows: [{ cells: [{ t: 'table', rows: [['العنوان', 'العنوان', 'العنوان'], ['', '', ''], ['', '', ''], ['', '', '']], o: {} }] }] };
     case 'tableMain': return { gap: 1, rows: [{ cells: [{ t: 'table', rows: [['العنوان', 'العنوان', 'العمود الرئيسي'], ['', '', 'البند'], ['', '', 'البند'], ['', '', 'البند']], o: { mainCol: true } }] }] };
     case 'solTable': {
@@ -167,16 +177,20 @@ function spec(id, W) {
     case 'qrPic': return { gap: 1, rows: [{ cells: [{ t: 'pic', key: 'qr', w: 1.42 * 360000, h: 1.65 * 360000, x: M, name: 'QR' }] }] };
     // the UULA empty graph grid (the same as a hidden solution graph): cells of two page-grid steps, lines A0A8B4 0.75pt (clear in print)
     case 'grid': return { gap: 1, rows: [{ cells: [{ t: 'grid', cols: 9, rows: 8 }] }] };
-    // the same as in the booklet: box 75pt, the tall trophy rising above the box on the right, the title and the line
-    // close together, the QR on the left (measured from the booklet page)
-    case 'practice': return { gap: 2, box: { grad: true, name: 'Practice', h: 75 * PT, exact: true }, rows: [
-      { cells: [
-        { t: 'pic', key: 'trophy', w: 88.8 * PT, h: 88.8 * PT, x: W - 122.4 * PT, dy: -22.3 * PT, name: 'Trophy' },
-        txt(U.pX('تــدرب وتــفـوق', { sz: 1400, b: 1, c: '6666FF' }), { x: 100 * PT, w: W - 120 * PT - 100 * PT, dy: 15 * PT }),
-        txt(U.pX('جاوب على أهم أسئلة الدرس واثبت لنا قوتك في هذا الدرس!', { c: '180230' }), { x: 100 * PT, w: W - 120 * PT - 100 * PT, dy: 40 * PT }),
-        { t: 'pic', key: 'qr', w: 44 * PT, h: 51 * PT, x: 40 * PT, dy: 12 * PT, name: 'QR' }
-      ] }
-    ] };
+    // SG 4.4 p.56–60 and p.148: the box 68pt, the trophy (cropped as in the guide) rising above it on the right, the title
+    // and the line right-aligned beside it, the QR on the left margin in the middle of the box. At the top of a page the
+    // box reaches the page edge and a striped line runs under it (build / place).
+    case 'practice': {
+      const P4 = SG.practice;
+      return { gap: 2, box: { grad: true, practice: true, name: 'Practice', h: P4.h, exact: true }, rows: [
+        { cells: [
+          { t: 'pic', key: 'trophy', w: P4.trophy.w, h: P4.trophy.h, x: P4.trophy.x, dy: P4.trophy.dy, crop: P4.trophy.crop, name: 'Trophy' },
+          txt(U.pX(P4.title.text, { sz: P4.title.sz, b: 1, c: P4.title.color }), { x: P4.title.right - P4.title.w, w: P4.title.w, dy: P4.title.dy }),
+          txt(U.pX(P4.sub.text, { sz: P4.sub.sz, c: P4.sub.color }), { x: P4.sub.right - P4.sub.w, w: P4.sub.w, dy: P4.sub.dy }),
+          { t: 'pic', key: 'qr', w: P4.qr.w, h: P4.qr.h, x: P4.qr.x, dy: Math.round((P4.h - P4.qr.h) / 2), name: 'QR' }
+        ] }
+      ] };
+    }
   }
   return null;
 }
@@ -199,6 +213,7 @@ function build(id, W, top, rels) {
       add(U.picX('UULA ' + b.name + ' Icon', rels.image(b.icon), 0, 0, U.iconW(b.icon), U.iconH(b.icon)), { role: 'icon' });
     }
     if (b.line) add(U.lineX(0, 0, ROW, b.line), { role: 'line' });
+    if (b.practice && practiceAtTop(top)) add(U.practiceSepX(0, W), { role: 'sep' });
   }
   if (s.divider) add(dividerX(0, 0, ROW), { role: 'divider' });
   s.rows.forEach((r, ri) => r.cells.forEach((c, ci) => {
@@ -208,8 +223,9 @@ function build(id, W, top, rels) {
       if (c.nowrap) x = /wrap="[a-z]+"/.test(x) ? x.replace(/wrap="[a-z]+"/, 'wrap="none"') : x.replace('<a:bodyPr', '<a:bodyPr wrap="none"');   // grows with its text
       add(x, meta);
     }
-    else if (c.t === 'pic') add(U.picX('UULA ' + (c.name || c.key), rels.image(c.key), c.x != null ? c.x : M, 0, c.w, c.h), meta);
+    else if (c.t === 'pic') add(U.picX('UULA ' + (c.name || c.key), rels.image(c.key), c.x != null ? c.x : M, 0, c.w, c.h, { crop: c.crop }), meta);
     else if (c.t === 'pill') add(U.pillX(c.term, 0, 0, U.pillW(c.term)), meta);
+    else if (c.t === 'raw') add(c.xml.replace(/<p:cNvPr id="\d+"/, '<p:cNvPr id="' + nid() + '"'), Object.assign(meta, { sub: c.role }));
     else if (c.t === 'table') add(U.tableX(c.rows, W, c.o), meta);
     else if (c.t === 'grid') add(gridX(c.cols, c.rows), meta);
   }));
@@ -229,6 +245,8 @@ function gridX(cols, rows) {
 function dividerX(x, y, h) {
   return '<p:cxnSp><p:nvCxnSpPr><p:cNvPr id="' + nid() + '" name="UULA Column Divider"/><p:cNvCxnSpPr/><p:nvPr/></p:nvCxnSpPr><p:spPr><a:xfrm><a:off x="' + Math.round(x) + '" y="' + Math.round(y) + '"/><a:ext cx="0" cy="' + Math.round(h) + '"/></a:xfrm><a:prstGeom prst="line"><a:avLst/></a:prstGeom><a:ln w="6350"><a:solidFill><a:srgbClr val="4472C4"/></a:solidFill></a:ln></p:spPr></p:cxnSp>';
 }
+// «تدرب وتفوق» placed at the top of an empty page (the first line or above)
+const practiceAtTop = top => top <= UR.Y0 + ROW / 2;
 let NID = 5000;
 function nid() { return String(NID++); }
 
@@ -239,7 +257,9 @@ function place(id, W, top, built, heights) {
   const hOf = (k, def) => heights && heights[k] != null ? heights[k] : def;
   const box = s.box;
   const boxK = built.shapes.findIndex(x => x.role === 'box');
-  let y = top + (box && !box.small && !box.exact ? ROW : 0);
+  const pTop = box && box.practice && practiceAtTop(top);         // «تدرب وتفوق» at the top of a page: from the page edge
+  if (pTop) top = 0;
+  let y = top + (box && !box.small && !box.exact ? ROW : 0) + (pTop ? SG.practice.hTop - SG.practice.h : 0);
   if (s.snap) y = U.snapUp(y);
   if (box && box.small) y = top + 4 * PT;
   const x1 = box && box.icon && !box.small ? W - M - 15 * PT : W - M;
@@ -262,6 +282,9 @@ function place(id, W, top, built, heights) {
         const h = hOf(k, ROW);
         out[k] = { x, y: yy + (c.pillText ? 1.5 * PT : 0), w };
         rb = Math.max(rb, yy + h);
+      } else if (c.t === 'raw') {
+        out[k] = { x: c.x, y: yy, w: c.w, h: c.h };
+        rb = Math.max(rb, yy + c.h);
       } else if (c.t === 'pic') {
         out[k] = { x: c.x != null ? c.x : M, y: yy, w: c.w, h: c.h };
         rb = Math.max(rb, yy + c.h);
@@ -282,6 +305,9 @@ function place(id, W, top, built, heights) {
     const bk = boxK;
     let h = box.small ? (bottom - top + 4 * PT) : (bottom + 2 * ROW - top);
     if (box.h) h = box.exact ? box.h : Math.max(box.h, h);
+    if (pTop) h = SG.practice.hTop;
+    const sk = built.shapes.findIndex(x => x.role === 'sep');
+    if (sk >= 0) out[sk] = { x: 0, y: top + h - SG.practice.sep.h - 2603, w: W, h: SG.practice.sep.h };   // as p.56: its bottom 2603 EMU above the box's
     out[bk] = box.small ? { x: M, y: top, w: CW, h } : { x: 0, y: top, w: W, h };
     const ik = built.shapes.findIndex(x => x.role === 'icon');
     if (ik >= 0) out[ik] = box.small ? { x: W - M - 18 * PT, y: top + 2 * PT } : { x: W - 47 * PT, y: top + ROW - 2 * PT };

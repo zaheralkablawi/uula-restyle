@@ -153,7 +153,9 @@ async function frameTop(slideId) {
       // nothing above it (its own content sits inside it, below its top)
       const above = sh.items.some(o => o !== b && !fixed(o) && o.top + o.height <= b.top + 1 && o.height > 1);
       if (above) return;
-      const bottom = b.top + b.height; b.top = 0; b.height = bottom;
+      const bottom = b.top + b.height, up = b.top; b.top = 0; b.height = bottom;
+      // «معلّق»: its word is in its middle, so its icon goes up by half
+      if (/Cancelled Container/.test(b.name || '')) for (const ic of sh.items.filter(o => /^UULA Cancelled Icon/.test(o.name || '') && o.top >= up - 1 && o.top <= bottom)) ic.top = ic.top - up / 2;
     });
     await ctx.sync();
   }).catch(() => {});
@@ -352,10 +354,10 @@ $('numAll').addEventListener('click', async () => {
 });
 
 // ---------- templates ----------
-const SW = { header: '1F71DD', topic: '000000', body: 'FFFFFF', bullets: 'FFFFFF', cols: 'FFFFFF', pill: '1F71DC', qhead: 'FF0000', question: 'FF0000', qa: '1F71DE', answer: '1F71DE', qqr: 'FF0000', mcq: 'FF0000', problem: '00B050', other: 'FBEBD3',
-  note: 'FBEBD3', quote: 'E2F0D9', formula: 'D3E4F5', activity: 'F1F1F1', mars: 'F1F1F1', cancelled: 'FFC000', table: 'CAD0D8', tableMain: 'DAE0E9', solTable: 'DAE0E9', grid: 'D3D8E0', practice: 'EBE6FE' };
+const SW = { header: '1F71DE', topic: '000000', body: 'FFFFFF', bullets: 'FFFFFF', cols: 'FFFFFF', pill: '1F71DE', qhead: 'FF0000', question: 'FF0000', qa: '1F71DE', answer: '1F71DE', qqr: 'FF0000', mcq: 'FF0000', problem: '00B050', other: 'FBEBD3',
+  note: 'FBEBD3', quote: 'E1EFD8', formula: 'D3E4F5', activity: 'F1F1F1', mars: 'F1F1F1', cancelled: 'FFC000', table: 'CAD0D8', tableMain: 'DAE0E9', solTable: 'DAE0E9', grid: 'D3D8E0', practice: 'EBE6FE' };
 // frame buttons wear the frame's own colours, as it looks in the booklet
-const TINT = { note: ['FBEBD3', 'E9C79A'], quote: ['E2F0D9', '2AB672'], def: ['E2F0D9', '2AB672'], formula: ['D3E4F5', '9DC3E6'], other: ['FBEBD3', 'E9C79A'],
+const TINT = { note: ['FBEBD3', 'E9C79A'], quote: ['E1EFD8', '2AB672'], def: ['E1EFD8', '2AB672'], formula: ['D3E4F5', '9DC3E6'], other: ['FBEBD3', 'E9C79A'],
   activity: ['F1F1F1', 'C9CDD2'], mars: ['F1F1F1', 'C9CDD2'], cancelled: ['FFFFFF', 'FFC000'], practice: ['F2F2F2', 'C9BFF5'] };
 function tint(b, id) {
   const t = TINT[id]; if (!t) return;
@@ -370,12 +372,12 @@ function iconHtml(id, col) {
   const tbl = (head, col1) => '<i class="ic"><svg viewBox="0 0 14 12" width="14" height="12"><rect x=".5" y=".5" width="13" height="11" fill="#fff" stroke="#9aa3ad"/>' + (head ? '<rect x=".5" y=".5" width="13" height="3.5" fill="#' + head + '"/>' : '') + (col1 ? '<rect x="9.5" y="4" width="4" height="7.5" fill="#' + col1 + '"/>' : '') + '<path d="M.5 4h13M.5 7.7h13M5 .5v11M9.5 .5v11" stroke="#9aa3ad" stroke-width=".6"/></svg></i>';
   switch (id) {
     case 'chapter': return g('Aa', 'A6A6A6', ';font-size:9px');
-    case 'lesson': case 'header': return g('Aa', '1F71DD', ';font-size:12px');
+    case 'lesson': case 'header': return g('Aa', '1F71DE', ';font-size:12px');
     case 'topic': return g('Aa', '000000', ';font-size:11px');
     case 'body': return g('≡', '8C8C8C', ';font-size:14px');
     case 'bullets': return g('•≡', '595959', ';font-size:11px');
     case 'cols': return g('••', '595959', ';font-size:11px;letter-spacing:2px');
-    case 'pill': return '<i class="ic"><b style="width:14px;height:8px;border-radius:5px;background:#1F71DC"></b></i>';
+    case 'pill': return '<i class="ic"><b style="width:14px;height:8px;border-radius:5px;background:#1F71DE"></b></i>';
     case 'qhead': return g('Q≡', 'FF0000', ';font-size:10px');
     case 'question': case 'qqr': return g('Q', 'FF0000', ';font-size:13px');
     case 'qa': return g('Q<span style="color:#1F71DE">✓</span>', 'FF0000', ';font-size:11px');
@@ -387,7 +389,7 @@ function iconHtml(id, col) {
     case 'given': return '<i class="ic"><b style="width:12px;height:10px;border:1.5px dashed #808080"></b></i>';
     case 'problem': return g('Q', 'FF0000', ';font-size:13px');
     case 'note': return img('bulb') || box('FBEBD3', 'E69138');
-    case 'quote': case 'def': return img('book') || box('E2F0D9', '2AB672');
+    case 'quote': case 'def': return img('book') || box('E1EFD8', '2AB672');
     case 'other': return img('star') || box('FBEBD3', 'C45A11');
     case 'activity': return img('palette') || box('F1F1F1', 'A6A6A6');
     case 'mars': return img('target') || box('F1F1F1', '595959');
@@ -403,7 +405,7 @@ function iconHtml(id, col) {
     case 'tablePlain': return tbl(null);
     case 'solTable': return tbl('F1F1F1', 'DAE0E9');
     case 'tfTable': return '<i class="ic"><svg viewBox="0 0 14 12" width="14" height="12"><rect x=".5" y=".5" width="13" height="11" fill="#fff" stroke="#9aa3ad"/><rect x=".5" y=".5" width="13" height="3.7" fill="#F1F1F1"/><rect x=".5" y="7.8" width="13" height="3.7" fill="#F1F1F1"/><path d="M.5 4.2h13M.5 7.8h13M3 .5v11M5.5 .5v11" stroke="#9aa3ad" stroke-width=".6"/><path d="M12.4 2.3h-5M12.4 6h-5M12.4 9.7h-5" stroke="#FF0000" stroke-width=".9"/></svg></i>';
-    case 'mcqTable': return '<i class="ic"><svg viewBox="0 0 14 12" width="14" height="12"><rect x=".5" y=".5" width="13" height="11" fill="#fff" stroke="#9aa3ad"/><rect x=".5" y=".5" width="13" height="5.5" fill="#CBD0D7"/><path d="M.5 6h13M3.75 6v5.5M7 6v5.5M10.25 6v5.5" stroke="#9aa3ad" stroke-width=".6"/><path d="M12.4 3.2h-9" stroke="#FF0000" stroke-width=".9"/><circle cx="12" cy="8.8" r="1" fill="none" stroke="#595959" stroke-width=".6"/><circle cx="8.7" cy="8.8" r="1" fill="none" stroke="#595959" stroke-width=".6"/><circle cx="5.5" cy="8.8" r="1" fill="none" stroke="#595959" stroke-width=".6"/><circle cx="2.2" cy="8.8" r="1" fill="none" stroke="#595959" stroke-width=".6"/></svg></i>';
+    case 'mcqTable': return '<i class="ic"><svg viewBox="0 0 14 12" width="14" height="12"><rect x=".5" y=".5" width="13" height="11" fill="#fff" stroke="#9aa3ad"/><rect x=".5" y=".5" width="13" height="5.5" fill="#CAD0D8"/><path d="M.5 6h13M3.75 6v5.5M7 6v5.5M10.25 6v5.5" stroke="#9aa3ad" stroke-width=".6"/><path d="M12.4 3.2h-9" stroke="#FF0000" stroke-width=".9"/><circle cx="12" cy="8.8" r="1" fill="none" stroke="#595959" stroke-width=".6"/><circle cx="8.7" cy="8.8" r="1" fill="none" stroke="#595959" stroke-width=".6"/><circle cx="5.5" cy="8.8" r="1" fill="none" stroke="#595959" stroke-width=".6"/><circle cx="2.2" cy="8.8" r="1" fill="none" stroke="#595959" stroke-width=".6"/></svg></i>';
     case 'ab': return '';   // the name itself is the sign: «ⓐ ⓑ»
     case 'qrPic': return '<i class="ic"><svg viewBox="0 0 14 14" width="14" height="14"><rect x=".5" y=".5" width="13" height="13" rx="2.5" fill="#1F71DE"/><rect x="2.5" y="2.5" width="9" height="9" rx="1" fill="#fff"/><path d="M3.5 3.5h2.5v2.5h-2.5zM8 3.5h2.5v2.5H8zM3.5 8h2.5v2.5h-2.5zM8 8h1v1H8zM9.5 9.5h1v1h-1z" fill="#222"/></svg></i>';
     case 'qrlink': return '<i class="ic"><svg viewBox="0 0 14 14" width="14" height="14"><rect x=".5" y=".5" width="13" height="13" rx="2.5" fill="#1F71DE"/><rect x="2.5" y="2.5" width="9" height="7.5" rx="1" fill="#fff"/><path d="M3.5 3.5h2v2h-2zM8.5 3.5h2v2h-2zM3.5 7h2v2h-2zM7 6.8h1v1h-1zM9 8h1.5v1H9z" fill="#222"/><path d="M3 11.6h8" stroke="#fff" stroke-width=".9"/></svg></i>';
@@ -413,7 +415,7 @@ function iconHtml(id, col) {
   return '<i style="background:#' + (col || 'FFFFFF') + '"></i>';
 }
 // one card per group: a coloured strip and the title; every group always open
-const GROUP_COL = { 'عناوين': '1F71DD', 'نصوص': '8C8C8C', 'أسئلة': 'FF0000', 'الحلول': '1F71DE', 'إطارات': 'E69138', 'إطارات حول المحدد': 'E69138', 'جداول': '44546A', 'تنسيق جدول محدد': '44546A', 'نهاية الدرس': '7030A0', 'أخرى': '00B050' };
+const GROUP_COL = { 'عناوين': '1F71DE', 'نصوص': '8C8C8C', 'أسئلة': 'FF0000', 'الحلول': '1F71DE', 'إطارات': 'E69138', 'إطارات حول المحدد': 'E69138', 'جداول': '44546A', 'تنسيق جدول محدد': '44546A', 'نهاية الدرس': '7030A0', 'أخرى': '00B050' };
 function groupCard(where, key, title) {
   const d = document.createElement('div'); d.className = 'tgroup';
   d.innerHTML = '<div class="gt"><span class="bar" style="background:#' + (GROUP_COL[key] || '9aa3ad') + '"></span><span>' + title + '</span></div>';
@@ -500,6 +502,22 @@ async function gridSelected(id) {
   }).catch(() => {});
   return r.count;
 }
+// «بصيغة أخرى» (SG 4.4 p.42): the real width of its text from PowerPoint, the box as wide as the text (two lines when
+// wider than the room), its right edge kept, the star centred inside it on the right
+async function fitOtherForm(ctx, box, star, of) {
+  const O = SG.otherForm, maxW = (of.right - UR.M) / PT;
+  try {
+    box.textFrame.wordWrap = false; box.textFrame.autoSizeSetting = 'AutoSizeShapeToFitText';
+    await ctx.sync(); box.load('width'); await ctx.sync();
+    const two = box.width > maxW + 0.5;
+    box.textFrame.autoSizeSetting = 'AutoSizeNone'; box.textFrame.wordWrap = true;
+    box.width = Math.min(box.width, maxW); box.height = (two ? O.h2 : O.h1) / PT;
+    box.left = of.right / PT - box.width;
+    await ctx.sync();
+  } catch (e) {}
+  box.load('top,height'); await ctx.sync();
+  if (star) { star.left = (of.right - O.star.inset - O.star.w) / PT; star.top = box.top + (box.height - O.star.h / PT) / 2; await ctx.sync(); }
+}
 // a container chosen while objects are selected: it goes around them (without the template's own text)
 async function wrapSelected(id, tid) {
   const n = await run(async ctx => {
@@ -521,10 +539,21 @@ async function wrapSelected(id, tid) {
     sh.load('items/name,items/left,items/top,items/width,items/height'); await ctx.sync();
     const byIdx = {}; sh.items.forEach((s, k) => { const m = / #ur(\d+)$/.exec(s.name || ''); if (m) byIdx[+m[1]] = k; });
     const sel = r.sel.map(i => byIdx[i]).filter(k => k != null);
+    if (r.otherForm && sel.length) { await fitOtherForm(ctx, sh.items[sel[0]], r.icon != null && byIdx[r.icon] != null ? sh.items[byIdx[r.icon]] : null, r.otherForm); sh.items.forEach(x => x.load('left,top,width,height')); await ctx.sync(); }
     // real sizes: the container fits around what it holds
     const y0 = Math.min(...sel.map(k => sh.items[k].top)), y1 = Math.max(...sel.map(k => sh.items[k].top + sh.items[k].height));
     const G = 13.39;
     const bk = byIdx[r.box];
+    if (r.cancelled && bk != null) {
+      // SG 4.4: on top of the content with its real size, one row above and below (or from the page edge); nothing moves
+      const b = sh.items[bk], c = r.cancelled;
+      const top = c.top0 ? 0 : y0 - c.padTop / PT, bottom = y1 + c.padBot / PT;
+      b.top = top; b.height = Math.max(G, bottom - top);
+      if (r.icon != null && byIdx[r.icon] != null) { const ic = UR.util.cancelledIcon(0, top * PT, r.W, (bottom - top) * PT), s = sh.items[byIdx[r.icon]]; s.left = ic.x / PT; s.top = ic.y / PT; }
+      await ctx.sync();
+      ctx.presentation.setSelectedSlides([newId]); await ctx.sync();
+      return;
+    }
     if (bk != null) { const b = sh.items[bk]; b.top = r.small ? y0 - 4 : y0 - G; b.height = Math.max(r.minH / PT, r.small ? (y1 - y0) + 8 : (y1 - y0) + 3 * G); }
     if (r.icon != null && byIdx[r.icon] != null && !r.small) sh.items[byIdx[r.icon]].top = y0 - G + G - 2;
     if (r.line != null && byIdx[r.line] != null) { const l = sh.items[byIdx[r.line]]; l.top = y0 + 17; l.height = Math.max(G, (y1 - y0) - 17); }
@@ -550,10 +579,8 @@ async function insertTemplate(tid) {
   try {
     const id = await currentId();
     if (!id) { tsay(L('حدّد شريحة أولًا.', 'Select a slide first.')); return; }
-    if (tid === 'cancelled') {
-      const r = await suspendSelected().catch(() => ({ n: 0 }));
-      if (r.n) { tsay(suspendSay(r)); return; }
-    }
+    // «معلّق» over the selection (SG 4.4), built in the slide's XML with its warning icon (suspendSelected is the old way)
+    if (tid === 'cancelled' && await wrapSelected(id, tid)) { tsay(L('وُضع «معلّق» فوق العناصر المحددة.', '«Cancelled» was put over the selected objects.')); return; }
     if (tid === 'grid') { const n = await gridSelected(id); if (n) { tsay(n > 1 ? L('وُضعت الشبكة البيانية مكان ' + n + ' صور، كلٌّ بمقاسها.', 'The graph grid replaced ' + n + ' pictures, each at its size.') : L('وُضعت الشبكة البيانية مكان الصورة وبمقاسها.', 'The graph grid replaced the picture, at its size.')); return; } }
     if (UR.WRAP[tid] && await wrapSelected(id, tid)) { tsay(L('وُضعت الحاوية حول العناصر المحددة.', 'The container was put around the selected objects.')); return; }
     const pkg = await UR.openPackage(await exportSlide(id));
@@ -579,6 +606,11 @@ async function insertTemplate(tid) {
         if (p.h != null && p.h > 0 && r.built.shapes[k].t !== 'text') s.height = p.h / PT;
       });
       await ctx.sync();
+      const of = r.built.spec.otherForm;
+      if (of) {
+        const bk = r.built.shapes.findIndex(m => m.sub === 'otherForm'), ik = r.built.shapes.findIndex(m => m.t === 'pic');
+        if (bk >= 0 && map[r.first + bk]) await fitOtherForm(ctx, map[r.first + bk], ik >= 0 ? map[r.first + ik] : null, of);
+      }
       // a template that has its own place at the top of the page (the lesson title): what is already on the slide
       // moves down as one piece, under the title with one page-grid line between them — nothing is restyled
       if (URT.spec(tid, pkg.slideW).fixed) {
@@ -606,11 +638,11 @@ async function insertTemplate(tid) {
 
 // ---------- one object at a time ----------
 const ROLES = [
-  { g: 'عناوين', ge: 'Headings', items: [['chapter', 'عنوان الوحدة', 'A6A6A6'], ['lesson', 'عنوان الدرس', '1F71DD'], ['topic', 'عنوان موضوع', '000000']] },
+  { g: 'عناوين', ge: 'Headings', items: [['chapter', 'عنوان الوحدة', 'A6A6A6'], ['lesson', 'عنوان الدرس', '1F71DE'], ['topic', 'عنوان موضوع', '000000']] },
   { g: 'نصوص', ge: 'Text', items: [['body', 'فقرة شرح', 'FFFFFF'], ['bullets', 'نقاط مرقّمة', 'FFFFFF']] },
   { g: 'أسئلة', ge: 'Questions', items: [['qhead', 'عنوان الأسئلة', 'FF0000'], ['question', 'نص السؤال', 'FF0000'], ['choice', 'خيارات السؤال', 'FFFFFF']] },
   { g: 'الحلول', ge: 'Solutions', items: [['answer', 'حل السؤال', '1F71DE'], ['correct', 'الخيار الصحيح', '2070DF']] },
-  { g: 'إطارات حول المحدد', ge: 'Frames around the selection', items: [['note', 'ملاحظة', 'FBEBD3'], ['quote', 'نص مقتطف', 'E2F0D9'], ['def', 'تعريف', 'E2F0D9'], ['formula', 'قوانين', 'D3E4F5'], ['other', 'صيغة أخرى', 'FBEBD3'], ['activity', 'نشاط', 'F1F1F1'], ['mars', 'من المريخ', 'F1F1F1'], ['cancelled', 'معلّق', 'FFFFFF']] },
+  { g: 'إطارات حول المحدد', ge: 'Frames around the selection', items: [['note', 'ملاحظة', 'FBEBD3'], ['quote', 'نص مقتطف', 'E1EFD8'], ['def', 'تعريف', 'E1EFD8'], ['formula', 'قوانين', 'D3E4F5'], ['other', 'صيغة أخرى', 'FBEBD3'], ['activity', 'نشاط', 'F1F1F1'], ['mars', 'من المريخ', 'F1F1F1'], ['cancelled', 'معلّق', 'FFFFFF']] },
   { g: 'تنسيق جدول محدد', ge: 'Selected table', items: [['table', 'جدول برأس', 'CAD0D8'], ['tableMain', 'رأس وعمود رئيسي', 'DAE0E9'], ['tablePlain', 'جدول بلا رأس', 'F1F1F1']] }
 ];
 // the same buttons beside «Hide solutions» only mark: the colour stays as it is (colours are set in «Format»)
@@ -1133,12 +1165,12 @@ function buildRoleList() {
 const MERGED = [
   // «عناوين» and «نصوص» merged into one card «نصوص» (Zaher 2026-12-15)
   { g: 'نصوص', ge: 'Text', items: [
-    { id: 'lesson', ar: 'عنوان الدرس', en: 'Lesson title', col: '1F71DD', role: 'lesson', tpl: 'header' },
+    { id: 'lesson', ar: 'عنوان الدرس', en: 'Lesson title', col: '1F71DE', role: 'lesson', tpl: 'header' },
     { id: 'topic', ar: 'عنوان موضوع', en: 'Topic heading', col: '000000', role: 'topic', tpl: 'topic' },
     { id: 'body', ar: 'فقرة شرح', en: 'Paragraph', col: 'FFFFFF', role: 'body', tpl: 'body' },
     { id: 'bullets', ar: 'نقاط مرقّمة', en: 'Bullet list', col: 'FFFFFF', role: 'bullets', tpl: 'bullets' },
     { id: 'cols', ar: 'نقاط بأعمدة', en: 'Bullet columns', col: 'FFFFFF', tpl: 'cols' },
-    { id: 'pill', ar: 'كبسولة تعريف', en: 'Term pill', col: '1F71DC', tpl: 'pill' }] },
+    { id: 'pill', ar: 'كبسولة تعريف', en: 'Term pill', col: '1F71DE', tpl: 'pill' }] },
   // one card for questions: the general ones, then written (essay) questions with their solution,
   // then multiple choice with the correct choice and the direction of the options
   { g: 'أسئلة', ge: 'Questions', rows: [
@@ -1232,13 +1264,7 @@ async function mergedPress(id) {
   if (id === 'cols2' && selNow > 1) return dividerPress();
   if ((id === 'mcq' || id === 'mcqV') && (await selCount()) > 1) return arrangeSelected(id === 'mcq' ? 'row' : 'column');
   if (id === 'mcqV' && selNow === 1) return pinRole('choice');
-  if (id === 'cancelled') {
-    if (busy) return; busy = true; lock();
-    await snapOp([await currentId().catch(() => null)].filter(Boolean));
-    try { say(suspendSay(await suspendSelected())); } catch (e) { say(L('تعذّر: ', 'Could not: ') + errText(e)); }
-    finally { busy = false; lock(); }
-    return;
-  }
+  if (id === 'cancelled') return insertTemplate('cancelled');   // over the selection, or on its own (SG 4.4)
   if (it.tpl === 'grid' || it.tpl === 'practice' || it.tpl === 'qrPic' || !it.role) {
     if (it.tpl) return insertTemplate(it.tpl);
   }
@@ -1695,14 +1721,9 @@ async function pinRole(role, keepColour, label) {
     const n = await run(async ctx => { const ss = ctx.presentation.getSelectedShapes(); ss.load('items'); await ctx.sync(); return ss.items.length; }).catch(() => 0);
     if (!n) return needCorrect();
   }
+  if (role === 'cancelled') return insertTemplate('cancelled');
   busy = true; lock(); rsay('');
   await snapOp([await currentId().catch(() => null)].filter(Boolean));
-  if (role === 'cancelled') {
-    try { rsay(suspendSay(await suspendSelected())); }
-    catch (e) { rsay(L('تعذّر: ', 'Could not: ') + errText(e)); }
-    finally { busy = false; lock(); }
-    return;
-  }
   if (role in QUIET) {
     try {
       let n = await quietMark(role, keepColour);
@@ -1754,7 +1775,8 @@ async function pinRole(role, keepColour, label) {
     // real text heights: fit the container around the text
     await run(async ctx => {
       const { map } = await shapesByMark(ctx, newId);
-      const texts = r.targets.filter(t => t.kind === 'text' && map[t.idx]);
+      for (const t of r.targets.filter(t => t.otherForm && map[t.idx])) await fitOtherForm(ctx, map[t.idx], t.icon != null ? map[t.icon] : null, t.otherForm);
+      const texts = r.targets.filter(t => t.kind === 'text' && !t.otherForm && map[t.idx]);
       texts.forEach(t => { const s = map[t.idx]; try { s.textFrame.wordWrap = true; s.textFrame.autoSizeSetting = 'AutoSizeShapeToFitText'; } catch (e) {} });
       await ctx.sync();
       texts.forEach(t => map[t.idx].load('height,top'));
@@ -1858,10 +1880,14 @@ async function spaceSlide(id, only) {
       return { key: k, x: s.left * PT, y: s.top * PT, w: s.width * PT, h: s.height * PT, fixed, box };
     });
     // the objective tables and their instruction line («ظلل…»)
-    const txs = sh.items.map(s => { if (s.type !== 'TextBox' || s.height > 30) return null; try { const r = s.textFrame.textRange; r.load('text'); return r; } catch (e) { return null; } });
+    const txs = sh.items.map(s => { if (s.type !== 'TextBox' || s.height > 36) return null; try { const r = s.textFrame.textRange; r.load('text,font/size'); return r; } catch (e) { return null; } });
     await ctx.sync().catch(() => {});
-    rects.forEach((r, k) => { const s = sh.items[k]; let t = ''; try { t = txs[k] ? txs[k].text || '' : ''; } catch (e) {}
-      r.okind = s.type === 'Table' ? 'tbl' : (/^UULA Objective Instruction/.test(s.name || '') || /^\s*ظلل/.test(t)) ? 'ins' : ''; });
+    rects.forEach((r, k) => { const s = sh.items[k]; let t = '', sz = 0; try { t = txs[k] ? txs[k].text || '' : ''; sz = txs[k] ? txs[k].font.size || 0 : 0; } catch (e) {}
+      r.okind = s.type === 'Table' ? 'tbl' : (/^UULA Objective Instruction/.test(s.name || '') || /^\s*ظلل/.test(t)) ? 'ins' : '';
+      // SG 4.4 p.22: three rows after the lesson name (22pt) and around a subtitle (16.5pt), compulsory
+      const nm = s.name || '', one = t.trim() && !/[\r\n\v]/.test(t.trim());
+      if (/UULA:lesson|^UULA header/.test(nm) || (one && Math.abs(sz - SG.font.lesson / 100) < 0.6)) r.gapAfter = SG.spacing.afterLesson;
+      else if (/UULA:topic|^UULA topic/.test(nm) || (one && Math.abs(sz - SG.font.topic / 100) < 0.3)) r.gapBefore = r.gapAfter = SG.spacing.aroundSubtitle; });
     // «تدرب وتفوق» (Zaher 2026-12-13): never moved nor changed by the spacing buttons — the box and all on it stay
     // exactly where they are; the content above it must stay above its top (the trophy rises above the box)
     prac.forEach(k => { rects[k].fixed = true; });

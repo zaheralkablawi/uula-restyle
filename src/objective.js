@@ -1,7 +1,7 @@
 // UULA Restyle — objective questions in a table (the booklet design of 2026-12):
 //   «صح وخطأ»: a table of three columns — the two answer letters on the left, the numbered statement on the right;
 //              rows alternate F1F1F1 / FFFFFF, borders D9D9D9 0.5pt.
-//   «اختيار من متعدد»: a table of two rows — the numbered question across the whole width (CBD0D7), the choices
+//   «اختيار من متعدد»: a table of two rows — the numbered question across the whole width (CAD0D8), the choices
 //              under it in equal cells (FFFFFF).
 // Two looks, by the options direction:
 //   ltr (math booklets): letters a / b, choices ⓐ ⓑ ⓒ ⓓ from the left as bullets of their cells;
@@ -14,7 +14,7 @@ const U = UR.util;
 const { kid, kids, desc } = U;
 const AR = /[؀-ۿݐ-ݿﭐ-﷿ﹰ-﻿]/;
 // the question row of every choice table (and a suspended question): its own shade, apart from the choices (Zaher 2026-12-10)
-const QHEAD = 'CBD0D7';   // the question row: approved by Zaher 2026-12-11 (was F1F1F1)
+const QHEAD = SG.color.tableMainRow;   // the question row: CAD0D8 as every main row in SG 4.4 (Zaher 2026-12-21; was CBD0D7, before that F1F1F1)
 const LAT = ['a', 'b', 'c', 'd', 'e', 'f'], ARL = ['أ', 'ب', 'ج', 'د', 'هـ', 'و'], CIRL = ['ⓐ', 'ⓑ', 'ⓒ', 'ⓓ', 'ⓔ', 'ⓕ'];
 const ROWH = 255600, CHOICE_H = 255600, PAD = 36000, CIRC_D = 129600;
 const LETTER_W = 0.1026;

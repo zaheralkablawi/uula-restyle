@@ -1,0 +1,73 @@
+// SG Design Template 4.4: UULA's approved booklet design (the reference for this tool from 2026-12-21).
+// Every value here is copied from the file itself (its slide XML), with the page of the guide it comes from.
+// The engine, the templates, the objective tables and the panel read their design from here only,
+// so a change in the design guide is a change in this file.
+//
+// Units: EMU (914400 per inch, 12700 per pt, 360000 per cm) unless the name says pt; colours are RGB hex.
+const SG = (() => {
+  const PT = 12700, CM = 360000;
+  return {
+    version: '4.4',
+    // p.8–12 «Basic Text & Spacing»: the page grid and the text styles
+    grid: { row: 13.39 * PT, margin: 36 * PT, footer: 54 * PT },
+    font: { main: 'UULA Sans', body: 1100, lesson: 2200, topic: 1650 },
+    // p.8, p.20, p.36: the palette
+    color: {
+      lesson: '1F71DE',      // lesson name (topic name) and the definition pill: one blue
+      pill: '1F71DE',
+      answer: '1F71DE',      // answers: blue, regular
+      question: 'FF0000',    // Q and the red bold group heading
+      givens: '00B050', formula: 'FE00FE', otherForm: 'C45A11',
+      tableMainRow: 'CAD0D8', tableMainCol: 'DAE0E9', tableAlt: 'F1F1F1', tableBorder: 'D9D9D9'
+    },
+    // p.56–60 «Sections & Backgrounds»: the containers
+    box: {
+      note: { fill: 'FBEBD3' },
+      quote: { fill: 'E1EFD8', line: '2AB672', lineW: 28575, lineCap: 'rnd', lineMinLines: 3 },   // the green line only from 3 lines
+      formula: { fill: 'D3E4F5' },
+      activity: { fill: 'F1F1F1' }
+    },
+    // p.42 «بصيغة أخرى»: a small box as wide as its text, the star inside it on the right
+    otherForm: {
+      fill: 'FBEBD3', color: 'C45A11', sz: 900,
+      h1: 0.49 * CM, h2: 0.71 * CM,                // one line / two lines
+      padL: 3 * PT, padR: 17 * PT,                // text inset; the star sits in the right pad
+      star: { w: 13.5 * PT, h: 13.3 * PT, inset: 1.3 * PT },
+      one: 'ممكن أن يأتي السؤال بصيغة أخرى:', many: 'ممكن أن يأتي السؤال بصيغ أخرى:',
+      boldMaxWords: 2                             // the text after the heading is bold only when it is 2 words or less
+    },
+    // p.141–143 «Cancelled Content»
+    cancelled: {
+      fill: 'FFFFFF', alpha: 85000,               // white, 15% transparent
+      line: 'FFC000', lineW: 19050,               // 1.5pt
+      adj: 2257, text: '  مــــعـــلـــق', sz: 1600, textColor: 'FFD42A',
+      icon: { w: 22.8 * PT, h: 20.9 * PT, dx: 29.8 * PT, dy: -12.8 * PT },   // right of the word, from the box's centre
+      padRows: 1                                  // one empty row above and below the content
+    },
+    // p.56–60 and p.148 «تدرب وتفوق»
+    practice: {
+      h: 864108, hTop: 1160182,                   // the box; at the top of a page it reaches the page edge
+      sep: { h: 80367, patt: 'wdUpDiag' },        // the striped line under it, only at the top of a page
+      trophy: { x: 5677052, dy: -274556, w: 568077, h: 1041092, crop: { l: 21432, r: 24003 } },
+      title: { text: 'تـــــدرب وتــــفـــوق', sz: 1400, color: '6666FF', right: 5497387, dy: 204781, w: 1501649 },
+      sub: { text: 'جاوب على أهم أسئلة الدرس واثبت لنا قوتك في هذا الدرس!', sz: 1100, color: '180230', right: 5503922, dy: 483722, w: 3448300 },
+      qr: { x: 457200, w: 512825, h: 598296 }      // on the blue margin line, in the middle of the box
+    },
+    // p.72–80 «Tables»
+    table: {
+      width: 16.51 * CM, widthBesideQR: 14.75 * CM,
+      rowH: [0.71 * CM, 1.20 * CM, 1.65 * CM],     // 1, 2, 3 lines
+      marT: 0, marB: 0,                           // left/right: PowerPoint's default
+      border: 6350,
+      answer: { color: '1F71DE', bold: false }    // answers in a table: blue, never bold
+    },
+    // p.154–166 «Without Answers»: the student's writing lines
+    lines: { color: 'BFBFBF', w: 6350, wFull: 452.2 * PT, wBesideQR: 14.2 * CM },   // bg1 75% = BFBFBF; from the left margin
+    // p.22 and p.47: the spacing between objects, in rows
+    spacing: {
+      afterLesson: 3, aroundSubtitle: 3,          // compulsory
+      oneLineQuestions: 1, aroundQR: 1, aroundPicture: 1,
+      overflowRow: 0.5                            // text more than half a row over the line counts as a whole row
+    }
+  };
+})();

@@ -1075,6 +1075,15 @@ function otherFormX(text, right, y, maxW) {
 function lineX(x, y, h, color) {
   return '<p:cxnSp><p:nvCxnSpPr><p:cNvPr id="' + nid() + '" name="UULA Container Line"/><p:cNvCxnSpPr/><p:nvPr/></p:nvCxnSpPr><p:spPr><a:xfrm><a:off x="' + Math.round(x) + '" y="' + Math.round(y) + '"/><a:ext cx="0" cy="' + Math.round(h) + '"/></a:xfrm><a:prstGeom prst="line"><a:avLst/></a:prstGeom><a:ln w="28575" cap="rnd"><a:solidFill><a:srgbClr val="' + color + '"/></a:solidFill><a:round/></a:ln></p:spPr></p:cxnSp>';
 }
+// SG 4.4 p.73, p.76: the room a table has beside pictures: from the margin (or the picture on that side) to the picture,
+// one gap (p.74) away; null when less than SG.table.minBeside of the content width is left
+function besideRoom(g, pics, W) {
+  const gap = SG.table.gapBeside, cx = g.x + g.w / 2;
+  const left = pics.filter(o => o.g.x + o.g.w / 2 < cx), right = pics.filter(o => o.g.x + o.g.w / 2 >= cx);
+  const x0 = left.length ? Math.max(...left.map(o => o.g.x + o.g.w)) + gap : M;
+  const x1 = right.length ? Math.min(...right.map(o => o.g.x)) - gap : W - M;
+  return x1 - x0 >= SG.table.minBeside * (W - 2 * M) ? { x: Math.round(x0), w: Math.round(x1 - x0) } : null;
+}
 function tableX(rows, W, o) {
   o = o || {};
   const CW = W - 2 * M, n = rows[0].length;
@@ -1693,10 +1702,16 @@ function applyRole(pkg, role, opt) {
       const isQR = o => (o.kind === 'pic' || o.kind === 'grpSp') && (/QR/i.test(o.name) || (o.g.w < 2 * CM && Math.abs(o.g.w / o.g.h - 0.86) < 0.2 && o.g.x < M + CM));
       t.fullW = !beside.length;
       t.tableW = beside.length && beside.every(isQR) ? SG.table.widthBesideQR : 0;
+      // beside pictures (p.73, p.76): the table fills the room from the margin up to them, one gap of p.74 away
+      const bp = beside.filter(o => o.kind === 'pic' || o.kind === 'grpSp');
+      if (!t.tableW && bp.length && bp.length === beside.length) {
+        const fit = besideRoom(t.g, bp, W);
+        if (fit) { t.tableW = fit.w; t.tableX = fit.x; }
+      }
       t.tableOpt = role === 'tableMain' ? { head: true, mainCol: true } : role === 'tablePlain' ? { head: false } : role === 'table' ? { head: true } : role === 'tableTop' ? { head: true, top: true } : {};
       styleTable(t, ctx, W);
       if (t.fullW) setGeom(t.el, { x: M, w: W - 2 * M, h: t.tableH });
-      else if (t.tableW) setGeom(t.el, { x: W - M - t.tableW, w: t.tableW, h: t.tableH });
+      else if (t.tableW) setGeom(t.el, { x: t.tableX != null ? t.tableX : W - M - t.tableW, w: t.tableW, h: t.tableH });
       else setGeom(t.el, { h: t.tableH });
       rename(t, 'table'); out.push({ idx: t.i, kind: 'table' }); continue;
     }
@@ -2769,7 +2784,7 @@ return {
   questionFlags, spaceFlags,
   NS, PT, ROW, M, FOOT, C, STY, BOX, openPackage, buildPackage, parseXml, serialize, restyle, layout, applyLayout, splitParts, splitPoint, markNames, MARK, applyRole, wrapBox, gridOver, flipChoices, arrangeChoices, qrLink, fillCorrect, WRAP, reflow, spacing, align, findSolutions, hideSolutions, showSolutions, hasSolutions, TEXT_ROLES, BOX_ROLES, G, Y0, snapUp, snapX,
   // used by the templates module
-  util: { pX, txX, boxX, gradBoxX, practiceSepX, picX, pillX, pillW, lineX, tableX, otherFormX, otherFormRight, cancelledX, cancelledIcon, cancelledBounds, makeRels, frag, topItems, core, cnvOf, maxId, spTreeOf, kid, kids, desc, xfrmOf, geomOf, setNext: n => { NEXT = n; }, snapUp, yearText, pageNumX, estimateText, iconW, iconH }
+  util: { besideRoom, pX, txX, boxX, gradBoxX, practiceSepX, picX, pillX, pillW, lineX, tableX, otherFormX, otherFormRight, cancelledX, cancelledIcon, cancelledBounds, makeRels, frag, topItems, core, cnvOf, maxId, spTreeOf, kid, kids, desc, xfrmOf, geomOf, setNext: n => { NEXT = n; }, snapUp, yearText, pageNumX, estimateText, iconW, iconH }
 };
 })();
 if (typeof module !== 'undefined') module.exports = UR;

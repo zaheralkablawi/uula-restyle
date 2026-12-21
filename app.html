@@ -334,6 +334,9 @@ const SG = (() => {
     // p.72–80 «Tables»
     table: {
       width: 16.51 * CM, widthBesideQR: 14.75 * CM,
+      // p.73, p.76: narrower only when something sits beside it, and then it fills the room up to it (no empty space).
+      // The gap to the picture as on p.74 (QR 457204 + 511341 → table 1095634): 127089
+      gapBeside: 127089, minBeside: 0.3,          // less than 30% of the content width left: the table goes under the picture
       rowH: [0.71 * CM, 1.20 * CM, 1.65 * CM],     // 1, 2, 3 lines
       marT: 0, marB: 0,                           // left/right: PowerPoint's default
       border: 6350,
@@ -1632,6 +1635,15 @@ function otherFormX(text, right, y, maxW) {
 function lineX(x, y, h, color) {
   return '<p:cxnSp><p:nvCxnSpPr><p:cNvPr id="' + nid() + '" name="UULA Container Line"/><p:cNvCxnSpPr/><p:nvPr/></p:nvCxnSpPr><p:spPr><a:xfrm><a:off x="' + Math.round(x) + '" y="' + Math.round(y) + '"/><a:ext cx="0" cy="' + Math.round(h) + '"/></a:xfrm><a:prstGeom prst="line"><a:avLst/></a:prstGeom><a:ln w="28575" cap="rnd"><a:solidFill><a:srgbClr val="' + color + '"/></a:solidFill><a:round/></a:ln></p:spPr></p:cxnSp>';
 }
+// SG 4.4 p.73, p.76: the room a table has beside pictures: from the margin (or the picture on that side) to the picture,
+// one gap (p.74) away; null when less than SG.table.minBeside of the content width is left
+function besideRoom(g, pics, W) {
+  const gap = SG.table.gapBeside, cx = g.x + g.w / 2;
+  const left = pics.filter(o => o.g.x + o.g.w / 2 < cx), right = pics.filter(o => o.g.x + o.g.w / 2 >= cx);
+  const x0 = left.length ? Math.max(...left.map(o => o.g.x + o.g.w)) + gap : M;
+  const x1 = right.length ? Math.min(...right.map(o => o.g.x)) - gap : W - M;
+  return x1 - x0 >= SG.table.minBeside * (W - 2 * M) ? { x: Math.round(x0), w: Math.round(x1 - x0) } : null;
+}
 function tableX(rows, W, o) {
   o = o || {};
   const CW = W - 2 * M, n = rows[0].length;
@@ -2250,10 +2262,16 @@ function applyRole(pkg, role, opt) {
       const isQR = o => (o.kind === 'pic' || o.kind === 'grpSp') && (/QR/i.test(o.name) || (o.g.w < 2 * CM && Math.abs(o.g.w / o.g.h - 0.86) < 0.2 && o.g.x < M + CM));
       t.fullW = !beside.length;
       t.tableW = beside.length && beside.every(isQR) ? SG.table.widthBesideQR : 0;
+      // beside pictures (p.73, p.76): the table fills the room from the margin up to them, one gap of p.74 away
+      const bp = beside.filter(o => o.kind === 'pic' || o.kind === 'grpSp');
+      if (!t.tableW && bp.length && bp.length === beside.length) {
+        const fit = besideRoom(t.g, bp, W);
+        if (fit) { t.tableW = fit.w; t.tableX = fit.x; }
+      }
       t.tableOpt = role === 'tableMain' ? { head: true, mainCol: true } : role === 'tablePlain' ? { head: false } : role === 'table' ? { head: true } : role === 'tableTop' ? { head: true, top: true } : {};
       styleTable(t, ctx, W);
       if (t.fullW) setGeom(t.el, { x: M, w: W - 2 * M, h: t.tableH });
-      else if (t.tableW) setGeom(t.el, { x: W - M - t.tableW, w: t.tableW, h: t.tableH });
+      else if (t.tableW) setGeom(t.el, { x: t.tableX != null ? t.tableX : W - M - t.tableW, w: t.tableW, h: t.tableH });
       else setGeom(t.el, { h: t.tableH });
       rename(t, 'table'); out.push({ idx: t.i, kind: 'table' }); continue;
     }
@@ -3326,7 +3344,7 @@ return {
   questionFlags, spaceFlags,
   NS, PT, ROW, M, FOOT, C, STY, BOX, openPackage, buildPackage, parseXml, serialize, restyle, layout, applyLayout, splitParts, splitPoint, markNames, MARK, applyRole, wrapBox, gridOver, flipChoices, arrangeChoices, qrLink, fillCorrect, WRAP, reflow, spacing, align, findSolutions, hideSolutions, showSolutions, hasSolutions, TEXT_ROLES, BOX_ROLES, G, Y0, snapUp, snapX,
   // used by the templates module
-  util: { pX, txX, boxX, gradBoxX, practiceSepX, picX, pillX, pillW, lineX, tableX, otherFormX, otherFormRight, cancelledX, cancelledIcon, cancelledBounds, makeRels, frag, topItems, core, cnvOf, maxId, spTreeOf, kid, kids, desc, xfrmOf, geomOf, setNext: n => { NEXT = n; }, snapUp, yearText, pageNumX, estimateText, iconW, iconH }
+  util: { besideRoom, pX, txX, boxX, gradBoxX, practiceSepX, picX, pillX, pillW, lineX, tableX, otherFormX, otherFormRight, cancelledX, cancelledIcon, cancelledBounds, makeRels, frag, topItems, core, cnvOf, maxId, spTreeOf, kid, kids, desc, xfrmOf, geomOf, setNext: n => { NEXT = n; }, snapUp, yearText, pageNumX, estimateText, iconW, iconH }
 };
 })();
 if (typeof module !== 'undefined') module.exports = UR;
@@ -3450,7 +3468,7 @@ const USUB = (() => {
 
   // any button by its id: the subject cards, the sections and the «موضوعي» row
   function item(id) {
-    const all = [].concat(SECTION, GENERAL, [BLANK, UNUSED, TQUESTION, WORDS], PICS, DOCS);
+    const all = [].concat(SECTION, GENERAL, [BLANK, UNUSED, TQUESTION, TBESIDE, WORDS], PICS, DOCS);
     for (const v of Object.values(ITEMS)) (Array.isArray(v) ? [v] : v.rows.map(r => r.items)).forEach(a => all.push(...a));
     return all.find(it => it.id === id) || null;
   }
@@ -4277,6 +4295,41 @@ const USUB = (() => {
     }
     return { xml: UR.serialize(doc), count: 1, many, tables: tbls.length, moved };
   }
+  // ---------- «جدول بجانب صورة» (p.73, p.76): a table narrower than the content only when something sits beside it,
+  // and then it fills the room up to it. A selected picture: a new table beside it (no header, 4 × 3), its top on the
+  // picture's top; a selected table too: that table moves beside the picture and takes the room (columns in ratio)
+  function tableBeside(pkg) {
+    const doc = UR.parseXml(pkg.files.slide), W = pkg.slideW, M = UR.M;
+    const items = topItems(doc).map(el => ({ el, c: core(el), n: cnvOf(core(el)), g: U.geomOf(el, pkg) })).filter(t => t.n && t.g);
+    const isSel = t => / #ursel$/.test(t.n.getAttribute('name') || '');
+    const isTbl = t => desc(t.el, 'a', 'tbl').length > 0;
+    const isPic = t => !isTbl(t) && (t.c.localName === 'pic' || (t.el.localName === 'grpSp' && desc(t.el, 'p', 'pic').length > 0));
+    const pics = items.filter(t => isSel(t) && isPic(t));
+    if (!pics.length) throw new Error('nopic');
+    const tbl = items.filter(t => isSel(t) && isTbl(t))[0];
+    const top = Math.min(...pics.map(o => o.g.y));
+    // the side with more room
+    const pl = Math.min(...pics.map(o => o.g.x)), pr = Math.max(...pics.map(o => o.g.x + o.g.w));
+    const onRight = (W - pr) >= pl;
+    const g = onRight ? { x: W - M - 2, w: 1 } : { x: M + 1, w: 1 };
+    const room = U.besideRoom(g, pics, W);
+    if (!room) throw new Error('noroom');
+    if (tbl) {
+      const gf = tbl.el.localName === 'graphicFrame' ? tbl.el : desc(tbl.el, 'p', 'graphicFrame')[0];
+      const xf = U.xfrmOf(gf), off = kid(xf, 'off', 'a'), ext = kid(xf, 'ext', 'a');
+      const grid = desc(gf, 'a', 'gridCol'), tot = grid.reduce((a, c) => a + (+c.getAttribute('w') || 0), 0) || 1;
+      let acc = 0;
+      grid.forEach((c, k) => { const w = k === grid.length - 1 ? room.w - acc : Math.round((+c.getAttribute('w') || 0) * room.w / tot); acc += w; c.setAttribute('w', String(w)); });
+      off.setAttribute('x', String(room.x)); off.setAttribute('y', String(Math.round(top))); ext.setAttribute('cx', String(room.w));
+      return { xml: UR.serialize(doc), count: 1, moved: 1 };
+    }
+    U.setNext(U.maxId(doc) + 1);
+    const rows = [['', '', ''], ['', '', ''], ['', '', ''], ['', '', '']];
+    const x = U.tableX(rows, room.w + 2 * M, { plain: true, name: 'UULA Table' })
+      .replace(/<a:off x="\d+" y="[^"]*"\/>/, '<a:off x="' + room.x + '" y="' + Math.round(top) + '"/>');
+    U.spTreeOf(doc).appendChild(U.frag(doc, x));
+    return { xml: UR.serialize(doc), count: 1, moved: 1 };
+  }
   // ---------- a button pressed with nothing selected: it inserts (Zaher 2026-12-21) ----------
   // «كالعادة له وظيفتان: التحويل إذا كان نص أو مربع محددًا، والإدراج إذا لم يكن شيء محددًا». The sample text of a new
   // box under the last object; the button's own conversion then styles it. null = the button needs a selection.
@@ -4293,7 +4346,7 @@ const USUB = (() => {
     aWords: ['المفردة: معناها\tالمفردة: معناها', 'المفردة: معناها\tالمفردة: معناها'],
     dModel: ['نموذج 1'], dQuestion: ['السؤال الأول']
   };
-  const NO_SAMPLE = ['oPics', 'cSpace', 'mDigitsAr', 'mDigitsEn', 'oCorrect', 'iHonor'];
+  const NO_SAMPLE = ['tBeside', 'oPics', 'cSpace', 'mDigitsAr', 'mDigitsEn', 'oCorrect', 'iHonor'];
   function sample(it) {
     if (!it || NO_SAMPLE.includes(it.id)) return null;
     if (SAMPLE[it.id]) return SAMPLE[it.id];
@@ -4530,6 +4583,8 @@ const USUB = (() => {
     tip: ['● «المفردة: معناها» ← جدول تحت البيت: مفردتان في الصف، المفردة عريضة، رمادي وأبيض بالتناوب · ص103', '● «word: meaning» → the table under the verse: two a row, the word bold, grey and white rows · p.103'] };
   const TQUESTION = { id: 'tQuestion', ar: 'سؤال بجداول', en: 'Table question', sign: 'Q', tableQ: true,
     tip: ['● السؤال وجداوله ← جدولان فأكثر: نص السؤال أحمر عريض بلا Q وسطر بين الجداول · جدول واحد: Q · ص80', '● the question and its tables → 2+ tables: red bold text, no Q, one row apart · one table: Q · p.80'] };
+  const TBESIDE = { id: 'tBeside', ar: 'جدول بجانب صورة', en: 'Table by picture', sign: '▥', tableBeside: true,
+    tip: ['● صورة ← ＋ جدول بجانبها يملأ المكان حتى الصورة · ● صورة وجدول ← الجدول بجانبها · ص73، ص76', '● a picture → ＋ a table beside it, filling the room up to it · ● picture + table → the table beside it · p.73, p.76'] };
   const UNUSED = { id: 'tUnused', ar: 'خلايا غير مستخدمة', en: 'Unused cells', sign: '▨', table: 'unused',
     tip: ['● جدول ← الخلايا الفارغة في طرفي آخر صف بنقش مائل · ص77', '● a table → the empty cells at the ends of its last row get the diagonal pattern · p.77'] };
   const PICS = [
@@ -4556,7 +4611,7 @@ const USUB = (() => {
   const rangeOk = op => op && !op.tag && !op.only && !op.digits && !op.marks && !op.space && !op.lnSpc && !op.algn && op.rtl == null && ['color', 'b', 'i', 'font', 'sz'].some(k => op[k] != null);
 
 
-  return { LIST, ITEMS, GENERAL, SECTION, PICS, DOCS, item, sample, symbols, insertAt, wrapRange, honorRange, hasHonorific: t => HONOR().test(t || ''), pics, unusedCells, tableQuestion, wordsTable, ksaAnswers, zubda, apply, addLine, options, picOptions, followUp, poemCols, rangeOk, HARAKAT, latinPieces, toAr, toEn };
+  return { LIST, ITEMS, GENERAL, SECTION, PICS, DOCS, item, sample, symbols, insertAt, wrapRange, honorRange, hasHonorific: t => HONOR().test(t || ''), pics, unusedCells, tableQuestion, tableBeside, wordsTable, ksaAnswers, zubda, apply, addLine, options, picOptions, followUp, poemCols, rangeOk, HARAKAT, latinPieces, toAr, toEn };
 })();
 if (typeof module !== 'undefined') module.exports = USUB;
 </script>
@@ -8335,7 +8390,7 @@ const MERGED = [
     { id: 'tableMain', ar: 'رأس وعمود رئيسي', en: 'Header + main column', col: 'DAE0E9', role: 'tableMain', tpl: 'tableMain' },
     { id: 'tableTop', ar: 'رأس علوي', en: 'Top header', col: 'A5AFBF', role: 'tableTop', tpl: 'tableTop' },
     { id: 'tablePlain', ar: 'جدول بلا رأس', en: 'No header', col: 'F1F1F1', role: 'tablePlain', tpl: 'tablePlain' },
-    { s: 'tUnused' }, { s: 'tQuestion' }] },                                                      // p.77, p.80
+    { s: 'tUnused' }, { s: 'tQuestion' }, { s: 'tBeside' }] },                                                    // p.77, p.80
   // p.83–94 Design Guidelines by Document Type: the exams
   // «الاختبارات» page (Zaher 2026-12-21): p.83–94 Design Guidelines by Document Type, a card per kind of file
   { g: 'اختبارات', ge: 'Exams', title: ['القصيرة والنهائية', 'Short & final exams'], full: ['تصميم الاختبارات القصيرة والنهائية · ص85–86', 'Short and final exams · p.85–86'], only: ['exams'], items: [{ s: 'dModel' }, { s: 'dQuestion' }] },
@@ -9222,7 +9277,7 @@ async function subjPress(id, btn, force) {
     if (cellSel && !cellSel.cells.length) { slideId = got.id; const back = await insertAfter(await UR.buildPackage(cellSel.pkg, cellSel.pkg.files.slide, null), got.id); await deleteSlide(got.id); slideId = null; await run(async ctx => { ctx.presentation.setSelectedSlides([back]); await ctx.sync(); }).catch(() => {}); await clearSel(back).catch(() => {}); say(L('حدّد الخلايا أولًا: ضع المؤشر في خلية أو حدّد عدة خلايا !', 'Select the cells first: put the cursor in a cell or select several cells!')); return; }
     // nothing selected: a button that can insert puts a new box under the last object, and converts it (Zaher 2026-12-21)
     const sample = !got.n && !it.line && !it.ksaAnswers && !it.zubda && !cellSel ? (pick ? ['x'] : USUB.sample(it)) : null;
-    if (!got.n && !it.line && !it.ksaAnswers && !it.zubda && !sample && !(cellSel && cellSel.cells.length)) return needSel(it);
+    if (!got.n && !it.line && !it.ksaAnswers && !it.zubda && !sample && !(cellSel && cellSel.cells.length)) { if (it.tableBeside) { say(L('حدّد الصورة أولًا !', 'Select the picture first!')); return; } return needSel(it); }
     slideId = got.id;
     const pkg = cellSel ? cellSel.pkg : await UR.openPackage(await exportSlide(slideId));
     const before = pkg.files.slide;
@@ -9236,13 +9291,13 @@ async function subjPress(id, btn, force) {
       rels = t.rels;
     }
     let r;
-    try { r = range ? (it.symbols ? USUB.honorRange(pkg, range.start, range.length) : USUB.wrapRange(pkg, range.start, range.length, it.op.brackets ? 'verse' : 'hadith')) : pick ? USUB.insertAt(pkg, mode.none ? 'all' : mode.at, pick.pieces) : it.line ? USUB.addLine(pkg, it.line) : it.pics ? USUB.pics(pkg, it.pics) : it.table ? USUB.unusedCells(pkg, cellSel && cellSel.cells) : it.tableQ ? USUB.tableQuestion(pkg) : it.words ? USUB.wordsTable(pkg) : it.ksaAnswers ? USUB.ksaAnswers(pkg) : it.zubda ? USUB.zubda(pkg) : it.followUp ? USUB.followUp(pkg) : it.poem ? USUB.poemCols(pkg) : it.choices ? USUB.options(pkg, it.choices, it.bullet) : USUB.apply(pkg, it.op, it.pin); }
-    catch (e) { await clearSel(slideId); slideId = null; if (e.message === 'nosel') return needSel(it); if (e.message === 'notable') { say(L('حدّد جدولًا أولًا !', 'Select a table first!')); return; } if (e.message === 'two') { say(L('حدّد صورتين أو أكثر أولًا !', 'Select two or more pictures first!')); return; } throw e; }
+    try { r = range ? (it.symbols ? USUB.honorRange(pkg, range.start, range.length) : USUB.wrapRange(pkg, range.start, range.length, it.op.brackets ? 'verse' : 'hadith')) : pick ? USUB.insertAt(pkg, mode.none ? 'all' : mode.at, pick.pieces) : it.line ? USUB.addLine(pkg, it.line) : it.pics ? USUB.pics(pkg, it.pics) : it.table ? USUB.unusedCells(pkg, cellSel && cellSel.cells) : it.tableQ ? USUB.tableQuestion(pkg) : it.tableBeside ? USUB.tableBeside(pkg) : it.words ? USUB.wordsTable(pkg) : it.ksaAnswers ? USUB.ksaAnswers(pkg) : it.zubda ? USUB.zubda(pkg) : it.followUp ? USUB.followUp(pkg) : it.poem ? USUB.poemCols(pkg) : it.choices ? USUB.options(pkg, it.choices, it.bullet) : USUB.apply(pkg, it.op, it.pin); }
+    catch (e) { await clearSel(slideId); slideId = null; if (e.message === 'nosel') return needSel(it); if (e.message === 'notable') { say(L('حدّد جدولًا أولًا !', 'Select a table first!')); return; } if (e.message === 'nopic') { say(L('حدّد الصورة أولًا !', 'Select the picture first!')); return; } if (e.message === 'noroom') { say(L('لا يبقى بجانب الصورة مكان يكفي جدولًا: ضعه تحتها !', 'No room for a table beside the picture: put it under it!')); return; } if (e.message === 'two') { say(L('حدّد صورتين أو أكثر أولًا !', 'Select two or more pictures first!')); return; } throw e; }
     if (it.symbols && !pick && !r.count) { await clearSel(slideId); slideId = null; again = { at: ts ? (range ? range.start + range.length : ts.start + (ts.length || 0)) : -1 }; return; }
     if (!it.line && !it.choices && !it.pin && !r.count) { await clearSel(slideId); slideId = null; rsay(L('لا يوجد في المحدد ما يتغيّر بـ«' + it.ar + '».', 'Nothing in the selection changes with «' + it.en + '».')); return; }
     let newId = slideId;
     // a new box (its picture rels), or the cell markers on the live slide: always rebuilt from the XML
-    if (sample || cellSel || (it.tableQ && r.moved) || !(await UQ.apply(slideId, before, r.xml, exportSlide).catch(() => false))) {   // tables moved: rebuilt
+    if (sample || cellSel || ((it.tableQ || it.tableBeside) && r.moved) || !(await UQ.apply(slideId, before, r.xml, exportSlide).catch(() => false))) {   // tables moved: rebuilt
       newId = await insertAfter(await UR.buildPackage(pkg, r.xml, rels), slideId);
       await deleteSlide(slideId);
     }
@@ -9261,6 +9316,7 @@ async function subjPress(id, btn, force) {
     if (sample) { rsay(L('أُضيف «' + it.ar + '» في الأسفل، اكتب فيه.', '«' + it.en + '» was added at the bottom: type in it.')); return; }
     rsay(it.ksaAnswers ? (r.empty ? L('أُضيف جدول أجوبة فارغ: اكتب الحروف واسم الوحدة والدرس', 'An empty answers table was added: type the letters and the names') : L('أُضيف جدول الأجوبة، وفيه ' + r.count + ' من الإجابات', 'Answers table added: ' + r.count + ' answers')) + (r.over ? L('، وتجاوز أسفل الصفحة.', ', and it goes past the bottom.') : '.')
       : it.tableQ ? (r.many ? L('سؤال بـ' + r.tables + ' جداول: نصه أحمر عريض بلا Q، وسطر بين الجداول.', 'A question with ' + r.tables + ' tables: red bold text, no Q, one row apart.') : L('سؤال بجدول واحد: رمز Q، ونصه ليس أحمر عريضًا.', 'A question with one table: the Q symbol, not red bold.'))
+      : it.tableBeside ? L('وُضع الجدول بجانب الصورة، ويملأ المكان حتى الصورة.', 'The table is beside the picture, filling the room up to it.')
       : it.zubda ? L('حُذف «تدرب وتفوق» وQR الاختبار من الشريحة (' + r.count + ' عناصر)، وبقي QR الفيديو.', '«Practice» and the quiz QR went (' + r.count + ' objects); the video QRs stay.')
       : it.line ? L('أُضيف الخط الفاصل.', 'The divider line was added.')
       : it.choices === 'pics' ? L('أُضيفت ' + r.count + ' نقاط O تحت الصور.', r.count + ' O bullets added under the pictures.')

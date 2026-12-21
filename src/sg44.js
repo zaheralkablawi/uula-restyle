@@ -70,6 +70,9 @@ const SG = (() => {
     // p.72–80 «Tables»
     table: {
       width: 16.51 * CM, widthBesideQR: 14.75 * CM,
+      // p.73, p.76: narrower only when something sits beside it, and then it fills the room up to it (no empty space).
+      // The gap to the picture as on p.74 (QR 457204 + 511341 → table 1095634): 127089
+      gapBeside: 127089, minBeside: 0.3,          // less than 30% of the content width left: the table goes under the picture
       rowH: [0.71 * CM, 1.20 * CM, 1.65 * CM],     // 1, 2, 3 lines
       marT: 0, marB: 0,                           // left/right: PowerPoint's default
       border: 6350,

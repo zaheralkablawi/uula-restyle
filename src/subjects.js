@@ -117,7 +117,7 @@ const USUB = (() => {
 
   // any button by its id: the subject cards, the sections and the «موضوعي» row
   function item(id) {
-    const all = [].concat(SECTION, GENERAL, [BLANK, UNUSED, TQUESTION, WORDS], PICS, DOCS);
+    const all = [].concat(SECTION, GENERAL, [BLANK, UNUSED, TQUESTION, TBESIDE, WORDS], PICS, DOCS);
     for (const v of Object.values(ITEMS)) (Array.isArray(v) ? [v] : v.rows.map(r => r.items)).forEach(a => all.push(...a));
     return all.find(it => it.id === id) || null;
   }
@@ -944,6 +944,41 @@ const USUB = (() => {
     }
     return { xml: UR.serialize(doc), count: 1, many, tables: tbls.length, moved };
   }
+  // ---------- «جدول بجانب صورة» (p.73, p.76): a table narrower than the content only when something sits beside it,
+  // and then it fills the room up to it. A selected picture: a new table beside it (no header, 4 × 3), its top on the
+  // picture's top; a selected table too: that table moves beside the picture and takes the room (columns in ratio)
+  function tableBeside(pkg) {
+    const doc = UR.parseXml(pkg.files.slide), W = pkg.slideW, M = UR.M;
+    const items = topItems(doc).map(el => ({ el, c: core(el), n: cnvOf(core(el)), g: U.geomOf(el, pkg) })).filter(t => t.n && t.g);
+    const isSel = t => / #ursel$/.test(t.n.getAttribute('name') || '');
+    const isTbl = t => desc(t.el, 'a', 'tbl').length > 0;
+    const isPic = t => !isTbl(t) && (t.c.localName === 'pic' || (t.el.localName === 'grpSp' && desc(t.el, 'p', 'pic').length > 0));
+    const pics = items.filter(t => isSel(t) && isPic(t));
+    if (!pics.length) throw new Error('nopic');
+    const tbl = items.filter(t => isSel(t) && isTbl(t))[0];
+    const top = Math.min(...pics.map(o => o.g.y));
+    // the side with more room
+    const pl = Math.min(...pics.map(o => o.g.x)), pr = Math.max(...pics.map(o => o.g.x + o.g.w));
+    const onRight = (W - pr) >= pl;
+    const g = onRight ? { x: W - M - 2, w: 1 } : { x: M + 1, w: 1 };
+    const room = U.besideRoom(g, pics, W);
+    if (!room) throw new Error('noroom');
+    if (tbl) {
+      const gf = tbl.el.localName === 'graphicFrame' ? tbl.el : desc(tbl.el, 'p', 'graphicFrame')[0];
+      const xf = U.xfrmOf(gf), off = kid(xf, 'off', 'a'), ext = kid(xf, 'ext', 'a');
+      const grid = desc(gf, 'a', 'gridCol'), tot = grid.reduce((a, c) => a + (+c.getAttribute('w') || 0), 0) || 1;
+      let acc = 0;
+      grid.forEach((c, k) => { const w = k === grid.length - 1 ? room.w - acc : Math.round((+c.getAttribute('w') || 0) * room.w / tot); acc += w; c.setAttribute('w', String(w)); });
+      off.setAttribute('x', String(room.x)); off.setAttribute('y', String(Math.round(top))); ext.setAttribute('cx', String(room.w));
+      return { xml: UR.serialize(doc), count: 1, moved: 1 };
+    }
+    U.setNext(U.maxId(doc) + 1);
+    const rows = [['', '', ''], ['', '', ''], ['', '', ''], ['', '', '']];
+    const x = U.tableX(rows, room.w + 2 * M, { plain: true, name: 'UULA Table' })
+      .replace(/<a:off x="\d+" y="[^"]*"\/>/, '<a:off x="' + room.x + '" y="' + Math.round(top) + '"/>');
+    U.spTreeOf(doc).appendChild(U.frag(doc, x));
+    return { xml: UR.serialize(doc), count: 1, moved: 1 };
+  }
   // ---------- a button pressed with nothing selected: it inserts (Zaher 2026-12-21) ----------
   // «كالعادة له وظيفتان: التحويل إذا كان نص أو مربع محددًا، والإدراج إذا لم يكن شيء محددًا». The sample text of a new
   // box under the last object; the button's own conversion then styles it. null = the button needs a selection.
@@ -960,7 +995,7 @@ const USUB = (() => {
     aWords: ['المفردة: معناها\tالمفردة: معناها', 'المفردة: معناها\tالمفردة: معناها'],
     dModel: ['نموذج 1'], dQuestion: ['السؤال الأول']
   };
-  const NO_SAMPLE = ['oPics', 'cSpace', 'mDigitsAr', 'mDigitsEn', 'oCorrect', 'iHonor'];
+  const NO_SAMPLE = ['tBeside', 'oPics', 'cSpace', 'mDigitsAr', 'mDigitsEn', 'oCorrect', 'iHonor'];
   function sample(it) {
     if (!it || NO_SAMPLE.includes(it.id)) return null;
     if (SAMPLE[it.id]) return SAMPLE[it.id];
@@ -1197,6 +1232,8 @@ const USUB = (() => {
     tip: ['● «المفردة: معناها» ← جدول تحت البيت: مفردتان في الصف، المفردة عريضة، رمادي وأبيض بالتناوب · ص103', '● «word: meaning» → the table under the verse: two a row, the word bold, grey and white rows · p.103'] };
   const TQUESTION = { id: 'tQuestion', ar: 'سؤال بجداول', en: 'Table question', sign: 'Q', tableQ: true,
     tip: ['● السؤال وجداوله ← جدولان فأكثر: نص السؤال أحمر عريض بلا Q وسطر بين الجداول · جدول واحد: Q · ص80', '● the question and its tables → 2+ tables: red bold text, no Q, one row apart · one table: Q · p.80'] };
+  const TBESIDE = { id: 'tBeside', ar: 'جدول بجانب صورة', en: 'Table by picture', sign: '▥', tableBeside: true,
+    tip: ['● صورة ← ＋ جدول بجانبها يملأ المكان حتى الصورة · ● صورة وجدول ← الجدول بجانبها · ص73، ص76', '● a picture → ＋ a table beside it, filling the room up to it · ● picture + table → the table beside it · p.73, p.76'] };
   const UNUSED = { id: 'tUnused', ar: 'خلايا غير مستخدمة', en: 'Unused cells', sign: '▨', table: 'unused',
     tip: ['● جدول ← الخلايا الفارغة في طرفي آخر صف بنقش مائل · ص77', '● a table → the empty cells at the ends of its last row get the diagonal pattern · p.77'] };
   const PICS = [
@@ -1223,6 +1260,6 @@ const USUB = (() => {
   const rangeOk = op => op && !op.tag && !op.only && !op.digits && !op.marks && !op.space && !op.lnSpc && !op.algn && op.rtl == null && ['color', 'b', 'i', 'font', 'sz'].some(k => op[k] != null);
 
 
-  return { LIST, ITEMS, GENERAL, SECTION, PICS, DOCS, item, sample, symbols, insertAt, wrapRange, honorRange, hasHonorific: t => HONOR().test(t || ''), pics, unusedCells, tableQuestion, wordsTable, ksaAnswers, zubda, apply, addLine, options, picOptions, followUp, poemCols, rangeOk, HARAKAT, latinPieces, toAr, toEn };
+  return { LIST, ITEMS, GENERAL, SECTION, PICS, DOCS, item, sample, symbols, insertAt, wrapRange, honorRange, hasHonorific: t => HONOR().test(t || ''), pics, unusedCells, tableQuestion, tableBeside, wordsTable, ksaAnswers, zubda, apply, addLine, options, picOptions, followUp, poemCols, rangeOk, HARAKAT, latinPieces, toAr, toEn };
 })();
 if (typeof module !== 'undefined') module.exports = USUB;

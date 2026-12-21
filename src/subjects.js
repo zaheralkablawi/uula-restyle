@@ -118,7 +118,7 @@ const USUB = (() => {
 
   // any button by its id: the subject cards, the sections and the «موضوعي» row
   function item(id) {
-    const all = [].concat(SECTION, GENERAL, [BLANK, UNUSED, TQUESTION, TBESIDE, WORDS], PICS, DOCS);
+    const all = [].concat(SECTION, GENERAL, [BLANK, UNUSED, TQUESTION, TBESIDE, TSIZE, ...TROWS, WORDS], PICS, DOCS);
     for (const v of Object.values(ITEMS)) (Array.isArray(v) ? [v] : v.rows.map(r => r.items)).forEach(a => all.push(...a));
     return all.find(it => it.id === id) || null;
   }
@@ -953,7 +953,7 @@ const USUB = (() => {
     const items = topItems(doc).map(el => ({ el, c: core(el), n: cnvOf(core(el)), g: U.geomOf(el, pkg) })).filter(t => t.n && t.g);
     const isSel = t => / #ursel$/.test(t.n.getAttribute('name') || '');
     const isTbl = t => desc(t.el, 'a', 'tbl').length > 0;
-    const isPic = t => !isTbl(t) && (t.c.localName === 'pic' || (t.el.localName === 'grpSp' && desc(t.el, 'p', 'pic').length > 0));
+    const isPic = t => UR.picLike(t.el, t.c);
     const pics = items.filter(t => isSel(t) && isPic(t));
     if (!pics.length) throw new Error('nopic');
     const tbl = items.filter(t => isSel(t) && isTbl(t))[0];
@@ -996,7 +996,7 @@ const USUB = (() => {
     aWords: ['المفردة: معناها\tالمفردة: معناها', 'المفردة: معناها\tالمفردة: معناها'],
     dModel: ['نموذج 1'], dQuestion: ['السؤال الأول']
   };
-  const NO_SAMPLE = ['tBeside', 'oPics', 'cSpace', 'mDigitsAr', 'mDigitsEn', 'oCorrect', 'iHonor'];
+  const NO_SAMPLE = ['tBeside', 'tSize', 'tRow0', 'tRow1', 'tRow2', 'oPics', 'cSpace', 'mDigitsAr', 'mDigitsEn', 'oCorrect', 'iHonor'];
   function sample(it) {
     if (!it || NO_SAMPLE.includes(it.id)) return null;
     if (SAMPLE[it.id]) return SAMPLE[it.id];
@@ -1235,6 +1235,11 @@ const USUB = (() => {
     tip: ['● السؤال وجداوله ← جدولان فأكثر: نص السؤال أحمر عريض بلا Q وسطر بين الجداول · جدول واحد: Q · ص80', '● the question and its tables → 2+ tables: red bold text, no Q, one row apart · one table: Q · p.80'] };
   const TBESIDE = { id: 'tBeside', ar: 'جدول بجانب صورة', en: 'Table by picture', sign: '▥', tableBeside: true,
     tip: ['● صورة ← ＋ جدول بجانبها يملأ المكان حتى الصورة · ● صورة وجدول ← الجدول بجانبها · ص73، ص76', '● a picture → ＋ a table beside it, filling the room up to it · ● picture + table → the table beside it · p.73, p.76'] };
+  // p.73–75 (Zaher 2026-12-21: «مقاسات محددة لازم ألتزم فيها»): the guide's sizes back on a table edited by hand
+  const TSIZE = { id: 'tSize', ar: 'ضبط المقاسات', en: 'Guide sizes', sign: '⇔', tableSizes: true,
+    tip: ['● جدول ← عرض 16.51 سم (14.75 بجانب QR، وحتى الصورة بجانبها) وصفوف 0.71/1.20/1.65 · ○ كل جداول الشريحة · ص73–75', '● a table → 16.51 cm wide (14.75 by a QR, up to a picture beside it), rows 0.71/1.20/1.65 · ○ every table of the slide · p.73–75'] };
+  const TROWS = ['0.71', '1.20', '1.65'].map((v, k) => ({ id: 'tRow' + k, ar: 'صف ' + v, en: 'Row ' + v, sign: v, rowH: k,
+    tip: ['● خلايا أو مؤشر في خلية ← صفوفها بارتفاع ' + v + ' سم (' + ['سطر', 'سطران', 'ثلاثة أسطر'][k] + ') · ● جدول ← كل صفوفه · ص73', '● cells or a caret in a cell → their rows ' + v + ' cm (' + (k + 1) + ' line' + (k ? 's' : '') + ') · ● a table → all its rows · p.73'] }));
   const UNUSED = { id: 'tUnused', ar: 'خلايا غير مستخدمة', en: 'Unused cells', sign: '▨', table: 'unused',
     tip: ['● جدول ← الخلايا الفارغة في طرفي آخر صف بنقش مائل · ص77', '● a table → the empty cells at the ends of its last row get the diagonal pattern · p.77'] };
   const PICS = [

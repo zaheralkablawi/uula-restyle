@@ -837,6 +837,119 @@ function tableRowH(tr, colW) {
   const H = SG.table.rowH;
   return Math.round(lines <= 3 ? H[lines - 1] : H[2] + (lines - 3) * (H[2] - H[1]));
 }
+// SG 4.4 p.73: the row heights of a table (0.71 / 1.20 / 1.65 cm for 1 / 2 / 3 lines), the rows of two lines or more
+// taking the difference to the nearest gridline so the table ends on one
+function tableRowsH(rows, colW) {
+  const hs = rows.map(tr => tableRowH(tr, colW));
+  if (SG.table.snapToGrid) {
+    const one = SG.table.rowH[0], multi = hs.map((h, k) => h > one ? k : -1).filter(k => k >= 0);
+    if (multi.length) {
+      const tot = hs.reduce((a, b) => a + b, 0);
+      let d = Math.round(tot / G) * G - tot;
+      for (let j = multi.length - 1; j >= 0 && d; j--) { const k = multi[j], nh = Math.max(one + 1, hs[k] + d); d -= nh - hs[k]; hs[k] = nh; }
+    }
+  }
+  return hs;
+}
+// «مقاسات الجدول» (SG 4.4 p.73–76, Zaher 2026-12-21: «مقاسات ثابتة لازم ألتزم فيها»): the selected tables (none
+// selected: every table of the slide) back to the guide's sizes, text and colours untouched. Width: the content width
+// 16.51 cm; beside a QR 14.75 cm; beside pictures up to them (p.76); beside a text its width stays. Rows: 0.71 / 1.20 /
+// 1.65 cm by their lines, ending on a gridline; the cells' top and bottom margins 0 and single spacing (p.75: else
+// PowerPoint refuses 0.71). What is under a table keeps its distance to the table's bottom.
+function tableSizes(pkg) {
+  const doc = parseXml(pkg.files.slide), W = pkg.slideW;
+  const items = topItems(doc).map(el => { const c = core(el), n = cnvOf(c); return { el, c, n, name: n ? n.getAttribute('name') || '' : '', g: geomOf(el, pkg), tbl: desc(el, 'a', 'tbl')[0] || null }; }).filter(t => t.n && t.g);
+  const fixed = t => /^UULA (Footer|Watermark)|^CustomPageNumber_/.test(t.name) || t.g.y >= pkg.slideH - SG.grid.footer;
+  const sel = items.filter(t => / #ursel$/.test(t.name));
+  let tbls = (sel.length ? sel : items).filter(t => t.tbl && t.el.localName === 'graphicFrame');
+  if (sel.length && !tbls.length) throw new Error('notable');
+  const isPic = o => picLike(o.el, o.c);
+  const isQR = o => isPic(o) && (/QR/i.test(o.name) || (o.g.w < 2 * CM && Math.abs(o.g.w / o.g.h - 0.86) < 0.2));
+  let count = 0;
+  for (const t of tbls.sort((a, b) => a.g.y - b.g.y)) {
+    const beside = items.filter(o => o !== t && !fixed(o) && o.g.w > 0 && o.g.h > 0 && !(o.c.localName === 'cxnSp')
+      && Math.min(o.g.y + o.g.h, t.g.y + t.g.h) - Math.max(o.g.y, t.g.y) > Math.min(o.g.h, t.g.h) * 0.3
+      && (o.g.x + o.g.w <= t.g.x + 2 * PT || o.g.x >= t.g.x + t.g.w - 2 * PT));
+    let x = t.g.x, w = t.g.w;
+    if (!beside.length) { x = M; w = W - 2 * M; }
+    else if (beside.every(isQR)) {
+      const qL = beside.every(o => o.g.x + o.g.w / 2 < W / 2);
+      w = SG.table.widthBesideQR; x = qL ? W - M - w : M;
+    } else if (beside.every(isPic)) { const r = besideRoom(t.g, beside, W); if (r) { x = r.x; w = r.w; } }
+    const tbl = t.tbl, grid = kids(kid(tbl, 'tblGrid', 'a'), 'gridCol', 'a');
+    const tot = grid.reduce((a, c) => a + (+c.getAttribute('w') || 0), 0) || 1;
+    const rows = kids(tbl, 'tr', 'a');
+    // pictures or grouped shapes lying in a cell (their centre inside the table, Zaher 2026-12-21: «الصورة داخل
+    // الجدول»): their cell by the old sizes; their row at least as high as the picture and a row of the guide, and the
+    // picture centred in its cell again after the new sizes
+    const rtlT = (kid(tbl, 'tblPr', 'a') || { getAttribute: () => '' }).getAttribute('rtl') === '1';
+    const cellOf = (cw, rh, x0, y0, W0, px, py) => {
+      let c = -1, r = -1, a = 0;
+      for (let k = 0; k < cw.length; k++) { const l = rtlT ? x0 + W0 - a - cw[k] : x0 + a; if (px >= l && px <= l + cw[k]) c = k; a += cw[k]; }
+      a = y0; for (let k = 0; k < rh.length; k++) { if (py >= a && py <= a + rh[k]) r = k; a += rh[k]; }
+      return { r, c };
+    };
+    const oldCw = grid.map(c => (+c.getAttribute('w') || 0) * t.g.w / tot), oldRh0 = rows.map(tr => +tr.getAttribute('h') || 0);
+    const oldSum = oldRh0.reduce((a, b) => a + b, 0) || 1, oldRh = oldRh0.map(h => h * t.g.h / oldSum);
+    const inside = items.filter(o => o !== t && !o.tbl && !fixed(o) && picLike(o.el, o.c)
+      && o.g.x + o.g.w / 2 > t.g.x && o.g.x + o.g.w / 2 < t.g.x + t.g.w && o.g.y + o.g.h / 2 > t.g.y && o.g.y + o.g.h / 2 < t.g.y + t.g.h)
+      .map(o => Object.assign(o, { cell: cellOf(oldCw, oldRh, t.g.x, t.g.y, t.g.w, o.g.x + o.g.w / 2, o.g.y + o.g.h / 2) })).filter(o => o.cell.r >= 0 && o.cell.c >= 0);
+    let acc = 0;
+    grid.forEach((c, k) => { const v = k === grid.length - 1 ? Math.round(w) - acc : Math.round((+c.getAttribute('w') || 0) * w / tot); acc += v; c.setAttribute('w', String(v)); });
+    for (const tc of desc(tbl, 'a', 'tc')) {
+      let pr = kid(tc, 'tcPr', 'a'); if (!pr) { pr = mk(doc, 'a', 'tcPr'); tc.appendChild(pr); }
+      pr.setAttribute('marT', '0'); pr.setAttribute('marB', '0');
+      for (const pp of desc(tc, 'a', 'p')) {
+        let pPr = kid(pp, 'pPr', 'a'); if (!pPr) { pPr = mk(doc, 'a', 'pPr'); pp.insertBefore(pPr, pp.firstChild); }
+        removeKids(pPr, ['lnSpc', 'spcBef', 'spcAft']);
+        const first = pPr.firstChild;   // lnSpc, spcBef, spcAft come first in a:pPr
+        for (const x of ['<a:lnSpc><a:spcPct val="' + SG.table.lnSpc + '"/></a:lnSpc>', '<a:spcBef><a:spcPts val="0"/></a:spcBef>', '<a:spcAft><a:spcPts val="0"/></a:spcAft>']) pPr.insertBefore(frag(doc, x), first);
+      }
+    }
+    const hs = tableRowsH(rows, grid.map(c => +c.getAttribute('w') || 0));
+    for (const o of inside) { const need = Math.ceil((o.g.h + G) / G) * G; if (hs[o.cell.r] < need) hs[o.cell.r] = need; }
+    rows.forEach((tr, k) => tr.setAttribute('h', String(hs[k])));
+    const newCw = grid.map(c => +c.getAttribute('w') || 0);
+    for (const o of inside) {
+      let a = 0; for (let k = 0; k < o.cell.c; k++) a += newCw[k];
+      const cl = rtlT ? x + w - a - newCw[o.cell.c] : x + a;
+      let b = t.g.y; for (let k = 0; k < o.cell.r; k++) b += hs[k];
+      const off = kid(xfrmOf(o.c), 'off', 'a');
+      if (off) { o.g.x = Math.round(cl + (newCw[o.cell.c] - o.g.w) / 2); o.g.y = Math.round(b + (hs[o.cell.r] - o.g.h) / 2); off.setAttribute('x', String(o.g.x)); off.setAttribute('y', String(o.g.y)); }
+      o.moved = true;
+    }
+    const H = hs.reduce((a, b) => a + b, 0), bottom0 = t.g.y + t.g.h, d = Math.round(t.g.y + H - bottom0);
+    setGeom(t.el, { x, w, h: H });
+    if (d) for (const o of items) {
+      if (o === t || o.moved || fixed(o) || o.g.y < bottom0 - 2 * PT) continue;
+      const off = kid(xfrmOf(o.c), 'off', 'a'); if (off) { o.g.y += d; off.setAttribute('y', String(Math.round(o.g.y))); }
+    }
+    t.g = Object.assign({}, t.g, { x, w, h: H }); count++;
+  }
+  return { xml: serialize(doc), count, all: !sel.length };
+}
+// «ارتفاع الصف» (SG 4.4 p.73): the rows of the selected cells (or every row of the selected tables) take the chosen
+// height (0, 1, 2 → 0.71 / 1.20 / 1.65 cm); the cells' top and bottom margins 0 so PowerPoint accepts it (p.75)
+function rowHeights(pkg, k, cells) {
+  const doc = parseXml(pkg.files.slide), h = SG.table.rowH[k];
+  const frames = topItems(doc).filter(el => el.localName === 'graphicFrame' && desc(el, 'a', 'tbl')[0] && / #ursel$/.test((cnvOf(core(el)) || { getAttribute: () => '' }).getAttribute('name') || ''));
+  const rows = new Set();
+  if (cells && cells.length) {
+    const all = [...doc.getElementsByTagNameNS(NS.p, 'graphicFrame')].filter(el => desc(el, 'a', 'tbl')[0]);
+    const idOf = el => (desc(el, 'p', 'cNvPr')[0] || { getAttribute: () => '' }).getAttribute('id');
+    for (const c of cells) { const el = all.find(f => idOf(f) === String(c.frame)); const tr = el && kids(desc(el, 'a', 'tbl')[0], 'tr', 'a')[c.r]; if (tr) { rows.add(tr); frames.includes(el) || frames.push(el); } }
+  } else for (const el of frames) kids(desc(el, 'a', 'tbl')[0], 'tr', 'a').forEach(tr => rows.add(tr));
+  if (!rows.size) throw new Error('notable');
+  for (const tr of rows) {
+    tr.setAttribute('h', String(Math.round(h)));
+    for (const tc of kids(tr, 'tc', 'a')) { let pr = kid(tc, 'tcPr', 'a'); if (!pr) { pr = mk(doc, 'a', 'tcPr'); tc.appendChild(pr); } pr.setAttribute('marT', '0'); pr.setAttribute('marB', '0'); }
+  }
+  for (const el of frames) {
+    const sum = kids(desc(el, 'a', 'tbl')[0], 'tr', 'a').reduce((a, tr) => a + (+tr.getAttribute('h') || 0), 0);
+    const ext = kid(xfrmOf(el), 'ext', 'a'); if (ext) ext.setAttribute('cy', String(sum));
+  }
+  return { xml: serialize(doc), count: rows.size };
+}
 function tableCellBlue(tc, ctx) {
   const fills = desc(tc, 'a', 'rPr').map(r => colorOf(kid(r, 'solidFill', 'a'), ctx)).filter(Boolean);
   return fills.length > 0 && fills.every(h => isBlue(rgb(h)));
@@ -874,17 +987,7 @@ function styleTable(it, ctx, W) {
   const mainIdx = AR.test(textOf(tbl)) !== tblRtl ? nCol - 1 : 0;
   // SG 4.4 p.73: a row is 0.71 cm for one line, 1.20 for two, 1.65 for three (more: 0.45 cm a line)
   const colW = grid.map(g => +g.getAttribute('w') || 0);
-  const hs = rows.map(tr => tableRowH(tr, colW));
-  // SG 4.4 p.73: «يبدأ وينتهي عند أحد خطوط الشبكة»: the rows of two lines or more take up the difference to the
-  // nearest gridline (from the last one up); the one-line rows keep 0.71 cm
-  if (SG.table.snapToGrid) {
-    const one = SG.table.rowH[0], multi = hs.map((h, k) => h > one ? k : -1).filter(k => k >= 0);
-    if (multi.length) {
-      const tot = hs.reduce((a, b) => a + b, 0);
-      let d = Math.round(tot / G) * G - tot;
-      for (let j = multi.length - 1; j >= 0 && d; j--) { const k = multi[j], nh = Math.max(one + 1, hs[k] + d); d -= nh - hs[k]; hs[k] = nh; }
-    }
-  }
+  const hs = tableRowsH(rows, colW);   // p.73, ending on a gridline
   rows.forEach((tr, ri) => {
     tr.setAttribute('h', String(hs[ri]));
     kids(tr, 'tc', 'a').forEach((tc, ci) => {
@@ -1083,6 +1186,19 @@ function besideRoom(g, pics, W) {
   const x0 = left.length ? Math.max(...left.map(o => o.g.x + o.g.w)) + gap : M;
   const x1 = right.length ? Math.min(...right.map(o => o.g.x)) - gap : W - M;
   return x1 - x0 >= SG.table.minBeside * (W - 2 * M) ? { x: Math.round(x0), w: Math.round(x1 - x0) } : null;
+}
+// the selection is only pictures or grouped / drawn shapes (no text, no table): the room beside them for a table
+// (Zaher 2026-12-21: «تجميع أشكال هندسية… يتم التعامل مع الشكل المجمع كأنه صورة»); null when the selection is
+// something else, { none: true } when no room is left
+const picLike = (el, c) => !desc(el, 'a', 'tbl').length && (c.localName === 'pic' || el.localName === 'grpSp' || c.localName === 'cxnSp' || (c.localName === 'sp' && !textOf(c).trim()));
+function picRoom(pkg) {
+  const doc = parseXml(pkg.files.slide), W = pkg.slideW;
+  const sel = topItems(doc).map(el => ({ el, c: core(el), n: cnvOf(core(el)), g: geomOf(el, pkg) })).filter(t => t.n && t.g && / #ursel$/.test(t.n.getAttribute('name') || ''));
+  if (!sel.length || !sel.every(t => picLike(t.el, t.c))) return null;
+  const pl = Math.min(...sel.map(o => o.g.x)), pr = Math.max(...sel.map(o => o.g.x + o.g.w));
+  const g = (W - pr) >= pl ? { x: W - M - 2, w: 1 } : { x: M + 1, w: 1 };
+  const room = besideRoom(g, sel, W);
+  return room ? Object.assign(room, { top: Math.round(Math.min(...sel.map(o => o.g.y))) }) : { none: true };
 }
 function tableX(rows, W, o) {
   o = o || {};
@@ -2784,6 +2900,7 @@ return {
   questionFlags, spaceFlags,
   NS, PT, ROW, M, FOOT, C, STY, BOX, openPackage, buildPackage, parseXml, serialize, restyle, layout, applyLayout, splitParts, splitPoint, markNames, MARK, applyRole, wrapBox, gridOver, flipChoices, arrangeChoices, qrLink, fillCorrect, WRAP, reflow, spacing, align, findSolutions, hideSolutions, showSolutions, hasSolutions, TEXT_ROLES, BOX_ROLES, G, Y0, snapUp, snapX,
   // used by the templates module
+  tableSizes, rowHeights, picRoom, picLike,
   util: { besideRoom, pX, txX, boxX, gradBoxX, practiceSepX, picX, pillX, pillW, lineX, tableX, otherFormX, otherFormRight, cancelledX, cancelledIcon, cancelledBounds, makeRels, frag, topItems, core, cnvOf, maxId, spTreeOf, kid, kids, desc, xfrmOf, geomOf, setNext: n => { NEXT = n; }, snapUp, yearText, pageNumX, estimateText, iconW, iconH }
 };
 })();

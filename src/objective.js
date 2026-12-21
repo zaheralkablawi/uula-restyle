@@ -242,11 +242,33 @@ function instrX(kind, W, y, ar) {
 // ---------- new tables (nothing selected) ----------
 // placeholders as the booklet; numbers continue the slide's (or the previous slide's) last number
 function insert(pkg, kind, o) {
+  // o.box (Zaher 2026-12-21: «أحدد الصورة وأدرج الجدول»): beside a selected picture or grouped shape: the table is
+  // drawn for the room's width, then moved there, its top on the picture's top (SG 4.4 p.73, p.76)
+  if (o.box) {
+    const b = o.box, d0 = UR.parseXml(pkg.files.slide), base = U.maxId(d0) + 700;
+    // the selected pictures out while the table is made (nothing pushes them), back in after it
+    const picEls = U.topItems(d0).filter(el => / #ursel$/.test((U.cnvOf(U.core(el)) || { getAttribute: () => '' }).getAttribute('name') || ''));
+    picEls.forEach(el => el.parentNode.removeChild(el));
+    const sub = Object.assign({}, pkg, { files: Object.assign({}, pkg.files, { slide: UR.serialize(d0) }), slideW: b.w + 2 * UR.M, boxTop: b.top });
+    const r = insert(sub, kind, Object.assign({}, o, { box: null }));
+    const doc2 = UR.parseXml(r.xml), dx = Math.round(b.x - UR.M);
+    const tree2 = U.spTreeOf(doc2);
+    for (const el of picEls) {
+      const c = doc2.importNode(el, true), n = U.cnvOf(U.core(c));
+      if (n) n.setAttribute('name', (n.getAttribute('name') || '').replace(/ #ursel$/, ''));
+      tree2.appendChild(c);
+    }
+    for (const el of U.topItems(doc2)) {
+      const n = U.cnvOf(U.core(el)); if (!n || +n.getAttribute('id') < base) continue;
+      for (const xf of [U.xfrmOf(U.core(el))].filter(Boolean)) { const off = U.kid(xf, 'off', 'a'); if (off) off.setAttribute('x', String(+off.getAttribute('x') + dx)); }
+    }
+    return Object.assign(r, { xml: UR.serialize(doc2) });
+  }
   const W = pkg.slideW, doc = UR.parseXml(pkg.files.slide);
   NID = U.maxId(doc) + 700;
   const { rtl, ar } = lookOf(pkg.files.slide + (o.prevXml || ''), o);
   let n0 = lastNum(pkg.files.slide) || o.prevNum || 0;
-  const ft = URT.freeTop(pkg, 1, false);
+  const ft = pkg.boxTop != null ? { top: pkg.boxTop, empty: true } : URT.freeTop(pkg, 1, false);
   const top0 = ft.empty ? ft.top : U.snapUp(ft.top);
   // the instruction line once per slide (not when the slide already has one)
   const allT = [...pkg.files.slide.matchAll(/<a:t[^>]*>([^<]*)<\/a:t>/g)].map(m => m[1]).join('');

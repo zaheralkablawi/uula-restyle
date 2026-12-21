@@ -1400,6 +1400,119 @@ function tableRowH(tr, colW) {
   const H = SG.table.rowH;
   return Math.round(lines <= 3 ? H[lines - 1] : H[2] + (lines - 3) * (H[2] - H[1]));
 }
+// SG 4.4 p.73: the row heights of a table (0.71 / 1.20 / 1.65 cm for 1 / 2 / 3 lines), the rows of two lines or more
+// taking the difference to the nearest gridline so the table ends on one
+function tableRowsH(rows, colW) {
+  const hs = rows.map(tr => tableRowH(tr, colW));
+  if (SG.table.snapToGrid) {
+    const one = SG.table.rowH[0], multi = hs.map((h, k) => h > one ? k : -1).filter(k => k >= 0);
+    if (multi.length) {
+      const tot = hs.reduce((a, b) => a + b, 0);
+      let d = Math.round(tot / G) * G - tot;
+      for (let j = multi.length - 1; j >= 0 && d; j--) { const k = multi[j], nh = Math.max(one + 1, hs[k] + d); d -= nh - hs[k]; hs[k] = nh; }
+    }
+  }
+  return hs;
+}
+// «مقاسات الجدول» (SG 4.4 p.73–76, Zaher 2026-12-21: «مقاسات ثابتة لازم ألتزم فيها»): the selected tables (none
+// selected: every table of the slide) back to the guide's sizes, text and colours untouched. Width: the content width
+// 16.51 cm; beside a QR 14.75 cm; beside pictures up to them (p.76); beside a text its width stays. Rows: 0.71 / 1.20 /
+// 1.65 cm by their lines, ending on a gridline; the cells' top and bottom margins 0 and single spacing (p.75: else
+// PowerPoint refuses 0.71). What is under a table keeps its distance to the table's bottom.
+function tableSizes(pkg) {
+  const doc = parseXml(pkg.files.slide), W = pkg.slideW;
+  const items = topItems(doc).map(el => { const c = core(el), n = cnvOf(c); return { el, c, n, name: n ? n.getAttribute('name') || '' : '', g: geomOf(el, pkg), tbl: desc(el, 'a', 'tbl')[0] || null }; }).filter(t => t.n && t.g);
+  const fixed = t => /^UULA (Footer|Watermark)|^CustomPageNumber_/.test(t.name) || t.g.y >= pkg.slideH - SG.grid.footer;
+  const sel = items.filter(t => / #ursel$/.test(t.name));
+  let tbls = (sel.length ? sel : items).filter(t => t.tbl && t.el.localName === 'graphicFrame');
+  if (sel.length && !tbls.length) throw new Error('notable');
+  const isPic = o => picLike(o.el, o.c);
+  const isQR = o => isPic(o) && (/QR/i.test(o.name) || (o.g.w < 2 * CM && Math.abs(o.g.w / o.g.h - 0.86) < 0.2));
+  let count = 0;
+  for (const t of tbls.sort((a, b) => a.g.y - b.g.y)) {
+    const beside = items.filter(o => o !== t && !fixed(o) && o.g.w > 0 && o.g.h > 0 && !(o.c.localName === 'cxnSp')
+      && Math.min(o.g.y + o.g.h, t.g.y + t.g.h) - Math.max(o.g.y, t.g.y) > Math.min(o.g.h, t.g.h) * 0.3
+      && (o.g.x + o.g.w <= t.g.x + 2 * PT || o.g.x >= t.g.x + t.g.w - 2 * PT));
+    let x = t.g.x, w = t.g.w;
+    if (!beside.length) { x = M; w = W - 2 * M; }
+    else if (beside.every(isQR)) {
+      const qL = beside.every(o => o.g.x + o.g.w / 2 < W / 2);
+      w = SG.table.widthBesideQR; x = qL ? W - M - w : M;
+    } else if (beside.every(isPic)) { const r = besideRoom(t.g, beside, W); if (r) { x = r.x; w = r.w; } }
+    const tbl = t.tbl, grid = kids(kid(tbl, 'tblGrid', 'a'), 'gridCol', 'a');
+    const tot = grid.reduce((a, c) => a + (+c.getAttribute('w') || 0), 0) || 1;
+    const rows = kids(tbl, 'tr', 'a');
+    // pictures or grouped shapes lying in a cell (their centre inside the table, Zaher 2026-12-21: «الصورة داخل
+    // الجدول»): their cell by the old sizes; their row at least as high as the picture and a row of the guide, and the
+    // picture centred in its cell again after the new sizes
+    const rtlT = (kid(tbl, 'tblPr', 'a') || { getAttribute: () => '' }).getAttribute('rtl') === '1';
+    const cellOf = (cw, rh, x0, y0, W0, px, py) => {
+      let c = -1, r = -1, a = 0;
+      for (let k = 0; k < cw.length; k++) { const l = rtlT ? x0 + W0 - a - cw[k] : x0 + a; if (px >= l && px <= l + cw[k]) c = k; a += cw[k]; }
+      a = y0; for (let k = 0; k < rh.length; k++) { if (py >= a && py <= a + rh[k]) r = k; a += rh[k]; }
+      return { r, c };
+    };
+    const oldCw = grid.map(c => (+c.getAttribute('w') || 0) * t.g.w / tot), oldRh0 = rows.map(tr => +tr.getAttribute('h') || 0);
+    const oldSum = oldRh0.reduce((a, b) => a + b, 0) || 1, oldRh = oldRh0.map(h => h * t.g.h / oldSum);
+    const inside = items.filter(o => o !== t && !o.tbl && !fixed(o) && picLike(o.el, o.c)
+      && o.g.x + o.g.w / 2 > t.g.x && o.g.x + o.g.w / 2 < t.g.x + t.g.w && o.g.y + o.g.h / 2 > t.g.y && o.g.y + o.g.h / 2 < t.g.y + t.g.h)
+      .map(o => Object.assign(o, { cell: cellOf(oldCw, oldRh, t.g.x, t.g.y, t.g.w, o.g.x + o.g.w / 2, o.g.y + o.g.h / 2) })).filter(o => o.cell.r >= 0 && o.cell.c >= 0);
+    let acc = 0;
+    grid.forEach((c, k) => { const v = k === grid.length - 1 ? Math.round(w) - acc : Math.round((+c.getAttribute('w') || 0) * w / tot); acc += v; c.setAttribute('w', String(v)); });
+    for (const tc of desc(tbl, 'a', 'tc')) {
+      let pr = kid(tc, 'tcPr', 'a'); if (!pr) { pr = mk(doc, 'a', 'tcPr'); tc.appendChild(pr); }
+      pr.setAttribute('marT', '0'); pr.setAttribute('marB', '0');
+      for (const pp of desc(tc, 'a', 'p')) {
+        let pPr = kid(pp, 'pPr', 'a'); if (!pPr) { pPr = mk(doc, 'a', 'pPr'); pp.insertBefore(pPr, pp.firstChild); }
+        removeKids(pPr, ['lnSpc', 'spcBef', 'spcAft']);
+        const first = pPr.firstChild;   // lnSpc, spcBef, spcAft come first in a:pPr
+        for (const x of ['<a:lnSpc><a:spcPct val="' + SG.table.lnSpc + '"/></a:lnSpc>', '<a:spcBef><a:spcPts val="0"/></a:spcBef>', '<a:spcAft><a:spcPts val="0"/></a:spcAft>']) pPr.insertBefore(frag(doc, x), first);
+      }
+    }
+    const hs = tableRowsH(rows, grid.map(c => +c.getAttribute('w') || 0));
+    for (const o of inside) { const need = Math.ceil((o.g.h + G) / G) * G; if (hs[o.cell.r] < need) hs[o.cell.r] = need; }
+    rows.forEach((tr, k) => tr.setAttribute('h', String(hs[k])));
+    const newCw = grid.map(c => +c.getAttribute('w') || 0);
+    for (const o of inside) {
+      let a = 0; for (let k = 0; k < o.cell.c; k++) a += newCw[k];
+      const cl = rtlT ? x + w - a - newCw[o.cell.c] : x + a;
+      let b = t.g.y; for (let k = 0; k < o.cell.r; k++) b += hs[k];
+      const off = kid(xfrmOf(o.c), 'off', 'a');
+      if (off) { o.g.x = Math.round(cl + (newCw[o.cell.c] - o.g.w) / 2); o.g.y = Math.round(b + (hs[o.cell.r] - o.g.h) / 2); off.setAttribute('x', String(o.g.x)); off.setAttribute('y', String(o.g.y)); }
+      o.moved = true;
+    }
+    const H = hs.reduce((a, b) => a + b, 0), bottom0 = t.g.y + t.g.h, d = Math.round(t.g.y + H - bottom0);
+    setGeom(t.el, { x, w, h: H });
+    if (d) for (const o of items) {
+      if (o === t || o.moved || fixed(o) || o.g.y < bottom0 - 2 * PT) continue;
+      const off = kid(xfrmOf(o.c), 'off', 'a'); if (off) { o.g.y += d; off.setAttribute('y', String(Math.round(o.g.y))); }
+    }
+    t.g = Object.assign({}, t.g, { x, w, h: H }); count++;
+  }
+  return { xml: serialize(doc), count, all: !sel.length };
+}
+// «ارتفاع الصف» (SG 4.4 p.73): the rows of the selected cells (or every row of the selected tables) take the chosen
+// height (0, 1, 2 → 0.71 / 1.20 / 1.65 cm); the cells' top and bottom margins 0 so PowerPoint accepts it (p.75)
+function rowHeights(pkg, k, cells) {
+  const doc = parseXml(pkg.files.slide), h = SG.table.rowH[k];
+  const frames = topItems(doc).filter(el => el.localName === 'graphicFrame' && desc(el, 'a', 'tbl')[0] && / #ursel$/.test((cnvOf(core(el)) || { getAttribute: () => '' }).getAttribute('name') || ''));
+  const rows = new Set();
+  if (cells && cells.length) {
+    const all = [...doc.getElementsByTagNameNS(NS.p, 'graphicFrame')].filter(el => desc(el, 'a', 'tbl')[0]);
+    const idOf = el => (desc(el, 'p', 'cNvPr')[0] || { getAttribute: () => '' }).getAttribute('id');
+    for (const c of cells) { const el = all.find(f => idOf(f) === String(c.frame)); const tr = el && kids(desc(el, 'a', 'tbl')[0], 'tr', 'a')[c.r]; if (tr) { rows.add(tr); frames.includes(el) || frames.push(el); } }
+  } else for (const el of frames) kids(desc(el, 'a', 'tbl')[0], 'tr', 'a').forEach(tr => rows.add(tr));
+  if (!rows.size) throw new Error('notable');
+  for (const tr of rows) {
+    tr.setAttribute('h', String(Math.round(h)));
+    for (const tc of kids(tr, 'tc', 'a')) { let pr = kid(tc, 'tcPr', 'a'); if (!pr) { pr = mk(doc, 'a', 'tcPr'); tc.appendChild(pr); } pr.setAttribute('marT', '0'); pr.setAttribute('marB', '0'); }
+  }
+  for (const el of frames) {
+    const sum = kids(desc(el, 'a', 'tbl')[0], 'tr', 'a').reduce((a, tr) => a + (+tr.getAttribute('h') || 0), 0);
+    const ext = kid(xfrmOf(el), 'ext', 'a'); if (ext) ext.setAttribute('cy', String(sum));
+  }
+  return { xml: serialize(doc), count: rows.size };
+}
 function tableCellBlue(tc, ctx) {
   const fills = desc(tc, 'a', 'rPr').map(r => colorOf(kid(r, 'solidFill', 'a'), ctx)).filter(Boolean);
   return fills.length > 0 && fills.every(h => isBlue(rgb(h)));
@@ -1437,17 +1550,7 @@ function styleTable(it, ctx, W) {
   const mainIdx = AR.test(textOf(tbl)) !== tblRtl ? nCol - 1 : 0;
   // SG 4.4 p.73: a row is 0.71 cm for one line, 1.20 for two, 1.65 for three (more: 0.45 cm a line)
   const colW = grid.map(g => +g.getAttribute('w') || 0);
-  const hs = rows.map(tr => tableRowH(tr, colW));
-  // SG 4.4 p.73: «يبدأ وينتهي عند أحد خطوط الشبكة»: the rows of two lines or more take up the difference to the
-  // nearest gridline (from the last one up); the one-line rows keep 0.71 cm
-  if (SG.table.snapToGrid) {
-    const one = SG.table.rowH[0], multi = hs.map((h, k) => h > one ? k : -1).filter(k => k >= 0);
-    if (multi.length) {
-      const tot = hs.reduce((a, b) => a + b, 0);
-      let d = Math.round(tot / G) * G - tot;
-      for (let j = multi.length - 1; j >= 0 && d; j--) { const k = multi[j], nh = Math.max(one + 1, hs[k] + d); d -= nh - hs[k]; hs[k] = nh; }
-    }
-  }
+  const hs = tableRowsH(rows, colW);   // p.73, ending on a gridline
   rows.forEach((tr, ri) => {
     tr.setAttribute('h', String(hs[ri]));
     kids(tr, 'tc', 'a').forEach((tc, ci) => {
@@ -1646,6 +1749,19 @@ function besideRoom(g, pics, W) {
   const x0 = left.length ? Math.max(...left.map(o => o.g.x + o.g.w)) + gap : M;
   const x1 = right.length ? Math.min(...right.map(o => o.g.x)) - gap : W - M;
   return x1 - x0 >= SG.table.minBeside * (W - 2 * M) ? { x: Math.round(x0), w: Math.round(x1 - x0) } : null;
+}
+// the selection is only pictures or grouped / drawn shapes (no text, no table): the room beside them for a table
+// (Zaher 2026-12-21: «تجميع أشكال هندسية… يتم التعامل مع الشكل المجمع كأنه صورة»); null when the selection is
+// something else, { none: true } when no room is left
+const picLike = (el, c) => !desc(el, 'a', 'tbl').length && (c.localName === 'pic' || el.localName === 'grpSp' || c.localName === 'cxnSp' || (c.localName === 'sp' && !textOf(c).trim()));
+function picRoom(pkg) {
+  const doc = parseXml(pkg.files.slide), W = pkg.slideW;
+  const sel = topItems(doc).map(el => ({ el, c: core(el), n: cnvOf(core(el)), g: geomOf(el, pkg) })).filter(t => t.n && t.g && / #ursel$/.test(t.n.getAttribute('name') || ''));
+  if (!sel.length || !sel.every(t => picLike(t.el, t.c))) return null;
+  const pl = Math.min(...sel.map(o => o.g.x)), pr = Math.max(...sel.map(o => o.g.x + o.g.w));
+  const g = (W - pr) >= pl ? { x: W - M - 2, w: 1 } : { x: M + 1, w: 1 };
+  const room = besideRoom(g, sel, W);
+  return room ? Object.assign(room, { top: Math.round(Math.min(...sel.map(o => o.g.y))) }) : { none: true };
 }
 function tableX(rows, W, o) {
   o = o || {};
@@ -3347,6 +3463,7 @@ return {
   questionFlags, spaceFlags,
   NS, PT, ROW, M, FOOT, C, STY, BOX, openPackage, buildPackage, parseXml, serialize, restyle, layout, applyLayout, splitParts, splitPoint, markNames, MARK, applyRole, wrapBox, gridOver, flipChoices, arrangeChoices, qrLink, fillCorrect, WRAP, reflow, spacing, align, findSolutions, hideSolutions, showSolutions, hasSolutions, TEXT_ROLES, BOX_ROLES, G, Y0, snapUp, snapX,
   // used by the templates module
+  tableSizes, rowHeights, picRoom, picLike,
   util: { besideRoom, pX, txX, boxX, gradBoxX, practiceSepX, picX, pillX, pillW, lineX, tableX, otherFormX, otherFormRight, cancelledX, cancelledIcon, cancelledBounds, makeRels, frag, topItems, core, cnvOf, maxId, spTreeOf, kid, kids, desc, xfrmOf, geomOf, setNext: n => { NEXT = n; }, snapUp, yearText, pageNumX, estimateText, iconW, iconH }
 };
 })();
@@ -3472,7 +3589,7 @@ const USUB = (() => {
 
   // any button by its id: the subject cards, the sections and the «موضوعي» row
   function item(id) {
-    const all = [].concat(SECTION, GENERAL, [BLANK, UNUSED, TQUESTION, TBESIDE, WORDS], PICS, DOCS);
+    const all = [].concat(SECTION, GENERAL, [BLANK, UNUSED, TQUESTION, TBESIDE, TSIZE, ...TROWS, WORDS], PICS, DOCS);
     for (const v of Object.values(ITEMS)) (Array.isArray(v) ? [v] : v.rows.map(r => r.items)).forEach(a => all.push(...a));
     return all.find(it => it.id === id) || null;
   }
@@ -4307,7 +4424,7 @@ const USUB = (() => {
     const items = topItems(doc).map(el => ({ el, c: core(el), n: cnvOf(core(el)), g: U.geomOf(el, pkg) })).filter(t => t.n && t.g);
     const isSel = t => / #ursel$/.test(t.n.getAttribute('name') || '');
     const isTbl = t => desc(t.el, 'a', 'tbl').length > 0;
-    const isPic = t => !isTbl(t) && (t.c.localName === 'pic' || (t.el.localName === 'grpSp' && desc(t.el, 'p', 'pic').length > 0));
+    const isPic = t => UR.picLike(t.el, t.c);
     const pics = items.filter(t => isSel(t) && isPic(t));
     if (!pics.length) throw new Error('nopic');
     const tbl = items.filter(t => isSel(t) && isTbl(t))[0];
@@ -4350,7 +4467,7 @@ const USUB = (() => {
     aWords: ['المفردة: معناها\tالمفردة: معناها', 'المفردة: معناها\tالمفردة: معناها'],
     dModel: ['نموذج 1'], dQuestion: ['السؤال الأول']
   };
-  const NO_SAMPLE = ['tBeside', 'oPics', 'cSpace', 'mDigitsAr', 'mDigitsEn', 'oCorrect', 'iHonor'];
+  const NO_SAMPLE = ['tBeside', 'tSize', 'tRow0', 'tRow1', 'tRow2', 'oPics', 'cSpace', 'mDigitsAr', 'mDigitsEn', 'oCorrect', 'iHonor'];
   function sample(it) {
     if (!it || NO_SAMPLE.includes(it.id)) return null;
     if (SAMPLE[it.id]) return SAMPLE[it.id];
@@ -4589,6 +4706,11 @@ const USUB = (() => {
     tip: ['● السؤال وجداوله ← جدولان فأكثر: نص السؤال أحمر عريض بلا Q وسطر بين الجداول · جدول واحد: Q · ص80', '● the question and its tables → 2+ tables: red bold text, no Q, one row apart · one table: Q · p.80'] };
   const TBESIDE = { id: 'tBeside', ar: 'جدول بجانب صورة', en: 'Table by picture', sign: '▥', tableBeside: true,
     tip: ['● صورة ← ＋ جدول بجانبها يملأ المكان حتى الصورة · ● صورة وجدول ← الجدول بجانبها · ص73، ص76', '● a picture → ＋ a table beside it, filling the room up to it · ● picture + table → the table beside it · p.73, p.76'] };
+  // p.73–75 (Zaher 2026-12-21: «مقاسات محددة لازم ألتزم فيها»): the guide's sizes back on a table edited by hand
+  const TSIZE = { id: 'tSize', ar: 'ضبط المقاسات', en: 'Guide sizes', sign: '⇔', tableSizes: true,
+    tip: ['● جدول ← عرض 16.51 سم (14.75 بجانب QR، وحتى الصورة بجانبها) وصفوف 0.71/1.20/1.65 · ○ كل جداول الشريحة · ص73–75', '● a table → 16.51 cm wide (14.75 by a QR, up to a picture beside it), rows 0.71/1.20/1.65 · ○ every table of the slide · p.73–75'] };
+  const TROWS = ['0.71', '1.20', '1.65'].map((v, k) => ({ id: 'tRow' + k, ar: 'صف ' + v, en: 'Row ' + v, sign: v, rowH: k,
+    tip: ['● خلايا أو مؤشر في خلية ← صفوفها بارتفاع ' + v + ' سم (' + ['سطر', 'سطران', 'ثلاثة أسطر'][k] + ') · ● جدول ← كل صفوفه · ص73', '● cells or a caret in a cell → their rows ' + v + ' cm (' + (k + 1) + ' line' + (k ? 's' : '') + ') · ● a table → all its rows · p.73'] }));
   const UNUSED = { id: 'tUnused', ar: 'خلايا غير مستخدمة', en: 'Unused cells', sign: '▨', table: 'unused',
     tip: ['● جدول ← الخلايا الفارغة في طرفي آخر صف بنقش مائل · ص77', '● a table → the empty cells at the ends of its last row get the diagonal pattern · p.77'] };
   const PICS = [
@@ -5390,11 +5512,33 @@ function instrX(kind, W, y, ar) {
 // ---------- new tables (nothing selected) ----------
 // placeholders as the booklet; numbers continue the slide's (or the previous slide's) last number
 function insert(pkg, kind, o) {
+  // o.box (Zaher 2026-12-21: «أحدد الصورة وأدرج الجدول»): beside a selected picture or grouped shape: the table is
+  // drawn for the room's width, then moved there, its top on the picture's top (SG 4.4 p.73, p.76)
+  if (o.box) {
+    const b = o.box, d0 = UR.parseXml(pkg.files.slide), base = U.maxId(d0) + 700;
+    // the selected pictures out while the table is made (nothing pushes them), back in after it
+    const picEls = U.topItems(d0).filter(el => / #ursel$/.test((U.cnvOf(U.core(el)) || { getAttribute: () => '' }).getAttribute('name') || ''));
+    picEls.forEach(el => el.parentNode.removeChild(el));
+    const sub = Object.assign({}, pkg, { files: Object.assign({}, pkg.files, { slide: UR.serialize(d0) }), slideW: b.w + 2 * UR.M, boxTop: b.top });
+    const r = insert(sub, kind, Object.assign({}, o, { box: null }));
+    const doc2 = UR.parseXml(r.xml), dx = Math.round(b.x - UR.M);
+    const tree2 = U.spTreeOf(doc2);
+    for (const el of picEls) {
+      const c = doc2.importNode(el, true), n = U.cnvOf(U.core(c));
+      if (n) n.setAttribute('name', (n.getAttribute('name') || '').replace(/ #ursel$/, ''));
+      tree2.appendChild(c);
+    }
+    for (const el of U.topItems(doc2)) {
+      const n = U.cnvOf(U.core(el)); if (!n || +n.getAttribute('id') < base) continue;
+      for (const xf of [U.xfrmOf(U.core(el))].filter(Boolean)) { const off = U.kid(xf, 'off', 'a'); if (off) off.setAttribute('x', String(+off.getAttribute('x') + dx)); }
+    }
+    return Object.assign(r, { xml: UR.serialize(doc2) });
+  }
   const W = pkg.slideW, doc = UR.parseXml(pkg.files.slide);
   NID = U.maxId(doc) + 700;
   const { rtl, ar } = lookOf(pkg.files.slide + (o.prevXml || ''), o);
   let n0 = lastNum(pkg.files.slide) || o.prevNum || 0;
-  const ft = URT.freeTop(pkg, 1, false);
+  const ft = pkg.boxTop != null ? { top: pkg.boxTop, empty: true } : URT.freeTop(pkg, 1, false);
   const top0 = ft.empty ? ft.top : U.snapUp(ft.top);
   // the instruction line once per slide (not when the slide already has one)
   const allT = [...pkg.files.slide.matchAll(/<a:t[^>]*>([^<]*)<\/a:t>/g)].map(m => m[1]).join('');
@@ -8120,7 +8264,11 @@ async function objPress(kind) {
     const needPrev = !lessonHere && !UOBJ.lastNum(pkg.files.slide);
     const pv = needPrev ? await lastNumPrev(slideId) : { n: 0, xml: '' };
     let r;
-    if (marked) {
+    // a picture or a grouped shape selected alone (Zaher 2026-12-21): a new table beside it, as wide as the room
+    const room = marked ? UR.picRoom(pkg) : null;
+    if (room && room.none) { await clearSel(slideId); slideId = null; say(L('لا يبقى بجانب الصورة مكان يكفي جدولًا !', 'No room for a table beside the picture!')); return; }
+    if (room) { r = UOBJ.insert(pkg, kind, { dir: mcqDir, letters: objLet, prevNum: pv.n, prevXml: pv.xml, box: room }); marked = false; }
+    else if (marked) {
       r = UOBJ.convert(pkg, kind, { dir: mcqDir, letters: objLet, prevNum: pv.n, prevXml: pv.xml });
       if (!r.count && r.why === 'insert') { await clearSel(slideId); marked = false; r = UOBJ.insert(await UR.openPackage(await exportSlide(slideId)), kind, { dir: mcqDir, letters: objLet, prevNum: pv.n, prevXml: pv.xml }); }
       if (marked && !r.count) {
@@ -8171,7 +8319,7 @@ async function objPress(kind) {
     const look = (r.ar ? L(' (حروف أ ب', ' (letters أ ب') : L(' (حروف a b', ' (letters a b')) + (r.rtl ? L('، من اليمين)', ', from the right)') : L('، من اليسار)', ', from the left)'));
     const many = (r.parts || []).length > 1;
     if (r.restyled) { say(L('صُمِّم ' + (many ? r.parts.length + ' جداول' : 'الجدول') + ' بتصميم ' + nm, (many ? r.parts.length + ' tables were' : 'The table was') + ' restyled as a ' + nm) + look + '.'); return; }
-    say((marked ? (many ? L('حُوِّل المحدد إلى ' + r.parts.length + ' جداول اختيارات', 'The selection became ' + r.parts.length + ' choice tables') : L('حُوِّل المحدد إلى ' + nm, 'The selection became a ' + nm)) : L('تمت إضافة ' + nm + ' في الأسفل', 'A ' + nm + ' was added at the bottom')) + look
+    say((marked ? (many ? L('حُوِّل المحدد إلى ' + r.parts.length + ' جداول اختيارات', 'The selection became ' + r.parts.length + ' choice tables') : L('حُوِّل المحدد إلى ' + nm, 'The selection became a ' + nm)) : room ? L('أُضيف ' + nm + ' بجانب الصورة', 'A ' + nm + ' was added beside the picture') : L('تمت إضافة ' + nm + ' في الأسفل', 'A ' + nm + ' was added at the bottom')) + look
       + (over ? L('، لكنه تجاوز أسفل الصفحة.', ', but it goes past the bottom of the page.') : '.'));
   } catch (e) { if (slideId && marked) await clearSel(slideId); say(L('تعذّر: ', 'Could not: ') + errText(e)); }
   finally { busy = false; lock(); }
@@ -8401,7 +8549,7 @@ const MERGED = [
     { id: 'tableMain', ar: 'رأس وعمود رئيسي', en: 'Header + main column', col: 'DAE0E9', role: 'tableMain', tpl: 'tableMain' },
     { id: 'tableTop', ar: 'رأس علوي', en: 'Top header', col: 'A5AFBF', role: 'tableTop', tpl: 'tableTop' },
     { id: 'tablePlain', ar: 'جدول بلا رأس', en: 'No header', col: 'F1F1F1', role: 'tablePlain', tpl: 'tablePlain' },
-    { s: 'tUnused' }, { s: 'tQuestion' }, { s: 'tBeside' }] },                                                    // p.77, p.80
+    { s: 'tUnused' }, { s: 'tQuestion' }, { s: 'tBeside' }, { s: 'tSize' }, { s: 'tRow0' }, { s: 'tRow1' }, { s: 'tRow2' }] },                                                    // p.77, p.80
   // p.83–94 Design Guidelines by Document Type: the exams
   // «الاختبارات» page (Zaher 2026-12-21): p.83–94 Design Guidelines by Document Type, a card per kind of file
   { g: 'اختبارات', ge: 'Exams', title: ['القصيرة والنهائية', 'Short & final exams'], full: ['تصميم الاختبارات القصيرة والنهائية · ص85–86', 'Short and final exams · p.85–86'], only: ['exams'], items: [{ s: 'dModel' }, { s: 'dQuestion' }] },
@@ -9284,11 +9432,11 @@ async function subjPress(id, btn, force) {
     });
     if (!got) return;
     // «خلايا غير مستخدمة»: the selected cells (the slide is rebuilt from its XML before the marker colour)
-    const cellSel = it.table === 'unused' ? await selectedCells(got.id).catch(() => null) : null;
-    if (cellSel && !cellSel.cells.length) { slideId = got.id; const back = await insertAfter(await UR.buildPackage(cellSel.pkg, cellSel.pkg.files.slide, null), got.id); await deleteSlide(got.id); slideId = null; await run(async ctx => { ctx.presentation.setSelectedSlides([back]); await ctx.sync(); }).catch(() => {}); await clearSel(back).catch(() => {}); say(L('حدّد الخلايا أولًا: ضع المؤشر في خلية أو حدّد عدة خلايا !', 'Select the cells first: put the cursor in a cell or select several cells!')); return; }
+    const cellSel = (it.table === 'unused' || it.rowH != null) ? await selectedCells(got.id).catch(() => null) : null;
+    if (cellSel && !cellSel.cells.length && it.rowH == null) { slideId = got.id; const back = await insertAfter(await UR.buildPackage(cellSel.pkg, cellSel.pkg.files.slide, null), got.id); await deleteSlide(got.id); slideId = null; await run(async ctx => { ctx.presentation.setSelectedSlides([back]); await ctx.sync(); }).catch(() => {}); await clearSel(back).catch(() => {}); say(L('حدّد الخلايا أولًا: ضع المؤشر في خلية أو حدّد عدة خلايا !', 'Select the cells first: put the cursor in a cell or select several cells!')); return; }
     // nothing selected: a button that can insert puts a new box under the last object, and converts it (Zaher 2026-12-21)
-    const sample = !got.n && !it.line && !it.ksaAnswers && !it.zubda && !cellSel ? (pick ? ['x'] : USUB.sample(it)) : null;
-    if (!got.n && !it.line && !it.ksaAnswers && !it.zubda && !sample && !(cellSel && cellSel.cells.length)) { if (it.tableBeside) { say(L('حدّد الصورة أولًا !', 'Select the picture first!')); return; } return needSel(it); }
+    const sample = !got.n && !it.line && !it.ksaAnswers && !it.zubda && !it.tableSizes && !cellSel ? (pick ? ['x'] : USUB.sample(it)) : null;
+    if (!got.n && !it.line && !it.ksaAnswers && !it.zubda && !it.tableSizes && !sample && !(cellSel && cellSel.cells.length)) { if (it.rowH != null) { say(L('حدّد الجدول أو ضع المؤشر في خلية أولًا !', 'Select the table or put the cursor in a cell first!')); return; } if (it.tableBeside) { say(L('حدّد الصورة أولًا !', 'Select the picture first!')); return; } return needSel(it); }
     slideId = got.id;
     const pkg = cellSel ? cellSel.pkg : await UR.openPackage(await exportSlide(slideId));
     const before = pkg.files.slide;
@@ -9302,13 +9450,13 @@ async function subjPress(id, btn, force) {
       rels = t.rels;
     }
     let r;
-    try { r = range ? (it.symbols ? USUB.honorRange(pkg, range.start, range.length) : USUB.wrapRange(pkg, range.start, range.length, it.op.brackets ? 'verse' : 'hadith')) : pick ? USUB.insertAt(pkg, mode.none ? 'all' : mode.at, pick.pieces) : it.line ? USUB.addLine(pkg, it.line) : it.pics ? USUB.pics(pkg, it.pics) : it.table ? USUB.unusedCells(pkg, cellSel && cellSel.cells) : it.tableQ ? USUB.tableQuestion(pkg) : it.tableBeside ? USUB.tableBeside(pkg) : it.words ? USUB.wordsTable(pkg) : it.ksaAnswers ? USUB.ksaAnswers(pkg) : it.zubda ? USUB.zubda(pkg) : it.followUp ? USUB.followUp(pkg) : it.poem ? USUB.poemCols(pkg) : it.choices ? USUB.options(pkg, it.choices, it.bullet) : USUB.apply(pkg, it.op, it.pin); }
+    try { r = range ? (it.symbols ? USUB.honorRange(pkg, range.start, range.length) : USUB.wrapRange(pkg, range.start, range.length, it.op.brackets ? 'verse' : 'hadith')) : pick ? USUB.insertAt(pkg, mode.none ? 'all' : mode.at, pick.pieces) : it.line ? USUB.addLine(pkg, it.line) : it.pics ? USUB.pics(pkg, it.pics) : it.tableSizes ? UR.tableSizes(pkg) : it.rowH != null ? UR.rowHeights(pkg, it.rowH, cellSel && cellSel.cells) : it.table ? USUB.unusedCells(pkg, cellSel && cellSel.cells) : it.tableQ ? USUB.tableQuestion(pkg) : it.tableBeside ? USUB.tableBeside(pkg) : it.words ? USUB.wordsTable(pkg) : it.ksaAnswers ? USUB.ksaAnswers(pkg) : it.zubda ? USUB.zubda(pkg) : it.followUp ? USUB.followUp(pkg) : it.poem ? USUB.poemCols(pkg) : it.choices ? USUB.options(pkg, it.choices, it.bullet) : USUB.apply(pkg, it.op, it.pin); }
     catch (e) { await clearSel(slideId); slideId = null; if (e.message === 'nosel') return needSel(it); if (e.message === 'notable') { say(L('حدّد جدولًا أولًا !', 'Select a table first!')); return; } if (e.message === 'nopic') { say(L('حدّد الصورة أولًا !', 'Select the picture first!')); return; } if (e.message === 'noroom') { say(L('لا يبقى بجانب الصورة مكان يكفي جدولًا: ضعه تحتها !', 'No room for a table beside the picture: put it under it!')); return; } if (e.message === 'two') { say(L('حدّد صورتين أو أكثر أولًا !', 'Select two or more pictures first!')); return; } throw e; }
     if (it.symbols && !pick && !r.count) { await clearSel(slideId); slideId = null; again = { at: ts ? (range ? range.start + range.length : ts.start + (ts.length || 0)) : -1 }; return; }
     if (!it.line && !it.choices && !it.pin && !r.count) { await clearSel(slideId); slideId = null; rsay(L('لا يوجد في المحدد ما يتغيّر بـ«' + it.ar + '».', 'Nothing in the selection changes with «' + it.en + '».')); return; }
     let newId = slideId;
     // a new box (its picture rels), or the cell markers on the live slide: always rebuilt from the XML
-    if (sample || cellSel || ((it.tableQ || it.tableBeside) && r.moved) || !(await UQ.apply(slideId, before, r.xml, exportSlide).catch(() => false))) {   // tables moved: rebuilt
+    if (sample || cellSel || ((it.tableQ || it.tableBeside) && r.moved) || it.tableSizes || it.rowH != null || !(await UQ.apply(slideId, before, r.xml, exportSlide).catch(() => false))) {   // tables moved: rebuilt
       newId = await insertAfter(await UR.buildPackage(pkg, r.xml, rels), slideId);
       await deleteSlide(slideId);
     }
@@ -9327,6 +9475,8 @@ async function subjPress(id, btn, force) {
     if (sample) { rsay(L('أُضيف «' + it.ar + '» في الأسفل، اكتب فيه.', '«' + it.en + '» was added at the bottom: type in it.')); return; }
     rsay(it.ksaAnswers ? (r.empty ? L('أُضيف جدول أجوبة فارغ: اكتب الحروف واسم الوحدة والدرس', 'An empty answers table was added: type the letters and the names') : L('أُضيف جدول الأجوبة، وفيه ' + r.count + ' من الإجابات', 'Answers table added: ' + r.count + ' answers')) + (r.over ? L('، وتجاوز أسفل الصفحة.', ', and it goes past the bottom.') : '.')
       : it.tableQ ? (r.many ? L('سؤال بـ' + r.tables + ' جداول: نصه أحمر عريض بلا Q، وسطر بين الجداول.', 'A question with ' + r.tables + ' tables: red bold text, no Q, one row apart.') : L('سؤال بجدول واحد: رمز Q، ونصه ليس أحمر عريضًا.', 'A question with one table: the Q symbol, not red bold.'))
+      : it.tableSizes ? (r.all ? L('ضُبطت مقاسات كل جداول الشريحة (' + r.count + ') على الدليل.', 'All the tables of the slide (' + r.count + ') now have the guide sizes.') : L('ضُبطت مقاسات الجدول على الدليل: العرض وارتفاع الصفوف.', 'The table has the guide sizes: width and row heights.'))
+      : it.rowH != null ? L('صار ارتفاع ' + r.count + ' من الصفوف ' + ['0.71', '1.20', '1.65'][it.rowH] + ' سم.', r.count + ' rows are now ' + ['0.71', '1.20', '1.65'][it.rowH] + ' cm high.')
       : it.tableBeside ? L('وُضع الجدول بجانب الصورة، ويملأ المكان حتى الصورة.', 'The table is beside the picture, filling the room up to it.')
       : it.zubda ? L('حُذف «تدرب وتفوق» وQR الاختبار من الشريحة (' + r.count + ' عناصر)، وبقي QR الفيديو.', '«Practice» and the quiz QR went (' + r.count + ' objects); the video QRs stay.')
       : it.line ? L('أُضيف الخط الفاصل.', 'The divider line was added.')

@@ -31,7 +31,7 @@ const USUB = (() => {
   // ---------- the buttons of each subject ----------
   // Each goes inside the card of the guide's section it belongs to (Zaher 2026-12-21: the shared tools stay in the
   // guide's order on every page, and a subject's tools appear in their section, not in a card of their own):
-  // sec 'text' = «النص» (p.22–32), else «الأسئلة» (p.33–48), as a row labelled with the subject (or the row's label).
+  // sec 'text' = «النص» (p.22–32), 'tables' = «الجداول» (p.72–80), else «الأسئلة» (p.33–48), as a row labelled with the subject (or the row's label).
   // op: the text style (see SG.subjects); pin: 'answer' = hidden with the solutions;
   // ref: an existing button of the general cards; tip: [Arabic, English], one line, with its page in 4.4
   const st = (o, extra) => Object.assign({}, o, extra || {});
@@ -48,7 +48,7 @@ const USUB = (() => {
         { id: 'mDigitsEn', ar: 'أرقام إنجليزية', en: 'English digits', sign: '3', op: { digits: 'en' },
           tip: ['● ← الأرقام 123 (نص ومعادلات) · الرياضيات 10–12 · ص122', '● → digits 123 (text and equations) · Math 10–12 · p.122'] }] },
       // p.124–125 and p.67: the objective tables «ظلل…» are the Math design (Zaher 2026-12-21: «كما في الدليل»)
-      { label: 'جداول', le: 'Tables', dir: true, letters: true, items: [
+      { label: 'موضوعي', le: 'Objective', sec: 'tables', dir: true, letters: true, items: [
         { id: 'tfTable', ref: 'tfTable' }, { id: 'mcqTable', ref: 'mcqTable' }, { id: 'solTable', ref: 'solTable' }] }
     ] },
     physics: [
@@ -76,8 +76,8 @@ const USUB = (() => {
     ],
     // p.138–139: the multiple choice of each lesson numbered from 1, letters أ ب ج د in circles; the answers at the end
     ksa: { rows: [
-      { label: 'جداول', le: 'Tables', dir: true, letters: true, items: [{ id: 'mcqTable', ref: 'mcqTable' }] },
-      { label: 'الأجوبة', le: 'Answers', items: [
+      { label: 'موضوعي', le: 'Objective', sec: 'tables', dir: true, letters: true, items: [{ id: 'mcqTable', ref: 'mcqTable' }] },
+      { label: 'الأجوبة', le: 'Answers', sec: 'tables', items: [
         { id: 'kAnswers', ar: 'جدول الأجوبة', en: 'Answers table', sign: '▦', ksaAnswers: true,
           tip: ['● «الوحدة…» «الدرس…» وحروف الأجوبة ← جدول الأجوبة · ○ ← جدول فارغ لدرس · ص139', '● «unit…» «lesson…» and the answer letters → the answers table · ○ → an empty lesson table · p.139'] }] }
     ] },

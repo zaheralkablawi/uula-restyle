@@ -1175,10 +1175,24 @@ function buildRoleList() {
     const { d, grid } = groupCard('obj', g.g, L(g.title[0], g.title[1]));
     d.querySelector('.gt').title = L(g.full[0], g.full[1]);
     const own = g.sec ? subjRows(g.sec) : [];
+    // a card of buttons: the subject's plain buttons of this section after the shared ones, its rows with switches
+    // (the objective tables, Zaher 2026-12-21: in the Tables card) under them, each with its label
+    const sub = g.items ? own.filter(r => r.dir || r.letters || (r.label && !Array.isArray(USUB.ITEMS[subject]) && g.sec === 'tables')) : [];
     if (g.items) {
-      // a card of buttons: the subject's buttons of this section after the shared ones
-      fill(grid, { items: g.items.filter(fits).concat(own.flatMap(r => r.items)) });
+      fill(grid, { items: g.items.filter(fits).concat(own.filter(r => !sub.includes(r)).flatMap(r => r.items)) });
       grid.style.gridTemplateColumns = '';
+      if (sub.length) {
+        // one block in the card's content column: the buttons, then the rows under them
+        const box = document.createElement('div'); box.style.minWidth = '0'; d.appendChild(box); box.appendChild(grid);
+        const rows = document.createElement('div'); rows.className = 'subrows'; rows.style.marginTop = '6px';
+        for (const r of sub) {
+          const row = document.createElement('div'); row.className = 'subrow';
+          const lab = document.createElement('span'); lab.className = 'sublab'; lab.textContent = L(r.label, r.le);
+          const tg = document.createElement('div'); tg.className = 'tgrid'; fill(tg, r);
+          row.appendChild(lab); row.appendChild(tg); rows.appendChild(row);
+        }
+        box.appendChild(rows); host.appendChild(d); continue;
+      }
     } else {
       grid.className = 'subrows';
       for (const r of g.rows.map(r => Object.assign({}, r, { items: r.items.filter(fits) })).concat(own)) {
@@ -1245,7 +1259,7 @@ const MERGED = [
     { id: 'cols2', ar: 'أعمدة بفاصل', en: 'Columns + line', col: '4472C4', tpl: 'cols2', only: ['math'] },
     { id: 'grid', ar: 'شبكة بيانية', en: 'Graph grid', col: 'D3D8E0', tpl: 'grid' }] },
   // p.72–80 Tables
-  { g: 'جداول', ge: 'Tables', title: ['الجداول', 'Tables'], full: ['Tables · ص72–80', 'Tables · p.72–80'], items: [
+  { g: 'جداول', ge: 'Tables', sec: 'tables', title: ['الجداول', 'Tables'], full: ['Tables · ص72–80', 'Tables · p.72–80'], items: [
     { id: 'table', ar: 'جدول برأس', en: 'Table with header', col: 'CAD0D8', role: 'table', tpl: 'table' },
     { id: 'tableMain', ar: 'رأس وعمود رئيسي', en: 'Header + main column', col: 'DAE0E9', role: 'tableMain', tpl: 'tableMain' },
     { id: 'tablePlain', ar: 'جدول بلا رأس', en: 'No header', col: 'F1F1F1', role: 'tablePlain', tpl: 'tablePlain' },

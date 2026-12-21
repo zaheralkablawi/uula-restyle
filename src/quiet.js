@@ -37,7 +37,9 @@ function runChars(p) {
   for (const c of p.children) {
     if (c.localName === 'r') {
       const pr = kid(c, 'rPr', A), t = (kid(c, 't', A) || {}).textContent || '';
-      const look = pr ? [pr.getAttribute('sz') || '', pr.getAttribute('b') === '1' ? 'b' : '', pr.getAttribute('i') === '1' ? 'i' : '', colorOf(pr), (kid(pr, 'latin', A) || { getAttribute: () => '' }).getAttribute('typeface'), (kid(pr, 'cs', A) || { getAttribute: () => '' }).getAttribute('typeface'), +(pr.getAttribute('baseline') || 0) ? pr.getAttribute('baseline') : ''].join('|') : '|||||';
+      const look = pr ? [pr.getAttribute('sz') || '', pr.getAttribute('b') === '1' ? 'b' : '', pr.getAttribute('i') === '1' ? 'i' : '', colorOf(pr), (kid(pr, 'latin', A) || { getAttribute: () => '' }).getAttribute('typeface'), (kid(pr, 'cs', A) || { getAttribute: () => '' }).getAttribute('typeface'), +(pr.getAttribute('baseline') || 0) ? pr.getAttribute('baseline') : '',
+        // underline (the answer line) and a symbol font (AGA Arabesque): kept, so a change to them is seen
+        (pr.getAttribute('u') || 'none') === 'none' ? '' : pr.getAttribute('u'), (kid(pr, 'sym', A) || { getAttribute: () => '' }).getAttribute('typeface')].join('|') : '||||||||';
       for (const ch of t) out.push([ch, look]);
     } else if (c.localName === 'br') out.push(['\v', '']);
     else if (c.localName === 'fld' || c.localName === 'AlternateContent') return null;   // fields and equations: not here
@@ -150,6 +152,8 @@ function applyFont(f, look) {
   f.bold = b === 'b'; f.italic = i === 'i';
   if (/^[0-9A-F]{6}$/.test(col)) f.color = '#' + col;
   if (latin) f.name = latin;
+  const u = look.split('|')[7];
+  f.underline = u === 'sng' ? 'Single' : u === 'dbl' ? 'Double' : 'None';
 }
 // text: runs of the same look get the look together
 function applyText(tf, tr, sig) {

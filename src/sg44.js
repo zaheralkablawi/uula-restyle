@@ -82,6 +82,17 @@ const SG = (() => {
     // p.25–28 «Basic Text»: Quran, hadith and the Arabic hand-writing fonts (every subject)
     quran: { font: 'KFGQPC HAFS Uthmanic Script', sz: 1300, lnSpc: 100000 },   // a verse on its own line: line spacing 1 (p.112)
     hadithMarks: { chars: '«»', font: 'Times New Roman' },                      // the quote marks of a hadith (p.26, p.108)
+    // p.26–28: the Quran brackets, the verse separator and the Islamic honorifics are AGA Arabesque symbols
+    // (Insert → Symbol); in the XML they are private-use characters with <a:sym typeface="AGA Arabesque"/>
+    arabesque: {
+      font: 'AGA Arabesque',
+      open: '\uF029', close: '\uF028', sep: '\uF025',   // ﴿ … ﴾ around a verse (13 pt, as the verse), the separator between verses
+      honorifics: [                                       // 12 pt in the text of the explanation (p.28)
+        { re: 'صل[ىي] الله عليه وسلم|ﷺ', ch: '\uF072' },
+        { re: 'رضي الله عنه|رضي الله عنها', ch: '\uF074' },
+        { re: 'عزّ? ?وجلّ?|ﷻ', ch: '\uF055' }
+      ]
+    },
     ruqaa: { font: 'Aref Ruqaa', sz: 1600 }, naskh: { font: 'Traditional Arabic', sz: 1600 },   // Arabic, intermediate only (p.27)
     // p.96–137 «Subjects Exceptions»: what each subject does differently from the general rules.
     // Text styles: color, b (bold), i (italic), font, sz, algn, rtl, lnSpc; «only: 'latin'» = only the Latin letters,

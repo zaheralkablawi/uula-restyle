@@ -76,6 +76,10 @@ const USUB = (() => {
 
   // buttons of the guide's own sections (Basic Text p.25–27, Arabic poetry), shown in those cards of the subjects they serve
   const SECTION = [
+    { id: 'iBrackets', ar: 'أقواس الآية', en: 'Verse brackets', sign: '﴿﴾', op: { brackets: true },
+      tip: ['● ← ﴿ الآية ﴾ بخط AGA Arabesque، و۝ ← فاصل الآيات · ص26–28', '● → ﴿ verse ﴾ in AGA Arabesque, ۝ → the verse separator · p.26–28'] },
+    { id: 'iHonor', ar: 'رموز إسلامية', en: 'Honorifics', sign: 'ﷺ', op: { honorifics: true },
+      tip: ['● «صلى الله عليه وسلم» «رضي الله عنه» «عزّ وجلّ» ← رمزها بخط AGA Arabesque · ص28', '● «ﷺ» «رضي الله عنه» «عزّ وجلّ» → their AGA Arabesque symbol · p.28'] },
     { id: 'aVerse', ar: 'بيت شعر', en: 'Verse', sign: 'ب', op: S.arabic.verse, tip: ['● ← البيت أسود عريض · ثم جدول المفردات وتحته الشرح بسطر · ص103', '● → the verse black bold · then the words table, the explanation a row under it · p.103'] },
     { id: 'aRuqaa', ar: 'خط رقعة', en: 'Ruqaa', sign: 'ر', op: SG.ruqaa, tip: ['● ← Aref Ruqaa 16 · المرحلة المتوسطة فقط · ص27', '● → Aref Ruqaa 16 · intermediate only · p.27'] },
     { id: 'aNaskh', ar: 'خط نسخ', en: 'Naskh', sign: 'ن', op: SG.naskh, tip: ['● ← Traditional Arabic 16 · المرحلة المتوسطة فقط · ص27', '● → Traditional Arabic 16 · intermediate only · p.27'] },
@@ -85,7 +89,7 @@ const USUB = (() => {
 
   // any button by its id: the subject cards, the sections and the «موضوعي» row
   function item(id) {
-    const all = [].concat(SECTION, GENERAL);
+    const all = [].concat(SECTION, GENERAL, [BLANK]);
     for (const v of Object.values(ITEMS)) (Array.isArray(v) ? [v] : v.rows.map(r => r.items)).forEach(a => all.push(...a));
     return all.find(it => it.id === id) || null;
   }
@@ -129,12 +133,58 @@ const USUB = (() => {
     if (o.i != null) pr.setAttribute('i', o.i ? '1' : '0');
     if (o.sz) pr.setAttribute('sz', String(o.sz));
     if (o.font) setFont(pr, o.font);
+    if (o.sym) setSym(pr, o.sym);
+    if (o.u) pr.setAttribute('u', o.u);
     if (o.baseline != null) { if (o.baseline) pr.setAttribute('baseline', String(o.baseline)); else pr.removeAttribute('baseline'); }
   }
   function rPrOf(r) {
     let pr = kidsA(r, 'rPr')[0];
     if (!pr) { pr = mk(r.ownerDocument, 'rPr'); r.insertBefore(pr, r.firstChild); }
     return pr;
+  }
+  // a symbol of AGA Arabesque: the character goes through <a:sym> (the latin and cs fonts stay)
+  function setSym(pr, face) {
+    let f = kidsA(pr, 'sym')[0];
+    if (!f) { f = mk(pr.ownerDocument, 'sym'); putChild(pr, f); }
+    f.setAttribute('typeface', face); f.setAttribute('pitchFamily', '2'); f.setAttribute('charset', '2');
+  }
+  // p.26: ﴿ … ﴾ around the verse of a paragraph, as AGA Arabesque symbols at the size of the verse; brackets already
+  // written (﴿ ﴾, or the symbols themselves) are replaced, and the end-of-verse mark ۝ becomes the separator (p.28)
+  function bracketVerse(p) {
+    const AG = SG.arabesque, rs = runsOf(p).filter(r => kidsA(r, 't')[0]);
+    if (!rs.length) return 0;
+    const strip = new RegExp('[\uFD3E\uFD3F' + AG.open + AG.close + ']', 'g');
+    for (const r of rs) {
+      const t = kidsA(r, 't')[0], v = t.textContent.replace(strip, '');
+      if (v !== t.textContent) t.textContent = v;
+      if (t.textContent.includes('\u06DD')) {
+        splitRun(r, t.textContent.split(/(\u06DD)/).filter(Boolean).map(x => x === '\u06DD' ? { text: AG.sep, style: { sym: AG.font } } : { text: x, style: null }));
+      }
+    }
+    const live = runsOf(p).filter(r => (kidsA(r, 't')[0] || {}).textContent);
+    if (!live.length) return 0;
+    const first = live[0], last = live[live.length - 1];
+    const t0 = kidsA(first, 't')[0]; t0.textContent = t0.textContent.replace(/^\s+/, '');
+    const t1 = kidsA(last, 't')[0]; t1.textContent = t1.textContent.replace(/\s+$/, '');
+    const add = (r, ch, before) => {
+      const n = r.cloneNode(true); kidsA(n, 't')[0].textContent = ch; setSym(rPrOf(n), AG.font);
+      r.parentNode.insertBefore(n, before ? r : r.nextSibling);
+    };
+    add(first, AG.open + ' ', true); add(last, ' ' + AG.close, false);
+    return 1;
+  }
+  // p.28: «صلى الله عليه وسلم» «رضي الله عنه» «عزّ وجلّ» (written, or as ﷺ ﷻ) → the AGA Arabesque symbol
+  function honorificPieces(text) {
+    const H = SG.arabesque.honorifics, re = new RegExp(H.map(h => '(' + h.re + ')').join('|'), 'g');
+    const out = []; let at = 0, m;
+    while ((m = re.exec(text))) {
+      const k = m.slice(1).findIndex(x => x != null);
+      if (m.index > at) out.push({ text: text.slice(at, m.index), style: null });
+      out.push({ text: H[k].ch, style: { sym: SG.arabesque.font } });
+      at = re.lastIndex;
+    }
+    if (at < text.length) out.push({ text: text.slice(at), style: null });
+    return out.length ? out : [{ text, style: null }];
   }
   // a run cut into pieces: [{ text, style|null }] → runs in its place (pieces with no style keep the run's own look)
   function splitRun(r, pieces) {
@@ -223,10 +273,34 @@ const USUB = (() => {
           count++;
         }
         if (op.space) count += spaceAround(p) || 0;
+        if (op.brackets) { count += bracketVerse(p); continue; }
+        // the answer blank: are there brackets in the paragraph? (and how deep the run is in them)
+        const brackets = op.blank && /\([\t \u00A0]*\)/.test(runsOf(p).map(r => (kidsA(r, 't')[0] || {}).textContent || '').join(''));
+        let depth = 0;
         for (const r of runsOf(p)) {
           const t = kidsA(r, 't')[0]; if (!t) continue;
           const text = t.textContent;
           if (op.digits) { const v = op.digits === 'ar' ? toAr(text) : toEn(text); if (v !== text) { t.textContent = v; count++; } continue; }
+          if (op.blank) {
+            // p.37–38: the blank where the answer goes is underlined: between the brackets when the question has
+            // them («صح وخطأ»، «اكتب المصطلح»), else the blank itself (tabs or long spaces, «أكمل»)
+            const isBlank = x => /^[\t \u00A0]+$/.test(x) && (/\t/.test(x) || x.length >= 3);
+            const parts = text.split(/([()]|(?:\t|[ \u00A0]{3,})[\t \u00A0]*)/).filter(x => x !== '');
+            const out = parts.map(x => {
+              if (x === '(') depth++; else if (x === ')') depth = Math.max(0, depth - 1);
+              const on = isBlank(x) && (!brackets || depth > 0);
+              return { text: x, style: on ? { u: 'sng' } : null };
+            });
+            if (!out.some(x => x.style)) continue;
+            // the pieces with the same look go back together
+            const merged = [];
+            for (const x of out) { const l = merged[merged.length - 1]; if (l && !!l.style === !!x.style) l.text += x.text; else merged.push(Object.assign({}, x)); }
+            splitRun(r, merged); count++; continue;
+          }
+          if (op.honorifics) {
+            const pieces = honorificPieces(text); if (pieces.length > 1 || pieces[0].style) { splitRun(r, pieces); count++; }
+            continue;
+          }
           if (op.marks) {
             const re = new RegExp('[' + SG.hadithMarks.chars + ']', 'g'); if (!re.test(text)) continue;
             const out = []; let at = 0, m; re.lastIndex = 0;
@@ -350,6 +424,11 @@ const USUB = (() => {
     });
     return { xml: UR.serialize(doc), count: n };
   }
+
+  // the line under the answer (p.37–38, every subject): in the selected question, the blank (tabs or long spaces,
+  // in brackets or after the sentence) is underlined; the answer box stays on top of it
+  const BLANK = { id: 'qBlank', ar: 'خط الإجابة', en: 'Answer line', sign: '_', op: { blank: true },
+    tip: ['● السؤال ← خط تحت فراغ الإجابة (المسافات بين القوسين أو بعد الجملة) · ص37–38', '● the question → a line under the answer blank (in the brackets or after the sentence) · p.37–38'] };
 
   // the general buttons of the «موضوعي» row (every subject)
   const GENERAL = [

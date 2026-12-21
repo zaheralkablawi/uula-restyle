@@ -1185,7 +1185,7 @@ const MERGED = [
     { id: 'bullets', ar: 'نقاط مرقّمة', en: 'Bullet list', col: 'FFFFFF', role: 'bullets', tpl: 'bullets' },
     { id: 'cols', ar: 'نقاط بأعمدة', en: 'Bullet columns', col: 'FFFFFF', tpl: 'cols' },
     { id: 'pill', ar: 'كبسولة تعريف', en: 'Term pill', col: '1F71DE', tpl: 'pill' },
-    { s: 'iQuran' }, { s: 'iMarks' },                                   // p.25–26: every booklet with a verse or a hadith
+    { s: 'iQuran' }, { s: 'iMarks' }, { s: 'iBrackets', only: ['islamic', 'arabic'] }, { s: 'iHonor', only: ['islamic', 'arabic'] },                                   // p.25–26: every booklet with a verse or a hadith
     { s: 'aRuqaa', only: ['arabic'] }, { s: 'aNaskh', only: ['arabic'] }] },   // p.27: Arabic, intermediate
   // p.33–48 Questions and Formulas
   { g: 'أسئلة', ge: 'Questions', title: ['الأسئلة', 'Questions'], full: ['Questions and Formulas · ص33–48', 'Questions and Formulas · p.33–48'], rows: [
@@ -1194,7 +1194,8 @@ const MERGED = [
       { id: 'question', ar: 'سؤال', en: 'Question', col: 'FF0000', role: 'question', tpl: 'question' },
       { id: 'problem', ar: 'مسألة', en: 'Problem', col: '00B050', tpl: 'problem' },
       { id: 'answer', ar: 'حل السؤال', en: 'Solution', col: '1F71DE', role: 'answer', tpl: 'answer' },
-      { id: 'other', ar: 'صيغة أخرى', en: 'Other form', role: 'other', tpl: 'other' }] },          // p.42
+      { id: 'other', ar: 'صيغة أخرى', en: 'Other form', role: 'other', tpl: 'other' },             // p.42
+      { s: 'qBlank' }] },                                                                           // p.37–38
     // p.33–36: multiple choice with the O bullet (the objective tables «ظلل…» are in the Math exceptions)
     { label: 'موضوعي', le: 'Objective', items: USUB.GENERAL.map(x => ({ s: x.id })) }] },
   // p.49–54 Arabic poetry

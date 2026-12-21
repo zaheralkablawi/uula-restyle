@@ -1775,14 +1775,47 @@ function questionFlags(pkg) {
     return !!tx && Q_START.test(tx) && /[؟?:]\s*$|المطلوب/.test(tx);
   });
 }
+// for ↕ (SG 4.4 p.22: 1 row between related objects, 3 between unrelated ones): what each top-level object of the slide
+// is, in the order of the slide's shapes — { name, q: it starts a question (Q bullet, «UULA:question»/«UULA:qhead», a red
+// bold headline, question words ending in ? or :), verse: a line of poetry (two halves apart by tabs, p.103) }
+function spaceFlags(pkg) {
+  const doc = parseXml(pkg.files.slide);
+  return topItems(doc).map(el => {
+    const c = core(el), n = cnvOf(c), name = n ? n.getAttribute('name') || '' : '';
+    const ps = desc(c, 'a', 'p').filter(p => desc(p, 'a', 't').some(t => t.textContent.trim()));
+    const p = ps[0], tx = p ? desc(p, 'a', 't').map(x => x.textContent).join('') : '';
+    const rs = p ? desc(p, 'a', 'r').filter(r => (kid(r, 't', 'a') || {}).textContent && kid(r, 't', 'a').textContent.trim()) : [];
+    const rp = rs[0] && kid(rs[0], 'rPr', 'a'), clr = rp && desc(rp, 'a', 'srgbClr')[0];
+    const redHead = !!(rp && rp.getAttribute('b') === '1' && clr && /^(FF0000|C00000)$/i.test(clr.getAttribute('val')));
+    const q = /^UULA:(question|qhead|examq)/.test(name) || (p && desc(p, 'a', 'buChar').some(b => b.getAttribute('char') === 'Q'))
+      || redHead || (!!tx && Q_START.test(tx) && /[؟?:]\s*$|المطلوب/.test(tx));
+    const verse = ps.length > 0 && ps.length <= 2 && ps.every(pp => /\S\s*\t+\s*\S/.test(desc(pp, 'a', 't').map(x => x.textContent).join('')) && /[\u0600-\u06FF]/.test(desc(pp, 'a', 't').map(x => x.textContent).join('')));
+    return { name, q: !!q, verse };
+  });
+}
 
 // ceil: the bottom of something fixed at the top of the page («تدرب وتفوق» opening a page, a header): the content starts
 // one line under it, never on it (it was moved up onto the banner, then counted as part of it, 2026-12-15)
-// the empty rows between two rows of objects (SG 4.4 p.22): rects may carry gapBefore / gapAfter (in rows)
-function rowGap(prev, r) {
-  return Math.max(1, ...prev.items.map(u => u.gapAfter || 0), ...r.items.map(u => u.gapBefore || 0));
+// SG 4.4 p.22: where a text ends. Text more than half a row past a grid line takes that row; less, and the text counts
+// as ending on the line (a Quran verse or a tall formula a little past it)
+const endRow = y => Y0 + Math.max(0, Math.ceil((y - Y0 - 0.3 * PT) / G - SG.spacing.overflowRow)) * G;
+// the empty rows (of the guide: G each) between two rows of objects. rects may carry gapBefore / gapAfter (compulsory:
+// lesson name, subtitle, exam question), q (starts a question), verse, pic, box. opt.math: Math may keep 5–6 rows (p.126)
+function rowGap(prev, r, opt, was) {
+  const S = SG.spacing;
+  const forced = Math.max(0, ...prev.items.map(u => u.gapAfter || 0), ...r.items.map(u => u.gapBefore || 0));
+  const has = (row, f) => row.items.some(u => u[f]), all = (row, f) => row.items.every(u => u[f]);
+  const oneLine = row => row.y1 - row.y0 <= 1.3 * ROW;
+  let rule = S.related;
+  if (has(prev, 'box') && has(r, 'box')) rule = S.betweenContainers;                 // p.56: boxes side by side in the flow
+  else if (all(prev, 'pic') || all(r, 'pic')) rule = S.aroundPicture;                // p.54: one row by a picture
+  else if (has(r, 'q')) {
+    if (has(prev, 'q') && oneLine(prev) && oneLine(r)) rule = S.oneLineQuestions;   // p.40: one-line questions in a row
+    else rule = opt && opt.math ? Math.max(S.unrelated, was || 0) : S.unrelated;    // p.22 (p.126 for Math)
+  } else if (has(r, 'verse') && !has(prev, 'verse')) rule = S.betweenVerses;         // p.103
+  return Math.max(forced, rule);
 }
-function spacing(rects, W, H, toTop, ceil) {
+function spacing(rects, W, H, toTop, ceil, opt) {
   // a long vertical line (the line between two columns) runs beside many rows: it is not laid out as a row (it joined
   // the rows above with the ones under it, and a second ↕ moved them again, 2026-12-15). It follows the objects
   // beside it instead: its top moves as the highest of them, its bottom as the lowest.
@@ -1822,7 +1855,8 @@ function spacing(rects, W, H, toTop, ceil) {
       // rows that touch (≤ 3pt apart) keep exactly their gap: snapping them opened up to half a line between them,
       // so a second ↕ saw them apart and added a line (2026-12-15)
       // SG 4.4 p.22: one row between objects; three (compulsory) after the lesson name and around a subtitle
-      else top = (r.y0 - prev.y1 <= 3 * PT) ? bottom + (r.y0 - prev.y1) : snapUp(bottom) + ROW * rowGap(prev, r);
+      else if (r.y0 - prev.y1 <= 3 * PT) top = bottom + (r.y0 - prev.y1);
+      else { const was = Math.round((r.y0 - endRow(prev.y1)) / G); top = endRow(bottom) + G * rowGap(prev, r, opt, was); }
       let rb = top;
       for (const u of r.items) {
         const ny = top + (u.y - r.y0);
@@ -1833,13 +1867,29 @@ function spacing(rects, W, H, toTop, ceil) {
           if (ks.length) {
             // a frame stretched up to the top edge of the page: its content still starts where a frame on the
             // first grid line would have it
-            const inner = level(ks, ny <= 2 * PT ? snapUp(Y0) + ROW : snapUp(ny) + ROW, false);
-            const nh = snapUp(inner) + ROW - ny;
+            // p.56: one row between the top of the box and its first object, two between its last object and its bottom
+            const inner = level(ks, (ny <= 2 * PT ? Y0 : snapUp(ny)) + G * SG.spacing.containerTop, false);
+            const nh = endRow(inner) + G * SG.spacing.containerBottom - ny;
             out[u.key].h = Math.round(nh); ub = ny + nh;
           }
         }
         rb = Math.max(rb, ub);
       }
+      // p.54: two or more pictures side by side line up on their bottom edges
+      const pics = r.items.filter(u => u.pic && !boxes.includes(u));
+      if (pics.length > 1 && pics.every((a, i) => pics.every((b, j) => i === j || Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) <= PT))) {
+        const pb = Math.max(...pics.map(u => out[u.key].y + u.h));
+        for (const u of pics) out[u.key].y = Math.round(pb - u.h);
+      }
+      // p.31: a definition beside its pill — one line: in the middle of the pill's height; more lines: on the pill's top
+      for (const pill of r.items.filter(u => u.pill)) {
+        const py = out[pill.key].y;
+        for (const u of r.items) {
+          if (u === pill || u.pill || u.pic || u.box || u.x + u.w > pill.x + PT && u.x < pill.x + pill.w - PT) continue;
+          out[u.key].y = Math.round(u.h <= 1.3 * ROW ? py + (pill.h - u.h) / 2 : py);
+        }
+      }
+      for (const u of r.items) rb = Math.max(rb, out[u.key].y + (out[u.key].h != null ? out[u.key].h : u.h));
       bottom = Math.max(bottom, rb); prev = r;
     });
     return bottom;
@@ -1926,14 +1976,30 @@ function align0(rects, W, mode, only) {
     out[o.key] = { x: Math.round(x) }; cur.get(o.key).x = x;
   };
   if (mode === 'auto') {
-    // each object goes to the margin it is closer to (right for Arabic when equal)
+    // SG 4.4: the content stands on the guide lines of the «Grid» page — each object's edge on the side it is closer to
+    // (right for Arabic when equal) goes to the nearest guide line on that side: the margin, or one of the indents
+    // (a sub-question, an explanation under its answer, «بصيغة أخرى» under a Q question, p.40–42 and p.108). An edge past
+    // the margin comes back to it; an edge far from every line (a column in the middle) stays. Before 2026-12-21 every
+    // object went to the margin, and the indents of the guide were lost.
+    const GR = SG.guides.right.map(v => v * W / 6858000), GL = SG.guides.left.map(v => v * W / 6858000), TOL = 10 * PT;
+    const near = (v, list) => list.reduce((b, g) => Math.abs(g - v) < Math.abs(b - v) ? g : b, list[0]);
+    // QR codes: their left edge on the left margin (p.148)
+    for (const q of qrs) if (q.pic && (!only || !only.length || only.includes(q.key)) && Math.abs(q.x - L) > 0.2 * PT && !hits(q.key, L)) { out[q.key] = { x: Math.round(L) }; cur.get(q.key).x = L; }
     // a few passes: an object blocked by one that moves later gets its place in the next pass, so a second press moves nothing (2026-12-15)
     for (let pass = 0; pass < 4; pass++) {
       const n0 = Object.keys(out).length;
       for (const o of items) {
         if (out[o.key]) continue;
         const RR = rightOf(o), LL = leftOf(o), dl = o.x - LL, dr = RR - (o.x + o.w);
-        place(o, dr <= dl ? RR - o.w : LL);
+        if (dr <= dl) {
+          const e = o.x + o.w, gs = GR.filter(g => g <= RR + 0.5 * PT);
+          const t = e > RR ? RR : near(e, gs.length ? gs : [RR]);
+          if (e > RR || Math.abs(t - e) <= TOL) place(o, t - o.w);
+        } else {
+          const gs = GL.filter(g => g >= LL - 0.5 * PT);
+          const t = o.x < LL ? LL : near(o.x, gs.length ? gs : [LL]);
+          if (o.x < LL || Math.abs(t - o.x) <= TOL) place(o, t);
+        }
       }
       if (Object.keys(out).length === n0) break;
     }
@@ -2617,7 +2683,7 @@ function splitPoint(plan, lay) {
 }
 
 return {
-  questionFlags,
+  questionFlags, spaceFlags,
   NS, PT, ROW, M, FOOT, C, STY, BOX, openPackage, buildPackage, parseXml, serialize, restyle, layout, applyLayout, splitParts, splitPoint, markNames, MARK, applyRole, wrapBox, gridOver, flipChoices, arrangeChoices, qrLink, fillCorrect, WRAP, reflow, spacing, align, findSolutions, hideSolutions, showSolutions, hasSolutions, TEXT_ROLES, BOX_ROLES, G, Y0, snapUp, snapX,
   // used by the templates module
   util: { pX, txX, boxX, gradBoxX, practiceSepX, picX, pillX, pillW, lineX, tableX, otherFormX, otherFormRight, cancelledX, cancelledIcon, cancelledBounds, makeRels, frag, topItems, core, cnvOf, maxId, spTreeOf, kid, kids, desc, xfrmOf, geomOf, setNext: n => { NEXT = n; }, snapUp, yearText, pageNumX, estimateText, iconW, iconH }

@@ -177,8 +177,8 @@ h1 .sub{color:#9aa3b0;font-size:13px;line-height:15px;font-weight:500}
     <div class="sprow" style="display:flex;gap:6px;align-items:center"><span class="splab gt2" style="white-space:nowrap" data-en="Spacing">تنسيق المسافات</span>
       <button type="button" class="sec ico" id="spD" hidden title="نفس المسافة تحت كل جزء حتى آخر خط · ● بين المحدد فقط" data-ar-title="نفس المسافة تحت كل جزء حتى آخر خط · ● بين المحدد فقط" data-en-title="Same space under every part, to the last line · ● selection only"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 2h10M3 14h10"/><rect x="5" y="5" width="6" height="2" rx=".5"/><rect x="5" y="9" width="6" height="2" rx=".5"/></svg></button>
       <!-- Zaher 2026-12-21: two buttons ↔ and ↕ again, «توزيع» (#spD) hidden, its code kept -->
-      <button type="button" class="sec ico" id="spH" title="↔ محاذاة أفقية بقيم SG 4.4 (تلقائي / يمين / يسار) · ● بين المحدد فقط" data-ar-title="↔ محاذاة أفقية بقيم SG 4.4 (تلقائي / يمين / يسار) · ● بين المحدد فقط" data-en-title="↔ Horizontal alignment (SG 4.4 values: auto / right / left) · ● selection only"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M1.8 8h12.4M4.5 5 1.8 8l2.7 3M11.5 5l2.7 3-2.7 3"/></svg></button>
-      <button type="button" class="sec ico" id="spV" title="↕ مسافات رأسية بقيم SG 4.4 · ● بين المحدد فقط" data-ar-title="↕ مسافات رأسية بقيم SG 4.4 · ● بين المحدد فقط" data-en-title="↕ Vertical spacing (SG 4.4 values) · ● selection only"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 1.8v12.4M5 4.5 8 1.8l3 2.7M5 11.5l3 2.7 3-2.7"/></svg></button>
+      <button type="button" class="sec ico" id="spH" title="↔ كل حافة على أقرب خط إرشادي: الهامش أو الإزاحة، والـQR على الهامش (SG 4.4) · ● بين المحدد فقط" data-ar-title="↔ كل حافة على أقرب خط إرشادي: الهامش أو الإزاحة، والـQR على الهامش (SG 4.4) · ● بين المحدد فقط" data-en-title="↔ Each edge on its nearest guide line: the margin or an indent; QR on the margin (SG 4.4) · ● selection only"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M1.8 8h12.4M4.5 5 1.8 8l2.7 3M11.5 5l2.7 3-2.7 3"/></svg></button>
+      <button type="button" class="sec ico" id="spV" title="↕ سطر بين المترابط، و3 قبل سؤال جديد وبعد الدرس وحول العنوان (SG 4.4) · ● بين المحدد فقط" data-ar-title="↕ سطر بين المترابط، و3 قبل سؤال جديد وبعد الدرس وحول العنوان (SG 4.4) · ● بين المحدد فقط" data-en-title="↕ 1 row between related objects, 3 before a new question, after the lesson and around a subtitle (SG 4.4) · ● selection only"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 1.8v12.4M5 4.5 8 1.8l3 2.7M5 11.5l3 2.7 3-2.7"/></svg></button>
       
       <div class="seg seg3 icoseg" id="hAlign">
         <button type="button" data-v="auto" aria-pressed="true" title="محاذاة تلقائية" data-ar-title="محاذاة تلقائية" data-en-title="Automatic alignment"><svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M8 2.5l1.3 3.2 3.2 1.3-3.2 1.3L8 11.5 6.7 8.3 3.5 7l3.2-1.3z"/><path d="M12.5 11.5l.6 1.4 1.4.6-1.4.6-.6 1.4-.6-1.4-1.4-.6 1.4-.6z" stroke-width="1"/></svg></button>
@@ -322,13 +322,28 @@ const SG = (() => {
     },
     // p.154–166 «Without Answers»: the student's writing lines
     lines: { color: 'BFBFBF', w: 6350, wFull: 452.2 * PT, wBesideQR: 14.2 * CM },   // bg1 75% = BFBFBF; from the left margin
-    // p.22 and p.47: the spacing between objects, in rows
+    // The spacing between objects (p.22, p.31, p.40–41, p.47, p.54, p.56, p.80, p.86, p.103, p.108, p.126, p.139, p.143, p.148).
+    // A «row» of the guide is ONE line of the «Grid» page of the template: its lines are 85040 EMU (6.695pt) apart,
+    // from 286727 (22.58pt). So one 11pt text line is two rows, «1 row» between objects is 6.695pt and «3 rows» 20.08pt
+    // (measured in the guide and in MA12S2_138: lesson → text 3 rows, question → answer 1, box → box 1, a box's content
+    // 1 row under its top and 2 over its bottom). Before 2026-12-21 the tool took a row as 13.39pt: every gap was double.
     spacing: {
-      afterLesson: 3, aroundSubtitle: 3,          // compulsory
+      row: 85040,                                 // one row of the guide (= G in the engine)
+      related: 1, unrelated: 3,                   // p.22: 1 row between related objects, 3 between unrelated ones
+      afterLesson: 3, aroundSubtitle: 3,          // p.22, p.31: compulsory, never less
       afterExamQuestion: 3,                       // p.86: «السؤال الأول» of an exam, then three rows
-      oneLineQuestions: 1, aroundQR: 1, aroundPicture: 1,
-      overflowRow: 0.5                            // text more than half a row over the line counts as a whole row
+      oneLineQuestions: 1,                        // p.40: one-line questions back to back: 1 row, not 3
+      aroundQR: 1, aroundPicture: 1,              // p.148, p.54: one row is enough by a picture or a QR, related or not
+      containerTop: 1, containerBottom: 2, betweenContainers: 1,   // p.56 (and p.143 for «معلّق»)
+      sameQuestionTables: 1,                      // p.80: the tables of one question, one row apart
+      betweenVerses: 3,                           // p.103: from the end of a verse's explanation to the next verse
+      mathQuestions: [5, 6],                      // p.126: Math may leave 5–6 rows (or the teacher's room) between questions
+      overflowRow: 0.5                            // p.22: text more than half a row past a line takes that row
     },
+    // the vertical guide lines of the «Grid» page (EMU from the left edge): the margins and the indents on each side,
+    // mirrored (36 ↔ 504pt, 51.2 ↔ 488.8, 76.2 ↔ 463.8, 86 ↔ 454.2). 86pt is the content edge beside a QR (p.47),
+    // 488.8 the content edge beside a container's icon and the 2nd blue line under a Q question (p.42)
+    guides: { right: [6400800, 6207759, 5890099, 5767788], left: [457200, 650240, 968228, 1091960] },
     // p.33–36 «Multiple Choice Questions» (every subject): the options in a row or in a column, each with the
     // bullet O (Avenir Next Arabic, the text's colour); the correct one blue bold, so its O is blue too
     choices: {
@@ -2208,14 +2223,47 @@ function questionFlags(pkg) {
     return !!tx && Q_START.test(tx) && /[؟?:]\s*$|المطلوب/.test(tx);
   });
 }
+// for ↕ (SG 4.4 p.22: 1 row between related objects, 3 between unrelated ones): what each top-level object of the slide
+// is, in the order of the slide's shapes — { name, q: it starts a question (Q bullet, «UULA:question»/«UULA:qhead», a red
+// bold headline, question words ending in ? or :), verse: a line of poetry (two halves apart by tabs, p.103) }
+function spaceFlags(pkg) {
+  const doc = parseXml(pkg.files.slide);
+  return topItems(doc).map(el => {
+    const c = core(el), n = cnvOf(c), name = n ? n.getAttribute('name') || '' : '';
+    const ps = desc(c, 'a', 'p').filter(p => desc(p, 'a', 't').some(t => t.textContent.trim()));
+    const p = ps[0], tx = p ? desc(p, 'a', 't').map(x => x.textContent).join('') : '';
+    const rs = p ? desc(p, 'a', 'r').filter(r => (kid(r, 't', 'a') || {}).textContent && kid(r, 't', 'a').textContent.trim()) : [];
+    const rp = rs[0] && kid(rs[0], 'rPr', 'a'), clr = rp && desc(rp, 'a', 'srgbClr')[0];
+    const redHead = !!(rp && rp.getAttribute('b') === '1' && clr && /^(FF0000|C00000)$/i.test(clr.getAttribute('val')));
+    const q = /^UULA:(question|qhead|examq)/.test(name) || (p && desc(p, 'a', 'buChar').some(b => b.getAttribute('char') === 'Q'))
+      || redHead || (!!tx && Q_START.test(tx) && /[؟?:]\s*$|المطلوب/.test(tx));
+    const verse = ps.length > 0 && ps.length <= 2 && ps.every(pp => /\S\s*\t+\s*\S/.test(desc(pp, 'a', 't').map(x => x.textContent).join('')) && /[\u0600-\u06FF]/.test(desc(pp, 'a', 't').map(x => x.textContent).join('')));
+    return { name, q: !!q, verse };
+  });
+}
 
 // ceil: the bottom of something fixed at the top of the page («تدرب وتفوق» opening a page, a header): the content starts
 // one line under it, never on it (it was moved up onto the banner, then counted as part of it, 2026-12-15)
-// the empty rows between two rows of objects (SG 4.4 p.22): rects may carry gapBefore / gapAfter (in rows)
-function rowGap(prev, r) {
-  return Math.max(1, ...prev.items.map(u => u.gapAfter || 0), ...r.items.map(u => u.gapBefore || 0));
+// SG 4.4 p.22: where a text ends. Text more than half a row past a grid line takes that row; less, and the text counts
+// as ending on the line (a Quran verse or a tall formula a little past it)
+const endRow = y => Y0 + Math.max(0, Math.ceil((y - Y0 - 0.3 * PT) / G - SG.spacing.overflowRow)) * G;
+// the empty rows (of the guide: G each) between two rows of objects. rects may carry gapBefore / gapAfter (compulsory:
+// lesson name, subtitle, exam question), q (starts a question), verse, pic, box. opt.math: Math may keep 5–6 rows (p.126)
+function rowGap(prev, r, opt, was) {
+  const S = SG.spacing;
+  const forced = Math.max(0, ...prev.items.map(u => u.gapAfter || 0), ...r.items.map(u => u.gapBefore || 0));
+  const has = (row, f) => row.items.some(u => u[f]), all = (row, f) => row.items.every(u => u[f]);
+  const oneLine = row => row.y1 - row.y0 <= 1.3 * ROW;
+  let rule = S.related;
+  if (has(prev, 'box') && has(r, 'box')) rule = S.betweenContainers;                 // p.56: boxes side by side in the flow
+  else if (all(prev, 'pic') || all(r, 'pic')) rule = S.aroundPicture;                // p.54: one row by a picture
+  else if (has(r, 'q')) {
+    if (has(prev, 'q') && oneLine(prev) && oneLine(r)) rule = S.oneLineQuestions;   // p.40: one-line questions in a row
+    else rule = opt && opt.math ? Math.max(S.unrelated, was || 0) : S.unrelated;    // p.22 (p.126 for Math)
+  } else if (has(r, 'verse') && !has(prev, 'verse')) rule = S.betweenVerses;         // p.103
+  return Math.max(forced, rule);
 }
-function spacing(rects, W, H, toTop, ceil) {
+function spacing(rects, W, H, toTop, ceil, opt) {
   // a long vertical line (the line between two columns) runs beside many rows: it is not laid out as a row (it joined
   // the rows above with the ones under it, and a second ↕ moved them again, 2026-12-15). It follows the objects
   // beside it instead: its top moves as the highest of them, its bottom as the lowest.
@@ -2255,7 +2303,8 @@ function spacing(rects, W, H, toTop, ceil) {
       // rows that touch (≤ 3pt apart) keep exactly their gap: snapping them opened up to half a line between them,
       // so a second ↕ saw them apart and added a line (2026-12-15)
       // SG 4.4 p.22: one row between objects; three (compulsory) after the lesson name and around a subtitle
-      else top = (r.y0 - prev.y1 <= 3 * PT) ? bottom + (r.y0 - prev.y1) : snapUp(bottom) + ROW * rowGap(prev, r);
+      else if (r.y0 - prev.y1 <= 3 * PT) top = bottom + (r.y0 - prev.y1);
+      else { const was = Math.round((r.y0 - endRow(prev.y1)) / G); top = endRow(bottom) + G * rowGap(prev, r, opt, was); }
       let rb = top;
       for (const u of r.items) {
         const ny = top + (u.y - r.y0);
@@ -2266,13 +2315,29 @@ function spacing(rects, W, H, toTop, ceil) {
           if (ks.length) {
             // a frame stretched up to the top edge of the page: its content still starts where a frame on the
             // first grid line would have it
-            const inner = level(ks, ny <= 2 * PT ? snapUp(Y0) + ROW : snapUp(ny) + ROW, false);
-            const nh = snapUp(inner) + ROW - ny;
+            // p.56: one row between the top of the box and its first object, two between its last object and its bottom
+            const inner = level(ks, (ny <= 2 * PT ? Y0 : snapUp(ny)) + G * SG.spacing.containerTop, false);
+            const nh = endRow(inner) + G * SG.spacing.containerBottom - ny;
             out[u.key].h = Math.round(nh); ub = ny + nh;
           }
         }
         rb = Math.max(rb, ub);
       }
+      // p.54: two or more pictures side by side line up on their bottom edges
+      const pics = r.items.filter(u => u.pic && !boxes.includes(u));
+      if (pics.length > 1 && pics.every((a, i) => pics.every((b, j) => i === j || Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) <= PT))) {
+        const pb = Math.max(...pics.map(u => out[u.key].y + u.h));
+        for (const u of pics) out[u.key].y = Math.round(pb - u.h);
+      }
+      // p.31: a definition beside its pill — one line: in the middle of the pill's height; more lines: on the pill's top
+      for (const pill of r.items.filter(u => u.pill)) {
+        const py = out[pill.key].y;
+        for (const u of r.items) {
+          if (u === pill || u.pill || u.pic || u.box || u.x + u.w > pill.x + PT && u.x < pill.x + pill.w - PT) continue;
+          out[u.key].y = Math.round(u.h <= 1.3 * ROW ? py + (pill.h - u.h) / 2 : py);
+        }
+      }
+      for (const u of r.items) rb = Math.max(rb, out[u.key].y + (out[u.key].h != null ? out[u.key].h : u.h));
       bottom = Math.max(bottom, rb); prev = r;
     });
     return bottom;
@@ -2359,14 +2424,30 @@ function align0(rects, W, mode, only) {
     out[o.key] = { x: Math.round(x) }; cur.get(o.key).x = x;
   };
   if (mode === 'auto') {
-    // each object goes to the margin it is closer to (right for Arabic when equal)
+    // SG 4.4: the content stands on the guide lines of the «Grid» page — each object's edge on the side it is closer to
+    // (right for Arabic when equal) goes to the nearest guide line on that side: the margin, or one of the indents
+    // (a sub-question, an explanation under its answer, «بصيغة أخرى» under a Q question, p.40–42 and p.108). An edge past
+    // the margin comes back to it; an edge far from every line (a column in the middle) stays. Before 2026-12-21 every
+    // object went to the margin, and the indents of the guide were lost.
+    const GR = SG.guides.right.map(v => v * W / 6858000), GL = SG.guides.left.map(v => v * W / 6858000), TOL = 10 * PT;
+    const near = (v, list) => list.reduce((b, g) => Math.abs(g - v) < Math.abs(b - v) ? g : b, list[0]);
+    // QR codes: their left edge on the left margin (p.148)
+    for (const q of qrs) if (q.pic && (!only || !only.length || only.includes(q.key)) && Math.abs(q.x - L) > 0.2 * PT && !hits(q.key, L)) { out[q.key] = { x: Math.round(L) }; cur.get(q.key).x = L; }
     // a few passes: an object blocked by one that moves later gets its place in the next pass, so a second press moves nothing (2026-12-15)
     for (let pass = 0; pass < 4; pass++) {
       const n0 = Object.keys(out).length;
       for (const o of items) {
         if (out[o.key]) continue;
         const RR = rightOf(o), LL = leftOf(o), dl = o.x - LL, dr = RR - (o.x + o.w);
-        place(o, dr <= dl ? RR - o.w : LL);
+        if (dr <= dl) {
+          const e = o.x + o.w, gs = GR.filter(g => g <= RR + 0.5 * PT);
+          const t = e > RR ? RR : near(e, gs.length ? gs : [RR]);
+          if (e > RR || Math.abs(t - e) <= TOL) place(o, t - o.w);
+        } else {
+          const gs = GL.filter(g => g >= LL - 0.5 * PT);
+          const t = o.x < LL ? LL : near(o.x, gs.length ? gs : [LL]);
+          if (o.x < LL || Math.abs(t - o.x) <= TOL) place(o, t);
+        }
       }
       if (Object.keys(out).length === n0) break;
     }
@@ -3050,7 +3131,7 @@ function splitPoint(plan, lay) {
 }
 
 return {
-  questionFlags,
+  questionFlags, spaceFlags,
   NS, PT, ROW, M, FOOT, C, STY, BOX, openPackage, buildPackage, parseXml, serialize, restyle, layout, applyLayout, splitParts, splitPoint, markNames, MARK, applyRole, wrapBox, gridOver, flipChoices, arrangeChoices, qrLink, fillCorrect, WRAP, reflow, spacing, align, findSolutions, hideSolutions, showSolutions, hasSolutions, TEXT_ROLES, BOX_ROLES, G, Y0, snapUp, snapX,
   // used by the templates module
   util: { pX, txX, boxX, gradBoxX, practiceSepX, picX, pillX, pillW, lineX, tableX, otherFormX, otherFormRight, cancelledX, cancelledIcon, cancelledBounds, makeRels, frag, topItems, core, cnvOf, maxId, spTreeOf, kid, kids, desc, xfrmOf, geomOf, setNext: n => { NEXT = n; }, snapUp, yearText, pageNumX, estimateText, iconW, iconH }
@@ -8520,6 +8601,8 @@ function wrapHeight(text, size, name, bold, width) {
 }
 async function spaceSlide(id, only) {
   const { W, H } = await getSize();
+  let fl = null;
+  try { fl = UR.spaceFlags(await UR.openPackage(await exportSlide(id))); } catch (e) {}
   return run(async ctx => {
     const sh = ctx.presentation.slides.getItem(id).shapes;
     sh.load('items/id,items/name,items/type,items/left,items/top,items/width,items/height'); await ctx.sync();
@@ -8538,7 +8621,7 @@ async function spaceSlide(id, only) {
       return { key: k, x: s.left * PT, y: s.top * PT, w: s.width * PT, h: s.height * PT, fixed, box };
     });
     // the objective tables and their instruction line («ظلل…»)
-    const txs = sh.items.map(s => { if (s.type !== 'TextBox' || s.height > 36) return null; try { const r = s.textFrame.textRange; r.load('text,font/size'); return r; } catch (e) { return null; } });
+    const txs = sh.items.map(s => { if (!/^(TextBox|GeometricShape)$/.test(s.type) || s.height > 36) return null; try { const r = s.textFrame.textRange; r.load('text,font/size'); return r; } catch (e) { return null; } });
     await ctx.sync().catch(() => {});
     rects.forEach((r, k) => { const s = sh.items[k]; let t = '', sz = 0; try { t = txs[k] ? txs[k].text || '' : ''; sz = txs[k] ? txs[k].font.size || 0 : 0; } catch (e) {}
       r.okind = s.type === 'Table' ? 'tbl' : (/^UULA Objective Instruction/.test(s.name || '') || /^\s*ظلل/.test(t)) ? 'ins' : '';
@@ -8547,7 +8630,7 @@ async function spaceSlide(id, only) {
       if (/UULA:lesson|^UULA header/.test(nm) || (one && Math.abs(sz - SG.font.lesson / 100) < 0.6)) r.gapAfter = SG.spacing.afterLesson;
       else if (/UULA:topic|^UULA topic/.test(nm) || (one && Math.abs(sz - SG.font.topic / 100) < 0.3)) r.gapBefore = r.gapAfter = SG.spacing.aroundSubtitle;
       // p.86: the main question of an exam («السؤال الأول» on its own line): three rows after it
-      else if (/UULA:examq/.test(nm) || (one && new RegExp(SG.exam.questionRe).test(t) && t.trim().length < 60)) r.gapAfter = SG.spacing.afterExamQuestion; });
+      else if (/UULA:examq/.test(nm) || (one && new RegExp(SG.exam.questionRe).test(t) && t.trim().length < 60)) r.gapBefore = r.gapAfter = SG.spacing.afterExamQuestion; });
     // a text box whose text wraps to more lines than its height (real PowerPoint keeps the old height of an
     // auto-fit box until its text is edited, e.g. after a conversion made the text bigger): the height of the
     // wrapped text, measured line by line, so the next object does not land on it (Zaher 2026-12-21)
@@ -8567,7 +8650,15 @@ async function spaceSlide(id, only) {
       const first = Math.min(...mine.map(r => r.y));
       for (const r of rects) if (r.fixed && !mine.includes(r) && r.y < first && r.y + r.h <= first + PT && r.y < (H - 54) * PT && r.x < W * PT && r.x + r.w > 0 && r.y + r.h > 0 && !(r.w > W * PT * 0.85 && r.h > H * PT * 0.6)) ceil = Math.max(ceil, r.y + r.h);
     }
-    const mv = UR.spacing(mine, W * PT, H * PT, !only, ceil);
+    // SG 4.4 p.22: 3 rows before a new question (and a verse), 1 between related objects — what each object is comes
+    // from the slide's XML (the Q bullet, a red bold headline, «UULA:question»…), matched to the shapes by order and name
+    if (fl) {
+      const byOrder = fl.length === sh.items.length && fl.every((f, k) => f.name === (sh.items[k].name || ''));
+      sh.items.forEach((s, k) => { const f = byOrder ? fl[k] : fl.filter(x => x.name === (s.name || '')).length === 1 ? fl.find(x => x.name === (s.name || '')) : null;
+        if (f) { rects[k].q = f.q; rects[k].verse = f.verse; } });
+    }
+    sh.items.forEach((s, k) => { rects[k].pic = s.type === 'Image'; rects[k].pill = /Definition Pill/i.test(s.name || ''); });
+    const mv = UR.spacing(mine, W * PT, H * PT, !only, ceil, { math: subject === 'math' });
     objGaps(mine, mv);
     // with a selection, the others stay where they are but still count: a selected object that would land on one of
     // them goes under it (one grid row lower, on the page grid), and the selected ones after it follow by as much
@@ -8581,7 +8672,7 @@ async function spaceSlide(id, only) {
         for (let guard = 0; guard < 20; guard++) {
           const hit = others.find(o => o.x < p.r.x + p.r.w - PT && o.x + o.w > p.r.x + PT && o.y < p.y + p.h - PT && o.y + o.h > p.y + PT);
           if (!hit) break;
-          const ny = snap(hit.y + hit.h + ROWE); push += ny - p.y; p.y = ny;
+          const ny = snap(hit.y + hit.h + ROWE / 2); push += ny - p.y; p.y = ny;   // one row of the guide (6.695pt) under it
         }
         mv[p.r.key] = Object.assign(mv[p.r.key] || {}, { y: p.y });
       }
@@ -8680,7 +8771,7 @@ async function alignSlide(id, mode, useSel) {
       const nm = s.name || '';
       const fixed = /^UULA (Footer|Watermark)|^CustomPageNumber_/.test(nm) || s.top >= H - 54 || s.left + s.width <= 0 || s.left >= W || (s.width > W * 0.85 && s.height > H * 0.6);
       let solid = false; try { solid = fills[k] && (fills[k].type === 'Solid' || fills[k].type === 'Gradient'); } catch (e) {}
-      return { key: k, x: s.left * PT, y: s.top * PT, w: s.width * PT, h: s.height * PT, fixed, box: (s.type === 'GeometricShape' && solid && s.width > W * 0.5) || /Container$/.test(nm), kind: s.type === 'Line' ? 'line' : '' };
+      return { key: k, x: s.left * PT, y: s.top * PT, w: s.width * PT, h: s.height * PT, fixed, box: (s.type === 'GeometricShape' && solid && s.width > W * 0.5) || /Container$/.test(nm), kind: s.type === 'Line' ? 'line' : '', pic: s.type === 'Image' };
     });
     // «تدرب وتفوق» stays exactly as it is (size and place of the box and all on it)
     const prac = await practiceKeys(ctx, sh.items, W);

@@ -2210,6 +2210,8 @@ function wrapHeight(text, size, name, bold, width) {
 }
 async function spaceSlide(id, only) {
   const { W, H } = await getSize();
+  let fl = null;
+  try { fl = UR.spaceFlags(await UR.openPackage(await exportSlide(id))); } catch (e) {}
   return run(async ctx => {
     const sh = ctx.presentation.slides.getItem(id).shapes;
     sh.load('items/id,items/name,items/type,items/left,items/top,items/width,items/height'); await ctx.sync();
@@ -2228,7 +2230,7 @@ async function spaceSlide(id, only) {
       return { key: k, x: s.left * PT, y: s.top * PT, w: s.width * PT, h: s.height * PT, fixed, box };
     });
     // the objective tables and their instruction line («ظلل…»)
-    const txs = sh.items.map(s => { if (s.type !== 'TextBox' || s.height > 36) return null; try { const r = s.textFrame.textRange; r.load('text,font/size'); return r; } catch (e) { return null; } });
+    const txs = sh.items.map(s => { if (!/^(TextBox|GeometricShape)$/.test(s.type) || s.height > 36) return null; try { const r = s.textFrame.textRange; r.load('text,font/size'); return r; } catch (e) { return null; } });
     await ctx.sync().catch(() => {});
     rects.forEach((r, k) => { const s = sh.items[k]; let t = '', sz = 0; try { t = txs[k] ? txs[k].text || '' : ''; sz = txs[k] ? txs[k].font.size || 0 : 0; } catch (e) {}
       r.okind = s.type === 'Table' ? 'tbl' : (/^UULA Objective Instruction/.test(s.name || '') || /^\s*ظلل/.test(t)) ? 'ins' : '';
@@ -2237,7 +2239,7 @@ async function spaceSlide(id, only) {
       if (/UULA:lesson|^UULA header/.test(nm) || (one && Math.abs(sz - SG.font.lesson / 100) < 0.6)) r.gapAfter = SG.spacing.afterLesson;
       else if (/UULA:topic|^UULA topic/.test(nm) || (one && Math.abs(sz - SG.font.topic / 100) < 0.3)) r.gapBefore = r.gapAfter = SG.spacing.aroundSubtitle;
       // p.86: the main question of an exam («السؤال الأول» on its own line): three rows after it
-      else if (/UULA:examq/.test(nm) || (one && new RegExp(SG.exam.questionRe).test(t) && t.trim().length < 60)) r.gapAfter = SG.spacing.afterExamQuestion; });
+      else if (/UULA:examq/.test(nm) || (one && new RegExp(SG.exam.questionRe).test(t) && t.trim().length < 60)) r.gapBefore = r.gapAfter = SG.spacing.afterExamQuestion; });
     // a text box whose text wraps to more lines than its height (real PowerPoint keeps the old height of an
     // auto-fit box until its text is edited, e.g. after a conversion made the text bigger): the height of the
     // wrapped text, measured line by line, so the next object does not land on it (Zaher 2026-12-21)
@@ -2257,7 +2259,15 @@ async function spaceSlide(id, only) {
       const first = Math.min(...mine.map(r => r.y));
       for (const r of rects) if (r.fixed && !mine.includes(r) && r.y < first && r.y + r.h <= first + PT && r.y < (H - 54) * PT && r.x < W * PT && r.x + r.w > 0 && r.y + r.h > 0 && !(r.w > W * PT * 0.85 && r.h > H * PT * 0.6)) ceil = Math.max(ceil, r.y + r.h);
     }
-    const mv = UR.spacing(mine, W * PT, H * PT, !only, ceil);
+    // SG 4.4 p.22: 3 rows before a new question (and a verse), 1 between related objects — what each object is comes
+    // from the slide's XML (the Q bullet, a red bold headline, «UULA:question»…), matched to the shapes by order and name
+    if (fl) {
+      const byOrder = fl.length === sh.items.length && fl.every((f, k) => f.name === (sh.items[k].name || ''));
+      sh.items.forEach((s, k) => { const f = byOrder ? fl[k] : fl.filter(x => x.name === (s.name || '')).length === 1 ? fl.find(x => x.name === (s.name || '')) : null;
+        if (f) { rects[k].q = f.q; rects[k].verse = f.verse; } });
+    }
+    sh.items.forEach((s, k) => { rects[k].pic = s.type === 'Image'; rects[k].pill = /Definition Pill/i.test(s.name || ''); });
+    const mv = UR.spacing(mine, W * PT, H * PT, !only, ceil, { math: subject === 'math' });
     objGaps(mine, mv);
     // with a selection, the others stay where they are but still count: a selected object that would land on one of
     // them goes under it (one grid row lower, on the page grid), and the selected ones after it follow by as much
@@ -2271,7 +2281,7 @@ async function spaceSlide(id, only) {
         for (let guard = 0; guard < 20; guard++) {
           const hit = others.find(o => o.x < p.r.x + p.r.w - PT && o.x + o.w > p.r.x + PT && o.y < p.y + p.h - PT && o.y + o.h > p.y + PT);
           if (!hit) break;
-          const ny = snap(hit.y + hit.h + ROWE); push += ny - p.y; p.y = ny;
+          const ny = snap(hit.y + hit.h + ROWE / 2); push += ny - p.y; p.y = ny;   // one row of the guide (6.695pt) under it
         }
         mv[p.r.key] = Object.assign(mv[p.r.key] || {}, { y: p.y });
       }
@@ -2370,7 +2380,7 @@ async function alignSlide(id, mode, useSel) {
       const nm = s.name || '';
       const fixed = /^UULA (Footer|Watermark)|^CustomPageNumber_/.test(nm) || s.top >= H - 54 || s.left + s.width <= 0 || s.left >= W || (s.width > W * 0.85 && s.height > H * 0.6);
       let solid = false; try { solid = fills[k] && (fills[k].type === 'Solid' || fills[k].type === 'Gradient'); } catch (e) {}
-      return { key: k, x: s.left * PT, y: s.top * PT, w: s.width * PT, h: s.height * PT, fixed, box: (s.type === 'GeometricShape' && solid && s.width > W * 0.5) || /Container$/.test(nm), kind: s.type === 'Line' ? 'line' : '' };
+      return { key: k, x: s.left * PT, y: s.top * PT, w: s.width * PT, h: s.height * PT, fixed, box: (s.type === 'GeometricShape' && solid && s.width > W * 0.5) || /Container$/.test(nm), kind: s.type === 'Line' ? 'line' : '', pic: s.type === 'Image' };
     });
     // «تدرب وتفوق» stays exactly as it is (size and place of the box and all on it)
     const prac = await practiceKeys(ctx, sh.items, W);

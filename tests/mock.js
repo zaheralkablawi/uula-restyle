@@ -55,6 +55,10 @@ window.__mock = (() => {
         getSubstring(a, b) { return range(start + a, b); },
         font: {
           set size(v) { rewrite(idx(), pr => pr.setAttribute('sz', String(Math.round(v * 100)))); },
+          // read back like PowerPoint: the first character's value (the spacing test needs the size of a lesson name)
+          get size() { const x = chars().slice(start, len == null ? undefined : start + len).find(x => x.ch.trim() && x.rPr && x.rPr.getAttribute('sz')); if (x) return +x.rPr.getAttribute('sz') / 100; const d = body && [...body.getElementsByTagNameNS(A, 'defRPr')].find(e => e.getAttribute('sz')); return d ? +d.getAttribute('sz') / 100 : null; },
+          get bold() { const x = chars().slice(start).find(x => x.ch.trim()); return !!(x && x.rPr && x.rPr.getAttribute('b') === '1'); },
+          get name() { const x = chars().slice(start).find(x => x.ch.trim() && x.rPr); const f = x && [...x.rPr.children].find(e => e.localName === 'cs' || e.localName === 'latin'); return f ? f.getAttribute('typeface') : null; },
           set bold(v) { rewrite(idx(), pr => v ? pr.setAttribute('b', '1') : pr.removeAttribute('b')); },
           set italic(v) { rewrite(idx(), pr => v ? pr.setAttribute('i', '1') : pr.removeAttribute('i')); },
           set color(v) { rewrite(idx(), pr => setFill(pr, v)); },

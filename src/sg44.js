@@ -63,13 +63,28 @@ const SG = (() => {
     },
     // p.154–166 «Without Answers»: the student's writing lines
     lines: { color: 'BFBFBF', w: 6350, wFull: 452.2 * PT, wBesideQR: 14.2 * CM },   // bg1 75% = BFBFBF; from the left margin
-    // p.22 and p.47: the spacing between objects, in rows
+    // The spacing between objects (p.22, p.31, p.40–41, p.47, p.54, p.56, p.80, p.86, p.103, p.108, p.126, p.139, p.143, p.148).
+    // A «row» of the guide is ONE line of the «Grid» page of the template: its lines are 85040 EMU (6.695pt) apart,
+    // from 286727 (22.58pt). So one 11pt text line is two rows, «1 row» between objects is 6.695pt and «3 rows» 20.08pt
+    // (measured in the guide and in MA12S2_138: lesson → text 3 rows, question → answer 1, box → box 1, a box's content
+    // 1 row under its top and 2 over its bottom). Before 2026-12-21 the tool took a row as 13.39pt: every gap was double.
     spacing: {
-      afterLesson: 3, aroundSubtitle: 3,          // compulsory
+      row: 85040,                                 // one row of the guide (= G in the engine)
+      related: 1, unrelated: 3,                   // p.22: 1 row between related objects, 3 between unrelated ones
+      afterLesson: 3, aroundSubtitle: 3,          // p.22, p.31: compulsory, never less
       afterExamQuestion: 3,                       // p.86: «السؤال الأول» of an exam, then three rows
-      oneLineQuestions: 1, aroundQR: 1, aroundPicture: 1,
-      overflowRow: 0.5                            // text more than half a row over the line counts as a whole row
+      oneLineQuestions: 1,                        // p.40: one-line questions back to back: 1 row, not 3
+      aroundQR: 1, aroundPicture: 1,              // p.148, p.54: one row is enough by a picture or a QR, related or not
+      containerTop: 1, containerBottom: 2, betweenContainers: 1,   // p.56 (and p.143 for «معلّق»)
+      sameQuestionTables: 1,                      // p.80: the tables of one question, one row apart
+      betweenVerses: 3,                           // p.103: from the end of a verse's explanation to the next verse
+      mathQuestions: [5, 6],                      // p.126: Math may leave 5–6 rows (or the teacher's room) between questions
+      overflowRow: 0.5                            // p.22: text more than half a row past a line takes that row
     },
+    // the vertical guide lines of the «Grid» page (EMU from the left edge): the margins and the indents on each side,
+    // mirrored (36 ↔ 504pt, 51.2 ↔ 488.8, 76.2 ↔ 463.8, 86 ↔ 454.2). 86pt is the content edge beside a QR (p.47),
+    // 488.8 the content edge beside a container's icon and the 2nd blue line under a Q question (p.42)
+    guides: { right: [6400800, 6207759, 5890099, 5767788], left: [457200, 650240, 968228, 1091960] },
     // p.33–36 «Multiple Choice Questions» (every subject): the options in a row or in a column, each with the
     // bullet O (Avenir Next Arabic, the text's colour); the correct one blue bold, so its O is blue too
     choices: {

@@ -7,6 +7,7 @@ async function open(file) {
   const b = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', args: ['--no-sandbox'] });
   const pg = await b.newPage({ viewport: { width: 520, height: 1000 } });
   pg.on('pageerror', e => console.log('[pageerror]', e.message));
+  if (process.env.CONSOLE) pg.on('console', m => console.log('[console]', m.text()));
   await pg.route('https://appsforoffice.microsoft.com/**', r => r.fulfill({ body: fs.readFileSync(path.join(__dirname, 'mock.js'), 'utf8'), contentType: 'text/javascript' }));
   await pg.goto('file://' + APP);
   await pg.evaluate(x => window.__mock.addPkg(x), fs.readFileSync(file).toString('base64'));

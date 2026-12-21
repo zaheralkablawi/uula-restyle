@@ -2,11 +2,13 @@
 //   node tests/subject.js <file.pptx> <outdir> <subject> <button id> ["@Shape name" …] [--part=Name:start:len]
 // e.g. node tests/subject.js tests/fixtures/subjects.pptx /tmp/out chemistry cFormula @Chem
 //      node tests/subject.js tests/fixtures/subjects.pptx /tmp/out physics pGivens @Phys --part=Phys:27:3
+//      no @Shape = nothing selected (a button that inserts); --pick=N chooses the N-th symbol of «رموز إسلامية»
 const { open, save, status } = require('./common');
 (async () => {
   const args = process.argv.slice(2);
   const part = (args.find(a => a.startsWith('--part=')) || '').slice(7);
-  const [file, outdir, subject, item, ...sels] = args.filter(a => !a.startsWith('--part='));
+  const pick = (args.find(a => a.startsWith('--pick=')) || '').slice(7);
+  const [file, outdir, subject, item, ...sels] = args.filter(a => !a.startsWith('--part=') && !a.startsWith('--pick='));
   const { b, pg } = await open(file);
   await pg.evaluate(s => { window.__selText = s; }, sels.filter(Boolean));
   if (part) { const [name, start, len] = part.split(':'); await pg.evaluate(q => { window.__textSel = q; }, { name, start: +start, len: +len }); }
@@ -14,6 +16,7 @@ const { open, save, status } = require('./common');
   await pg.click('#subjMenu button[data-subj="' + subject + '"]');
   await pg.evaluate(() => { document.getElementById('status').textContent = ''; });
   await pg.click('.tbtn[data-sitem="' + item + '"]', { force: true });
+  if (pick) await pg.click('.symmenu button[data-i="' + pick + '"]');
   console.log(await status(pg, '.'));
   await save(pg, outdir); await b.close();
 })();

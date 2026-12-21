@@ -86,7 +86,7 @@ const USUB = (() => {
   const SECTION = [
     { id: 'iBrackets', ar: 'أقواس الآية', en: 'Verse brackets', sign: '﴿﴾', op: { brackets: true },
       tip: ['● ← ﴿ الآية ﴾ بخط AGA Arabesque، و۝ ← فاصل الآيات · ص26–28', '● → ﴿ verse ﴾ in AGA Arabesque, ۝ → the verse separator · p.26–28'] },
-    { id: 'iHonor', ar: 'رموز إسلامية', en: 'Honorifics', sign: 'ﷺ', op: { honorifics: true },
+    { id: 'iHonor', ar: 'رموز إسلامية', en: 'Honorifics', sign: 'ﷺ', op: { honorifics: true }, symbols: true,
       tip: ['● «صلى الله عليه وسلم» «رضي الله عنه» «عزّ وجلّ» ← رمزها بخط AGA Arabesque · ص28', '● «ﷺ» «رضي الله عنه» «عزّ وجلّ» → their AGA Arabesque symbol · p.28'] },
     { id: 'aVerse', ar: 'بيت شعر', en: 'Verse', sign: 'ب', op: S.arabic.verse, tip: ['● ← البيت أسود عريض · ثم جدول المفردات وتحته الشرح بسطر · ص103', '● → the verse black bold · then the words table, the explanation a row under it · p.103'] },
     { id: 'aRuqaa', ar: 'خط رقعة', en: 'Ruqaa', sign: 'ر', op: SG.ruqaa, tip: ['● ← Aref Ruqaa 16 · المرحلة المتوسطة فقط · ص27', '● → Aref Ruqaa 16 · intermediate only · p.27'] },
@@ -527,6 +527,89 @@ const USUB = (() => {
     }
     return { xml: UR.serialize(doc), count };
   }
+  // ---------- a button pressed with nothing selected: it inserts (Zaher 2026-12-21) ----------
+  // «كالعادة له وظيفتان: التحويل إذا كان نص أو مربع محددًا، والإدراج إذا لم يكن شيء محددًا». The sample text of a new
+  // box under the last object; the button's own conversion then styles it. null = the button needs a selection.
+  const SAMPLE = {
+    mExample: ['مثال: اكتب المثال هنا'], pGivens: ['المعطيات: اكتب المعطيات هنا'], pLaw: ['القانون'], pSubst: ['التعويض'],
+    pValues: ['v = 20 m/s'], cFormula: ['H2O'], cBold: ['H2O'], sGivens: ['x = 5 cm'], sHead: ['استكشف'],
+    aHarakat: ['اكتب النص المشكول هنا'], iAnswer: ['اكتب الإجابة الأساسية هنا'], iEvidence: ['اكتب الشرح والدليل هنا'],
+    eQuestion: ['Write the translation here'], eAnswer: ['Write the translation here'], eChoice: ['Write the translation here'],
+    iBrackets: ['اكتب نص الآية هنا'], iQuran: ['اكتب نص الآية هنا'], aVerse: ['اكتب بيت الشعر هنا'],
+    iMarks: ['"اكتب نص الحديث هنا"'], qBlank: ['اكتب السؤال هنا\t\t(\t\t\t)'],
+    aWords: ['المفردة: معناها\tالمفردة: معناها', 'المفردة: معناها\tالمفردة: معناها'],
+    dModel: ['النموذج الأول'], dQuestion: ['السؤال الأول']
+  };
+  const NO_SAMPLE = ['cSpace', 'mDigitsAr', 'mDigitsEn', 'oCorrect', 'iHonor'];
+  function sample(it) {
+    if (!it || NO_SAMPLE.includes(it.id)) return null;
+    if (SAMPLE[it.id]) return SAMPLE[it.id];
+    const o = it.op;
+    return o && !o.only && !o.digits && !o.space && ['color', 'b', 'i', 'font', 'sz', 'lnSpc'].some(k => o[k] != null) ? ['اكتب النص هنا'] : null;
+  }
+  // «رموز إسلامية» with nothing selected or a text cursor: a list of the AGA Arabesque symbols, the chosen one goes in
+  // (p.26–28). pieces: { text, sym } runs
+  function symbols() {
+    const AG = SG.arabesque, H = AG.honorifics;
+    return [
+      { ar: 'صلى الله عليه وسلم ﷺ', en: 'Peace be upon him ﷺ', pieces: [{ text: H[0].ch, sym: true }] },
+      { ar: 'رضي الله عنه / عنها', en: 'May Allah be pleased with him', pieces: [{ text: H[1].ch, sym: true }] },
+      { ar: 'عزّ وجلّ ﷻ', en: 'Exalted ﷻ', pieces: [{ text: H[2].ch, sym: true }] },
+      { ar: 'أقواس الآية ﴿ ﴾', en: 'Verse brackets ﴿ ﴾', pieces: [{ text: AG.open, sym: true }, { text: '  ' }, { text: AG.close, sym: true }] },
+      { ar: 'فاصل الآيات ۝', en: 'Verse separator ۝', pieces: [{ text: AG.sep, sym: true }] }
+    ];
+  }
+  // the pieces into the selected box: at a character position (the text cursor: paragraphs count one character
+  // between them, as PowerPoint counts), or 'all' = in place of its whole text. The new runs take the look of the
+  // run they go into
+  function insertAt(pkg, at, pieces) {
+    const doc = UR.parseXml(pkg.files.slide);
+    const el = topItems(doc).find(e => { const n = cnvOf(core(e)); return n && / #ursel$/.test(n.getAttribute('name') || ''); });
+    const tx = el && [...core(el).children].find(c => c.localName === 'txBody'); if (!tx) throw new Error('nosel');
+    const paras = kidsA(tx, 'p'); if (!paras.length) throw new Error('nosel');
+    const mkRun = (tpl, text, sym) => {
+      const r = tpl ? tpl.cloneNode(true) : mk(doc, 'r');
+      [...r.children].filter(x => x.localName !== 'rPr').forEach(x => r.removeChild(x));
+      const t = mk(doc, 't'); t.textContent = text; r.appendChild(t);
+      if (sym) setSym(rPrOf(r), SG.arabesque.font);
+      return r;
+    };
+    // a run made from the paragraph's end look, for an empty paragraph
+    const fromEnd = p => { const e = kidsA(p, 'endParaRPr')[0], r = mk(doc, 'r'); if (e) { const pr = mk(doc, 'rPr'); [...e.attributes].forEach(a => pr.setAttribute(a.name, a.value)); [...e.children].forEach(c => pr.appendChild(c.cloneNode(true))); r.appendChild(pr); } r.appendChild(mk(doc, 't')); return r; };
+    let para = paras[0], tpl = null, ref = null, split = 0;
+    if (at === 'all') {
+      paras.slice(1).forEach(p => tx.removeChild(p));
+      const rs = [...para.children].filter(c => ['r', 'br', 'fld'].includes(c.localName));
+      tpl = rs.find(c => c.localName === 'r') || null;
+      if (tpl) tpl = tpl.cloneNode(true);
+      rs.forEach(c => para.removeChild(c));
+      ref = kidsA(para, 'endParaRPr')[0] || null;
+      if (!tpl) tpl = fromEnd(para);
+    } else {
+      let pos = 0, found = false;
+      for (let pi = 0; pi < paras.length && !found; pi++) {
+        const p = paras[pi], kids = [...p.children].filter(c => ['r', 'br', 'fld'].includes(c.localName));
+        for (const c of kids) {
+          const len = c.localName === 'br' ? 1 : desc(c, 'a', 't').map(t => t.textContent).join('').length;
+          if (c.localName === 'r' && at >= pos && at <= pos + len) {
+            para = p; tpl = c; split = at - pos; found = true; break;
+          }
+          pos += len;
+          if (at <= pos && c.localName !== 'r') { para = p; ref = c.nextSibling; tpl = kids.find(k => k.localName === 'r') || fromEnd(p); split = -1; found = true; break; }
+        }
+        if (!found && (at <= pos || pi === paras.length - 1)) { para = p; ref = kidsA(p, 'endParaRPr')[0] || null; tpl = kids.filter(k => k.localName === 'r').pop() || fromEnd(p); split = -1; found = true; }
+        pos += 1;   // the paragraph mark
+      }
+      if (split >= 0) {
+        // cut the run at the cursor: the pieces go between its two halves
+        const t = kidsA(tpl, 't')[0], text = t ? t.textContent : '';
+        if (split > 0 && split < text.length) { const a = tpl.cloneNode(true); kidsA(a, 't')[0].textContent = text.slice(0, split); para.insertBefore(a, tpl); t.textContent = text.slice(split); ref = tpl; }
+        else ref = split === 0 ? tpl : tpl.nextSibling;
+      }
+    }
+    for (const pc of pieces) para.insertBefore(mkRun(tpl, pc.text, pc.sym), ref);
+    return { xml: UR.serialize(doc), count: 1 };
+  }
   // p.103: «word: meaning» entries (one a paragraph, or several in a paragraph apart by tabs or long spaces) of the
   // selected boxes → the words table in the place of the first box; what is under it moves by the change of height
   function wordsTable(pkg) {
@@ -660,6 +743,6 @@ const USUB = (() => {
   const rangeOk = op => op && !op.tag && !op.only && !op.digits && !op.marks && !op.space && !op.lnSpc && !op.algn && op.rtl == null && ['color', 'b', 'i', 'font', 'sz'].some(k => op[k] != null);
 
 
-  return { LIST, ITEMS, GENERAL, SECTION, PICS, DOCS, item, pics, unusedCells, wordsTable, ksaAnswers, apply, addLine, options, rangeOk, HARAKAT, latinPieces, toAr, toEn };
+  return { LIST, ITEMS, GENERAL, SECTION, PICS, DOCS, item, sample, symbols, insertAt, pics, unusedCells, wordsTable, ksaAnswers, apply, addLine, options, rangeOk, HARAKAT, latinPieces, toAr, toEn };
 })();
 if (typeof module !== 'undefined') module.exports = USUB;

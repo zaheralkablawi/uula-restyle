@@ -15,7 +15,16 @@ let subject = 'math';
 
 // ---------- status / results ----------
 const status = $('status'), res = $('res');
-const say = (m, cls) => { status.textContent = m || ''; status.className = 'status' + (cls ? ' ' + cls : ''); };
+const say = (m, cls) => { status.textContent = m || ''; status.className = 'status' + (cls ? ' ' + cls : ''); if (m && /^(حدّد|حدد|لا يوجد في المحدد|First select|Select |Nothing in the selection)/.test(m)) toast(m); };
+// a message that asks to select something first: red, at the top of the pane, for a few seconds (Zaher 2026-12-21:
+// «رسالة واضحة بلون مميز»; the status line is under the cards and was not seen)
+let toastTimer = 0;
+function toast(m) {
+  let t = document.getElementById('toast');
+  if (!t) { t = document.createElement('div'); t.id = 'toast'; t.className = 'toast'; t.setAttribute('role', 'alert'); t.addEventListener('click', () => { t.hidden = true; }); document.body.appendChild(t); }
+  t.textContent = m.replace(/\s*[.!]+\s*$/, '') + ' !'; t.hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 4000);
+}
 const tsay = m => say(m);
 const prog = f => { $('prog').hidden = f == null; if (f != null) $('prog').firstElementChild.style.width = Math.round(f * 100) + '%'; };
 function line(cls, html) { const d = document.createElement('div'); d.className = 'ln ' + cls; d.innerHTML = html; res.appendChild(d); return d; }
@@ -1062,8 +1071,8 @@ async function arrangeSelected(layout) {
     const r = UR.arrangeChoices(pkg, layout, mcqDir);
     if (!r.count) { await clearSel(slideId); say(L('حدّد مربعَي نص أو أكثر.', 'Select two or more text boxes.')); return; }
     let newId = slideId;
-    if (!(await UQ.apply(slideId, pkg.files.slide, r.xml, exportSlide).catch(() => false))) {
-      newId = await insertAfter(await UR.buildPackage(pkg, r.xml, null), slideId);
+    if (sample || !(await UQ.apply(slideId, before, r.xml, exportSlide).catch(() => false))) {
+      newId = await insertAfter(await UR.buildPackage(pkg, r.xml, rels), slideId);
       await deleteSlide(slideId);
     }
     await run(async ctx => {
@@ -1203,7 +1212,8 @@ const MERGED = [
   // p.50 Arabic poetry
   { g: 'شعر', ge: 'Poetry', title: ['الشعر', 'Poetry'], full: ['تنسيق أبيات الشعر العربي · ص50', 'Arabic poetry · p.50'], only: ['arabic'], items: [{ s: 'aVerse' }, { s: 'aWords' }] },
   // p.52–54 Images
-  { g: 'صور', ge: 'Images', title: ['الصور', 'Images'], full: ['الصور · ص52–54', 'Images · p.52–54'], items: USUB.PICS.map(x => ({ s: x.id })) },
+  { g: 'صور', ge: 'Images', title: ['الصور', 'Images'], full: ['الصور · ص52–54', 'Images · p.52–54'], items: USUB.PICS.map(x => ({ s: x.id })).concat([
+    { id: 'qrPic', ar: 'صورة QR', en: 'QR picture', col: '1F71DE', tpl: 'qrPic' }]) },   // also here (Zaher 2026-12-21)
   // p.56–60 Sections & Backgrounds
   { g: 'إطارات', ge: 'Frames', title: ['الإطارات', 'Frames'], full: ['Sections & Backgrounds · ص56–60', 'Sections & Backgrounds · p.56–60'], items: [
     { id: 'note', ar: 'ملاحظة', en: 'Note', role: 'note', tpl: 'note' },
@@ -1212,9 +1222,6 @@ const MERGED = [
     { id: 'formula', ar: 'قوانين', en: 'Formulas', role: 'formula', tpl: 'formula' },
     { id: 'activity', ar: 'نشاط', en: 'Activity', role: 'activity', tpl: 'activity' },
     { id: 'mars', ar: 'من المريخ', en: 'From Mars', role: 'mars', tpl: 'mars' }] },
-  // p.62–64 تدرب و تفوق
-  { g: 'نهاية الدرس', ge: 'Practice', title: ['تدرب وتفوق', 'Practice'], full: ['تدرب و تفوق · ص62–64', 'Practice & excel · p.62–64'], items: [
-    { id: 'practice', ar: 'تدرب وتفوق', en: 'Practice & excel', col: 'EBE6FE', tpl: 'practice' }] },
   // p.66–70 Math & Arabic Symbols: the math grids (blue 0.5pt line between the columns) and the graph grid
   { g: 'رموز', ge: 'Symbols', title: ['الرموز', 'Symbols'], full: ['Math & Arabic Symbols · ص66–70', 'Math & Arabic Symbols · p.66–70'], only: SCI, items: [
     { id: 'cols2', ar: 'أعمدة بفاصل', en: 'Columns + line', col: '4472C4', tpl: 'cols2', only: ['math'] },
@@ -1235,7 +1242,10 @@ const MERGED = [
   // p.147–152 QR Guide
   { g: 'QR', ge: 'QR', title: ['QR', 'QR'], full: ['تعليمات الكيو آر / QR Guide · ص147–152', 'QR Guide · p.147–152'], items: [
     { id: 'qrPic', ar: 'صورة QR', en: 'QR picture', col: '1F71DE', tpl: 'qrPic' },
-    { id: 'qrlink', ar: 'QR برابط', en: 'Linked QR', col: '1F71DE' }] }
+    { id: 'qrlink', ar: 'QR برابط', en: 'Linked QR', col: '1F71DE' }] },
+  // p.62–64 تدرب و تفوق: always the last card (Zaher 2026-12-21: «دائمًا أسفل القائمة»), outside the guide's order
+  { g: 'نهاية الدرس', ge: 'Practice', title: ['تدرب وتفوق', 'Practice'], full: ['تدرب و تفوق · ص62–64', 'Practice & excel · p.62–64'], items: [
+    { id: 'practice', ar: 'تدرب وتفوق', en: 'Practice & excel', col: 'EBE6FE', tpl: 'practice' }] }
 ];
 // buttons that are not on a section card but on a subject's exceptions card (Math, p.124–129)
 const CARD_EXTRA = [
@@ -1312,12 +1322,12 @@ async function mergedPress(id) {
 let needTimer = 0;
 function needSel(it) {
   const msg = L('حدّد أولًا الكائن الذي تريد تحويله إلى «' + it.ar + '»', 'First select the object to turn into «' + it.en + '»');
-  say(msg + '.');
+  say(msg + ' !');
   const h = $('selHint'); if (!h) return;
   h.dataset.on = 'need'; h.innerHTML = msg + ' <b>!</b>';
   clearTimeout(needTimer); needTimer = setTimeout(selPaint, 3500);
 }
-$('roles').addEventListener('click', e => { const b = e.target.closest('.tbtn'); if (!b) return; if (b.dataset.sitem) subjPress(b.dataset.sitem); else mergedPress(b.dataset.item); });
+$('roles').addEventListener('click', e => { const b = e.target.closest('.tbtn'); if (!b) return; if (b.dataset.sitem) subjPress(b.dataset.sitem, b); else mergedPress(b.dataset.item); });
 // the same solution buttons beside «Hide solutions»
 function buildSolRoles() {
   const host = $('solRoles'); if (!host) return; host.innerHTML = '';
@@ -1910,11 +1920,46 @@ $('subjMenu').addEventListener('click', e => { const b = e.target.closest('butto
 document.addEventListener('click', e => { if (!$('subjMenu').hidden && !e.target.closest('#subjWrap')) subjMenu(false); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') subjMenu(false); });
 
+// «رموز إسلامية»: { none } = nothing selected (a new box), { at } = a text cursor in one box (no characters selected),
+// null = a selection (the button converts it)
+async function symMode() {
+  return run(async ctx => {
+    const shapes = ctx.presentation.getSelectedShapes(); shapes.load('items/id'); await ctx.sync();
+    if (!shapes.items.length) return { none: true };
+    if (shapes.items.length > 1) return null;
+    let tr; try { tr = ctx.presentation.getSelectedTextRange(); tr.load('text,start,length'); await ctx.sync(); } catch (e) { return null; }
+    if (!tr || tr.isNullObject || (tr.text || '').length || typeof tr.start !== 'number') return null;
+    return { at: tr.start };
+  });
+}
+// the list under the button; resolves with the chosen symbol, or null (Esc, a click elsewhere)
+function pickSymbol(btn) {
+  return new Promise(done => {
+    document.querySelectorAll('.symmenu').forEach(m => m.remove());
+    const m = document.createElement('div'); m.className = 'menu symmenu'; m.setAttribute('role', 'menu');
+    const list = USUB.symbols();
+    m.innerHTML = list.map((x, i) => '<button type="button" role="menuitem" data-i="' + i + '">' + L(x.ar, x.en) + '</button>').join('');
+    const r = (btn || document.body).getBoundingClientRect();
+    Object.assign(m.style, { position: 'fixed', top: Math.round(r.bottom + 2) + 'px', insetInlineStart: 'auto', left: Math.max(4, Math.round(Math.min(r.left, innerWidth - 190))) + 'px', minWidth: '180px', zIndex: 50 });
+    document.body.appendChild(m);
+    const close = v => { m.remove(); document.removeEventListener('click', away, true); document.removeEventListener('keydown', esc); done(v); };
+    const away = e => { if (!m.contains(e.target)) { e.stopPropagation(); close(null); } };
+    const esc = e => { if (e.key === 'Escape') close(null); };
+    m.addEventListener('click', e => { const b = e.target.closest('button[data-i]'); if (b) close(list[+b.dataset.i]); });
+    setTimeout(() => { document.addEventListener('click', away, true); document.addEventListener('keydown', esc); });
+  });
+}
 // a subject button: the selected text (a part of a box, when only a part is selected) or the selected objects
 // take the subject's style in their place; nothing moves
-async function subjPress(id) {
+async function subjPress(id, btn) {
   const it = USUB.item(id);
   if (!it || busy || !supported) return;
+  // «رموز إسلامية» with nothing selected or a text cursor: the list of symbols first, the chosen one goes in
+  let mode = null, pick = null;
+  if (it.symbols) {
+    mode = await symMode().catch(() => null);
+    if (mode) { pick = await pickSymbol(btn); if (!pick) return; }
+  }
   busy = true; lock(); rsay('');
   await snapOp([await currentId().catch(() => null)].filter(Boolean));
   let slideId = null;
@@ -1951,11 +1996,23 @@ async function subjPress(id) {
       await ctx.sync(); return { id: slides.items[0].id, n: shapes.items.length };
     });
     if (!got) return;
-    if (!got.n && !it.line && !it.ksaAnswers) return needSel(it);
+    // nothing selected: a button that can insert puts a new box under the last object, and converts it (Zaher 2026-12-21)
+    const sample = !got.n && !it.line && !it.ksaAnswers ? (pick ? ['x'] : USUB.sample(it)) : null;
+    if (!got.n && !it.line && !it.ksaAnswers && !sample) return needSel(it);
     slideId = got.id;
     const pkg = await UR.openPackage(await exportSlide(slideId));
+    const before = pkg.files.slide;
+    let rels = null;
+    if (sample) {
+      URT.setOpt({ sample, sampleGap: it.op && (it.op.tag === 'topic') ? 3 : 1 });
+      const t = URT.apply(pkg, 'subjSample');
+      // the new box is «the selection» for the conversion; the other marks of the template go
+      let k = 0;
+      pkg.files.slide = t.xml.replace(/ name="UULA subjSample #ur\d+"/g, () => ' name="' + (k++ ? 'UULA ' + it.en : 'UULA ' + it.en + ' #ursel') + '"').replace(/ #ur\d+"/g, '"');
+      rels = t.rels;
+    }
     let r;
-    try { r = it.line ? USUB.addLine(pkg, it.line) : it.pics ? USUB.pics(pkg, it.pics) : it.table ? USUB.unusedCells(pkg) : it.words ? USUB.wordsTable(pkg) : it.ksaAnswers ? USUB.ksaAnswers(pkg) : it.choices ? USUB.options(pkg, it.choices) : USUB.apply(pkg, it.op, it.pin); }
+    try { r = pick ? USUB.insertAt(pkg, mode.none ? 'all' : mode.at, pick.pieces) : it.line ? USUB.addLine(pkg, it.line) : it.pics ? USUB.pics(pkg, it.pics) : it.table ? USUB.unusedCells(pkg) : it.words ? USUB.wordsTable(pkg) : it.ksaAnswers ? USUB.ksaAnswers(pkg) : it.choices ? USUB.options(pkg, it.choices) : USUB.apply(pkg, it.op, it.pin); }
     catch (e) { await clearSel(slideId); slideId = null; if (e.message === 'nosel') return needSel(it); if (e.message === 'notable') { say(L('حدّد جدولًا أولًا !', 'Select a table first!')); return; } if (e.message === 'two') { say(L('حدّد صورتين أو أكثر أولًا !', 'Select two or more pictures first!')); return; } throw e; }
     if (!it.line && !it.choices && !it.pin && !r.count) { await clearSel(slideId); slideId = null; rsay(L('لا يوجد في المحدد ما يتغيّر بـ«' + it.ar + '».', 'Nothing in the selection changes with «' + it.en + '».')); return; }
     let newId = slideId;
@@ -1972,6 +2029,8 @@ async function subjPress(id) {
       sel.forEach(x => { x.name = x.name.replace(/ #ursel$/, ''); }); await ctx.sync();
       try { if (sel.length) ctx.presentation.slides.getItem(newId).setSelectedShapes(sel.map(x => x.id)); await ctx.sync(); } catch (e) {}
     }).catch(() => {});
+    if (pick) { rsay(mode.none ? L('أُضيف الرمز «' + pick.ar + '» في الأسفل.', 'The symbol «' + pick.en + '» was added at the bottom.') : L('أُدرج الرمز «' + pick.ar + '».', 'The symbol «' + pick.en + '» was inserted.')); return; }
+    if (sample) { rsay(L('أُضيف «' + it.ar + '» في الأسفل، اكتب فيه.', '«' + it.en + '» was added at the bottom: type in it.')); return; }
     rsay(it.ksaAnswers ? (r.empty ? L('أُضيف جدول أجوبة فارغ: اكتب الحروف واسم الوحدة والدرس', 'An empty answers table was added: type the letters and the names') : L('أُضيف جدول الأجوبة، وفيه ' + r.count + ' من الإجابات', 'Answers table added: ' + r.count + ' answers')) + (r.over ? L('، وتجاوز أسفل الصفحة.', ', and it goes past the bottom.') : '.')
       : it.line ? L('أُضيف الخط الفاصل.', 'The divider line was added.')
       : it.choices ? L('رُتّبت ' + r.count + ' خيارات بنقاط O.', r.count + ' options arranged with O bullets.')

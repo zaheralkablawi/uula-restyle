@@ -52,6 +52,8 @@ h1 .sub{color:#9aa3b0;font-size:13px;line-height:15px;font-weight:500}
 .tog svg{transition:transform .15s}.tog[aria-expanded="false"] svg{transform:rotate(90deg)}
 .prog{height:6px;border-radius:3px;background:var(--line);overflow:hidden}.prog i{display:block;height:100%;width:0;background:var(--accent);transition:width .2s}
 .status{font-size:12px;color:var(--muted);min-height:1.2em}
+.toast{position:fixed;top:6px;left:8px;right:8px;z-index:60;background:#FDECEA;color:#C00000;border:1px solid #F4B6B0;border-radius:8px;padding:8px 10px;font-size:12px;font-weight:700;text-align:center;box-shadow:0 2px 8px rgba(0,0,0,.15);cursor:pointer}
+.toast[hidden]{display:none}
 .res{display:grid;gap:4px;font-size:12px}
 .res .ln{display:flex;gap:6px;align-items:baseline}
 .res .ok{color:var(--ok)}.res .warn{color:var(--warn)}.res .err{color:var(--err)}
@@ -165,9 +167,7 @@ h1 .sub{color:#9aa3b0;font-size:13px;line-height:15px;font-weight:500}
     <!-- Zaher 2026-12-15: the convert button at the far right (its words only as a tip), ↶ ↷ on the same row; the «nothing selected» box removed -->
     <div style="display:flex;gap:6px;align-items:center;justify-content:space-between"><button type="button" class="big" id="goBtn" style="min-width:90px;padding:0 16px" data-en="Convert" data-ar-title="تحويل الشريحة لستايل علا ← خط · ألوان · شبكة" data-en-title="Restyle the slide → font · colours · grid" title="تحويل الشريحة لستايل علا ← خط · ألوان · شبكة">تحويل</button><div class="appmenu" id="subjWrap" style="flex:1;min-width:0;display:flex;justify-content:center"><button type="button" class="sec" id="subjBtn" aria-expanded="false" style="max-width:100%;min-width:0;display:flex;align-items:center;gap:4px" data-ar-title="المادة: كل مادة تضيف أزرار استثناءاتها (SG 4.4 ص96–137)" data-en-title="Subject: each subject adds the buttons of its exceptions (SG 4.4 p.96–137)" title="المادة"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"><path d="M2.5 3.2c2-.8 3.9-.6 5.5.6v9.4c-1.6-1.2-3.5-1.4-5.5-.6zM13.5 3.2c-2-.8-3.9-.6-5.5.6v9.4c1.6-1.2 3.5-1.4 5.5-.6z"/></svg><span id="subjLbl" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">عام</span><span aria-hidden="true" style="font-size:9px;opacity:.7">▼</span></button><div class="menu" id="subjMenu" hidden style="inset-inline-end:auto;min-width:150px"></div></div><div style="display:flex;gap:6px"><button type="button" class="ib" id="opUndo" style="flex:none;width:32px" data-ar-title="تراجع عن آخر عملية دفعة واحدة" data-en-title="Undo the last operation at once" title="تراجع عن آخر عملية دفعة واحدة"><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 5L3.5 8.5 7 12"/><path d="M3.5 8.5H12a4.5 4.5 0 010 9H9"/></svg></button><button type="button" class="ib" id="opRedo" style="flex:none;width:32px" data-ar-title="إعادة آخر عملية تراجعت عنها" data-en-title="Redo the last undone operation" title="إعادة آخر عملية تراجعت عنها"><svg style="transform:scaleX(-1)" viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 5L3.5 8.5 7 12"/><path d="M3.5 8.5H12a4.5 4.5 0 010 9H9"/></svg></button></div></div>
     <div id="selHint" class="selhint" style="display:none"></div>
-    <div class="sep"></div>
-    <div id="roles" style="display:grid;gap:4px"></div>
-    <div class="sep"></div>
+    <!-- Zaher 2026-12-21: the spacing row right under the top row («ارفعها إلى أعلى») -->
     <div class="sprow" style="display:flex;gap:6px;align-items:center"><span class="splab gt2" style="white-space:nowrap" data-en="Spacing">تنسيق المسافات</span>
       <button type="button" class="sec ico" id="spD" title="نفس المسافة تحت كل جزء حتى آخر خط · ● بين المحدد فقط" data-ar-title="نفس المسافة تحت كل جزء حتى آخر خط · ● بين المحدد فقط" data-en-title="Same space under every part, to the last line · ● selection only"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 2h10M3 14h10"/><rect x="5" y="5" width="6" height="2" rx=".5"/><rect x="5" y="9" width="6" height="2" rx=".5"/></svg></button>
       <!-- Zaher 2026-12-15: ↔ and ↕ merged into one button (horizontal, then vertical); #spH kept hidden -->
@@ -179,6 +179,8 @@ h1 .sub{color:#9aa3b0;font-size:13px;line-height:15px;font-weight:500}
         <button type="button" data-v="left" aria-pressed="false" title="محاذاة لليسار" data-ar-title="محاذاة لليسار" data-en-title="Align left"><svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2 3h10M2 6.5h7M2 10h10M2 13.5h7"/></svg></button>
       </div>
     </div>
+    <div class="sep"></div>
+    <div id="roles" style="display:grid;gap:4px"></div>
     <input type="file" id="docxFile" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden>
   </section>
 
@@ -3134,7 +3136,7 @@ const USUB = (() => {
   const SECTION = [
     { id: 'iBrackets', ar: 'أقواس الآية', en: 'Verse brackets', sign: '﴿﴾', op: { brackets: true },
       tip: ['● ← ﴿ الآية ﴾ بخط AGA Arabesque، و۝ ← فاصل الآيات · ص26–28', '● → ﴿ verse ﴾ in AGA Arabesque, ۝ → the verse separator · p.26–28'] },
-    { id: 'iHonor', ar: 'رموز إسلامية', en: 'Honorifics', sign: 'ﷺ', op: { honorifics: true },
+    { id: 'iHonor', ar: 'رموز إسلامية', en: 'Honorifics', sign: 'ﷺ', op: { honorifics: true }, symbols: true,
       tip: ['● «صلى الله عليه وسلم» «رضي الله عنه» «عزّ وجلّ» ← رمزها بخط AGA Arabesque · ص28', '● «ﷺ» «رضي الله عنه» «عزّ وجلّ» → their AGA Arabesque symbol · p.28'] },
     { id: 'aVerse', ar: 'بيت شعر', en: 'Verse', sign: 'ب', op: S.arabic.verse, tip: ['● ← البيت أسود عريض · ثم جدول المفردات وتحته الشرح بسطر · ص103', '● → the verse black bold · then the words table, the explanation a row under it · p.103'] },
     { id: 'aRuqaa', ar: 'خط رقعة', en: 'Ruqaa', sign: 'ر', op: SG.ruqaa, tip: ['● ← Aref Ruqaa 16 · المرحلة المتوسطة فقط · ص27', '● → Aref Ruqaa 16 · intermediate only · p.27'] },
@@ -3575,6 +3577,89 @@ const USUB = (() => {
     }
     return { xml: UR.serialize(doc), count };
   }
+  // ---------- a button pressed with nothing selected: it inserts (Zaher 2026-12-21) ----------
+  // «كالعادة له وظيفتان: التحويل إذا كان نص أو مربع محددًا، والإدراج إذا لم يكن شيء محددًا». The sample text of a new
+  // box under the last object; the button's own conversion then styles it. null = the button needs a selection.
+  const SAMPLE = {
+    mExample: ['مثال: اكتب المثال هنا'], pGivens: ['المعطيات: اكتب المعطيات هنا'], pLaw: ['القانون'], pSubst: ['التعويض'],
+    pValues: ['v = 20 m/s'], cFormula: ['H2O'], cBold: ['H2O'], sGivens: ['x = 5 cm'], sHead: ['استكشف'],
+    aHarakat: ['اكتب النص المشكول هنا'], iAnswer: ['اكتب الإجابة الأساسية هنا'], iEvidence: ['اكتب الشرح والدليل هنا'],
+    eQuestion: ['Write the translation here'], eAnswer: ['Write the translation here'], eChoice: ['Write the translation here'],
+    iBrackets: ['اكتب نص الآية هنا'], iQuran: ['اكتب نص الآية هنا'], aVerse: ['اكتب بيت الشعر هنا'],
+    iMarks: ['"اكتب نص الحديث هنا"'], qBlank: ['اكتب السؤال هنا\t\t(\t\t\t)'],
+    aWords: ['المفردة: معناها\tالمفردة: معناها', 'المفردة: معناها\tالمفردة: معناها'],
+    dModel: ['النموذج الأول'], dQuestion: ['السؤال الأول']
+  };
+  const NO_SAMPLE = ['cSpace', 'mDigitsAr', 'mDigitsEn', 'oCorrect', 'iHonor'];
+  function sample(it) {
+    if (!it || NO_SAMPLE.includes(it.id)) return null;
+    if (SAMPLE[it.id]) return SAMPLE[it.id];
+    const o = it.op;
+    return o && !o.only && !o.digits && !o.space && ['color', 'b', 'i', 'font', 'sz', 'lnSpc'].some(k => o[k] != null) ? ['اكتب النص هنا'] : null;
+  }
+  // «رموز إسلامية» with nothing selected or a text cursor: a list of the AGA Arabesque symbols, the chosen one goes in
+  // (p.26–28). pieces: { text, sym } runs
+  function symbols() {
+    const AG = SG.arabesque, H = AG.honorifics;
+    return [
+      { ar: 'صلى الله عليه وسلم ﷺ', en: 'Peace be upon him ﷺ', pieces: [{ text: H[0].ch, sym: true }] },
+      { ar: 'رضي الله عنه / عنها', en: 'May Allah be pleased with him', pieces: [{ text: H[1].ch, sym: true }] },
+      { ar: 'عزّ وجلّ ﷻ', en: 'Exalted ﷻ', pieces: [{ text: H[2].ch, sym: true }] },
+      { ar: 'أقواس الآية ﴿ ﴾', en: 'Verse brackets ﴿ ﴾', pieces: [{ text: AG.open, sym: true }, { text: '  ' }, { text: AG.close, sym: true }] },
+      { ar: 'فاصل الآيات ۝', en: 'Verse separator ۝', pieces: [{ text: AG.sep, sym: true }] }
+    ];
+  }
+  // the pieces into the selected box: at a character position (the text cursor: paragraphs count one character
+  // between them, as PowerPoint counts), or 'all' = in place of its whole text. The new runs take the look of the
+  // run they go into
+  function insertAt(pkg, at, pieces) {
+    const doc = UR.parseXml(pkg.files.slide);
+    const el = topItems(doc).find(e => { const n = cnvOf(core(e)); return n && / #ursel$/.test(n.getAttribute('name') || ''); });
+    const tx = el && [...core(el).children].find(c => c.localName === 'txBody'); if (!tx) throw new Error('nosel');
+    const paras = kidsA(tx, 'p'); if (!paras.length) throw new Error('nosel');
+    const mkRun = (tpl, text, sym) => {
+      const r = tpl ? tpl.cloneNode(true) : mk(doc, 'r');
+      [...r.children].filter(x => x.localName !== 'rPr').forEach(x => r.removeChild(x));
+      const t = mk(doc, 't'); t.textContent = text; r.appendChild(t);
+      if (sym) setSym(rPrOf(r), SG.arabesque.font);
+      return r;
+    };
+    // a run made from the paragraph's end look, for an empty paragraph
+    const fromEnd = p => { const e = kidsA(p, 'endParaRPr')[0], r = mk(doc, 'r'); if (e) { const pr = mk(doc, 'rPr'); [...e.attributes].forEach(a => pr.setAttribute(a.name, a.value)); [...e.children].forEach(c => pr.appendChild(c.cloneNode(true))); r.appendChild(pr); } r.appendChild(mk(doc, 't')); return r; };
+    let para = paras[0], tpl = null, ref = null, split = 0;
+    if (at === 'all') {
+      paras.slice(1).forEach(p => tx.removeChild(p));
+      const rs = [...para.children].filter(c => ['r', 'br', 'fld'].includes(c.localName));
+      tpl = rs.find(c => c.localName === 'r') || null;
+      if (tpl) tpl = tpl.cloneNode(true);
+      rs.forEach(c => para.removeChild(c));
+      ref = kidsA(para, 'endParaRPr')[0] || null;
+      if (!tpl) tpl = fromEnd(para);
+    } else {
+      let pos = 0, found = false;
+      for (let pi = 0; pi < paras.length && !found; pi++) {
+        const p = paras[pi], kids = [...p.children].filter(c => ['r', 'br', 'fld'].includes(c.localName));
+        for (const c of kids) {
+          const len = c.localName === 'br' ? 1 : desc(c, 'a', 't').map(t => t.textContent).join('').length;
+          if (c.localName === 'r' && at >= pos && at <= pos + len) {
+            para = p; tpl = c; split = at - pos; found = true; break;
+          }
+          pos += len;
+          if (at <= pos && c.localName !== 'r') { para = p; ref = c.nextSibling; tpl = kids.find(k => k.localName === 'r') || fromEnd(p); split = -1; found = true; break; }
+        }
+        if (!found && (at <= pos || pi === paras.length - 1)) { para = p; ref = kidsA(p, 'endParaRPr')[0] || null; tpl = kids.filter(k => k.localName === 'r').pop() || fromEnd(p); split = -1; found = true; }
+        pos += 1;   // the paragraph mark
+      }
+      if (split >= 0) {
+        // cut the run at the cursor: the pieces go between its two halves
+        const t = kidsA(tpl, 't')[0], text = t ? t.textContent : '';
+        if (split > 0 && split < text.length) { const a = tpl.cloneNode(true); kidsA(a, 't')[0].textContent = text.slice(0, split); para.insertBefore(a, tpl); t.textContent = text.slice(split); ref = tpl; }
+        else ref = split === 0 ? tpl : tpl.nextSibling;
+      }
+    }
+    for (const pc of pieces) para.insertBefore(mkRun(tpl, pc.text, pc.sym), ref);
+    return { xml: UR.serialize(doc), count: 1 };
+  }
   // p.103: «word: meaning» entries (one a paragraph, or several in a paragraph apart by tabs or long spaces) of the
   // selected boxes → the words table in the place of the first box; what is under it moves by the change of height
   function wordsTable(pkg) {
@@ -3708,7 +3793,7 @@ const USUB = (() => {
   const rangeOk = op => op && !op.tag && !op.only && !op.digits && !op.marks && !op.space && !op.lnSpc && !op.algn && op.rtl == null && ['color', 'b', 'i', 'font', 'sz'].some(k => op[k] != null);
 
 
-  return { LIST, ITEMS, GENERAL, SECTION, PICS, DOCS, item, pics, unusedCells, wordsTable, ksaAnswers, apply, addLine, options, rangeOk, HARAKAT, latinPieces, toAr, toEn };
+  return { LIST, ITEMS, GENERAL, SECTION, PICS, DOCS, item, sample, symbols, insertAt, pics, unusedCells, wordsTable, ksaAnswers, apply, addLine, options, rangeOk, HARAKAT, latinPieces, toAr, toEn };
 })();
 if (typeof module !== 'undefined') module.exports = USUB;
 </script>
@@ -3792,6 +3877,9 @@ function spec(id, W) {
     case 'question': return { gap: 1, rows: [{ cells: [txt(P.q('اكتب نص السؤال هنا؟'))] }] };
     case 'qa': return { gap: 1, rows: [{ cells: [txt(P.q('اكتب نص السؤال هنا؟'))] }, { gap: 0, cells: [txt(P.a('اكتب الإجابة هنا.'))] }] };
     case 'answer': return { gap: 0, rows: [{ cells: [txt(P.a('اكتب الإجابة هنا.'))] }] };
+    // a subject button pressed with nothing selected (Zaher 2026-12-21): a body text box with its sample text, under the
+    // last object; the button's own conversion then styles it (USUB.sample)
+    case 'subjSample': return { gap: OPT.sampleGap || 1, rows: [{ cells: [txt((OPT.sample || ['اكتب النص هنا']).map(t => P.body(t)).join(''))] }] };
     case 'qqr': return { gap: 1, rows: [{ side: true, cells: [
       { t: 'pic', key: 'qr', w: 40.4 * PT, h: 46.7 * PT, x: M, name: 'QR' },
       txt(P.q('اكتب نص السؤال هنا؟') + P.a('اكتب الإجابة هنا.'), { x: 86.5 * PT, w: CW - 50.5 * PT })
@@ -4055,7 +4143,7 @@ function freeTop(pkg, gapRows, fixed) {
 
 // put a template on a slide package; returns the new slide XML + what is needed to refine it later
 // settings from the pane: the direction of multiple-choice options ('auto' | 'rtl' | 'ltr')
-const OPT = { mcqDir: 'rtl', dirNow: 'rtl' };
+const OPT = { mcqDir: 'rtl', dirNow: 'rtl', sample: null, sampleGap: 1 };
 function setOpt(o) { Object.assign(OPT, o); }
 // «auto»: the question above (the lowest text on the slide) decides: Arabic → right-to-left, otherwise left-to-right
 function dirFor(pkg) {
@@ -6166,7 +6254,16 @@ let subject = 'math';
 
 // ---------- status / results ----------
 const status = $('status'), res = $('res');
-const say = (m, cls) => { status.textContent = m || ''; status.className = 'status' + (cls ? ' ' + cls : ''); };
+const say = (m, cls) => { status.textContent = m || ''; status.className = 'status' + (cls ? ' ' + cls : ''); if (m && /^(حدّد|حدد|لا يوجد في المحدد|First select|Select |Nothing in the selection)/.test(m)) toast(m); };
+// a message that asks to select something first: red, at the top of the pane, for a few seconds (Zaher 2026-12-21:
+// «رسالة واضحة بلون مميز»; the status line is under the cards and was not seen)
+let toastTimer = 0;
+function toast(m) {
+  let t = document.getElementById('toast');
+  if (!t) { t = document.createElement('div'); t.id = 'toast'; t.className = 'toast'; t.setAttribute('role', 'alert'); t.addEventListener('click', () => { t.hidden = true; }); document.body.appendChild(t); }
+  t.textContent = m.replace(/\s*[.!]+\s*$/, '') + ' !'; t.hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 4000);
+}
 const tsay = m => say(m);
 const prog = f => { $('prog').hidden = f == null; if (f != null) $('prog').firstElementChild.style.width = Math.round(f * 100) + '%'; };
 function line(cls, html) { const d = document.createElement('div'); d.className = 'ln ' + cls; d.innerHTML = html; res.appendChild(d); return d; }
@@ -7213,8 +7310,8 @@ async function arrangeSelected(layout) {
     const r = UR.arrangeChoices(pkg, layout, mcqDir);
     if (!r.count) { await clearSel(slideId); say(L('حدّد مربعَي نص أو أكثر.', 'Select two or more text boxes.')); return; }
     let newId = slideId;
-    if (!(await UQ.apply(slideId, pkg.files.slide, r.xml, exportSlide).catch(() => false))) {
-      newId = await insertAfter(await UR.buildPackage(pkg, r.xml, null), slideId);
+    if (sample || !(await UQ.apply(slideId, before, r.xml, exportSlide).catch(() => false))) {
+      newId = await insertAfter(await UR.buildPackage(pkg, r.xml, rels), slideId);
       await deleteSlide(slideId);
     }
     await run(async ctx => {
@@ -7354,7 +7451,8 @@ const MERGED = [
   // p.50 Arabic poetry
   { g: 'شعر', ge: 'Poetry', title: ['الشعر', 'Poetry'], full: ['تنسيق أبيات الشعر العربي · ص50', 'Arabic poetry · p.50'], only: ['arabic'], items: [{ s: 'aVerse' }, { s: 'aWords' }] },
   // p.52–54 Images
-  { g: 'صور', ge: 'Images', title: ['الصور', 'Images'], full: ['الصور · ص52–54', 'Images · p.52–54'], items: USUB.PICS.map(x => ({ s: x.id })) },
+  { g: 'صور', ge: 'Images', title: ['الصور', 'Images'], full: ['الصور · ص52–54', 'Images · p.52–54'], items: USUB.PICS.map(x => ({ s: x.id })).concat([
+    { id: 'qrPic', ar: 'صورة QR', en: 'QR picture', col: '1F71DE', tpl: 'qrPic' }]) },   // also here (Zaher 2026-12-21)
   // p.56–60 Sections & Backgrounds
   { g: 'إطارات', ge: 'Frames', title: ['الإطارات', 'Frames'], full: ['Sections & Backgrounds · ص56–60', 'Sections & Backgrounds · p.56–60'], items: [
     { id: 'note', ar: 'ملاحظة', en: 'Note', role: 'note', tpl: 'note' },
@@ -7363,9 +7461,6 @@ const MERGED = [
     { id: 'formula', ar: 'قوانين', en: 'Formulas', role: 'formula', tpl: 'formula' },
     { id: 'activity', ar: 'نشاط', en: 'Activity', role: 'activity', tpl: 'activity' },
     { id: 'mars', ar: 'من المريخ', en: 'From Mars', role: 'mars', tpl: 'mars' }] },
-  // p.62–64 تدرب و تفوق
-  { g: 'نهاية الدرس', ge: 'Practice', title: ['تدرب وتفوق', 'Practice'], full: ['تدرب و تفوق · ص62–64', 'Practice & excel · p.62–64'], items: [
-    { id: 'practice', ar: 'تدرب وتفوق', en: 'Practice & excel', col: 'EBE6FE', tpl: 'practice' }] },
   // p.66–70 Math & Arabic Symbols: the math grids (blue 0.5pt line between the columns) and the graph grid
   { g: 'رموز', ge: 'Symbols', title: ['الرموز', 'Symbols'], full: ['Math & Arabic Symbols · ص66–70', 'Math & Arabic Symbols · p.66–70'], only: SCI, items: [
     { id: 'cols2', ar: 'أعمدة بفاصل', en: 'Columns + line', col: '4472C4', tpl: 'cols2', only: ['math'] },
@@ -7386,7 +7481,10 @@ const MERGED = [
   // p.147–152 QR Guide
   { g: 'QR', ge: 'QR', title: ['QR', 'QR'], full: ['تعليمات الكيو آر / QR Guide · ص147–152', 'QR Guide · p.147–152'], items: [
     { id: 'qrPic', ar: 'صورة QR', en: 'QR picture', col: '1F71DE', tpl: 'qrPic' },
-    { id: 'qrlink', ar: 'QR برابط', en: 'Linked QR', col: '1F71DE' }] }
+    { id: 'qrlink', ar: 'QR برابط', en: 'Linked QR', col: '1F71DE' }] },
+  // p.62–64 تدرب و تفوق: always the last card (Zaher 2026-12-21: «دائمًا أسفل القائمة»), outside the guide's order
+  { g: 'نهاية الدرس', ge: 'Practice', title: ['تدرب وتفوق', 'Practice'], full: ['تدرب و تفوق · ص62–64', 'Practice & excel · p.62–64'], items: [
+    { id: 'practice', ar: 'تدرب وتفوق', en: 'Practice & excel', col: 'EBE6FE', tpl: 'practice' }] }
 ];
 // buttons that are not on a section card but on a subject's exceptions card (Math, p.124–129)
 const CARD_EXTRA = [
@@ -7463,12 +7561,12 @@ async function mergedPress(id) {
 let needTimer = 0;
 function needSel(it) {
   const msg = L('حدّد أولًا الكائن الذي تريد تحويله إلى «' + it.ar + '»', 'First select the object to turn into «' + it.en + '»');
-  say(msg + '.');
+  say(msg + ' !');
   const h = $('selHint'); if (!h) return;
   h.dataset.on = 'need'; h.innerHTML = msg + ' <b>!</b>';
   clearTimeout(needTimer); needTimer = setTimeout(selPaint, 3500);
 }
-$('roles').addEventListener('click', e => { const b = e.target.closest('.tbtn'); if (!b) return; if (b.dataset.sitem) subjPress(b.dataset.sitem); else mergedPress(b.dataset.item); });
+$('roles').addEventListener('click', e => { const b = e.target.closest('.tbtn'); if (!b) return; if (b.dataset.sitem) subjPress(b.dataset.sitem, b); else mergedPress(b.dataset.item); });
 // the same solution buttons beside «Hide solutions»
 function buildSolRoles() {
   const host = $('solRoles'); if (!host) return; host.innerHTML = '';
@@ -8061,11 +8159,46 @@ $('subjMenu').addEventListener('click', e => { const b = e.target.closest('butto
 document.addEventListener('click', e => { if (!$('subjMenu').hidden && !e.target.closest('#subjWrap')) subjMenu(false); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') subjMenu(false); });
 
+// «رموز إسلامية»: { none } = nothing selected (a new box), { at } = a text cursor in one box (no characters selected),
+// null = a selection (the button converts it)
+async function symMode() {
+  return run(async ctx => {
+    const shapes = ctx.presentation.getSelectedShapes(); shapes.load('items/id'); await ctx.sync();
+    if (!shapes.items.length) return { none: true };
+    if (shapes.items.length > 1) return null;
+    let tr; try { tr = ctx.presentation.getSelectedTextRange(); tr.load('text,start,length'); await ctx.sync(); } catch (e) { return null; }
+    if (!tr || tr.isNullObject || (tr.text || '').length || typeof tr.start !== 'number') return null;
+    return { at: tr.start };
+  });
+}
+// the list under the button; resolves with the chosen symbol, or null (Esc, a click elsewhere)
+function pickSymbol(btn) {
+  return new Promise(done => {
+    document.querySelectorAll('.symmenu').forEach(m => m.remove());
+    const m = document.createElement('div'); m.className = 'menu symmenu'; m.setAttribute('role', 'menu');
+    const list = USUB.symbols();
+    m.innerHTML = list.map((x, i) => '<button type="button" role="menuitem" data-i="' + i + '">' + L(x.ar, x.en) + '</button>').join('');
+    const r = (btn || document.body).getBoundingClientRect();
+    Object.assign(m.style, { position: 'fixed', top: Math.round(r.bottom + 2) + 'px', insetInlineStart: 'auto', left: Math.max(4, Math.round(Math.min(r.left, innerWidth - 190))) + 'px', minWidth: '180px', zIndex: 50 });
+    document.body.appendChild(m);
+    const close = v => { m.remove(); document.removeEventListener('click', away, true); document.removeEventListener('keydown', esc); done(v); };
+    const away = e => { if (!m.contains(e.target)) { e.stopPropagation(); close(null); } };
+    const esc = e => { if (e.key === 'Escape') close(null); };
+    m.addEventListener('click', e => { const b = e.target.closest('button[data-i]'); if (b) close(list[+b.dataset.i]); });
+    setTimeout(() => { document.addEventListener('click', away, true); document.addEventListener('keydown', esc); });
+  });
+}
 // a subject button: the selected text (a part of a box, when only a part is selected) or the selected objects
 // take the subject's style in their place; nothing moves
-async function subjPress(id) {
+async function subjPress(id, btn) {
   const it = USUB.item(id);
   if (!it || busy || !supported) return;
+  // «رموز إسلامية» with nothing selected or a text cursor: the list of symbols first, the chosen one goes in
+  let mode = null, pick = null;
+  if (it.symbols) {
+    mode = await symMode().catch(() => null);
+    if (mode) { pick = await pickSymbol(btn); if (!pick) return; }
+  }
   busy = true; lock(); rsay('');
   await snapOp([await currentId().catch(() => null)].filter(Boolean));
   let slideId = null;
@@ -8102,11 +8235,23 @@ async function subjPress(id) {
       await ctx.sync(); return { id: slides.items[0].id, n: shapes.items.length };
     });
     if (!got) return;
-    if (!got.n && !it.line && !it.ksaAnswers) return needSel(it);
+    // nothing selected: a button that can insert puts a new box under the last object, and converts it (Zaher 2026-12-21)
+    const sample = !got.n && !it.line && !it.ksaAnswers ? (pick ? ['x'] : USUB.sample(it)) : null;
+    if (!got.n && !it.line && !it.ksaAnswers && !sample) return needSel(it);
     slideId = got.id;
     const pkg = await UR.openPackage(await exportSlide(slideId));
+    const before = pkg.files.slide;
+    let rels = null;
+    if (sample) {
+      URT.setOpt({ sample, sampleGap: it.op && (it.op.tag === 'topic') ? 3 : 1 });
+      const t = URT.apply(pkg, 'subjSample');
+      // the new box is «the selection» for the conversion; the other marks of the template go
+      let k = 0;
+      pkg.files.slide = t.xml.replace(/ name="UULA subjSample #ur\d+"/g, () => ' name="' + (k++ ? 'UULA ' + it.en : 'UULA ' + it.en + ' #ursel') + '"').replace(/ #ur\d+"/g, '"');
+      rels = t.rels;
+    }
     let r;
-    try { r = it.line ? USUB.addLine(pkg, it.line) : it.pics ? USUB.pics(pkg, it.pics) : it.table ? USUB.unusedCells(pkg) : it.words ? USUB.wordsTable(pkg) : it.ksaAnswers ? USUB.ksaAnswers(pkg) : it.choices ? USUB.options(pkg, it.choices) : USUB.apply(pkg, it.op, it.pin); }
+    try { r = pick ? USUB.insertAt(pkg, mode.none ? 'all' : mode.at, pick.pieces) : it.line ? USUB.addLine(pkg, it.line) : it.pics ? USUB.pics(pkg, it.pics) : it.table ? USUB.unusedCells(pkg) : it.words ? USUB.wordsTable(pkg) : it.ksaAnswers ? USUB.ksaAnswers(pkg) : it.choices ? USUB.options(pkg, it.choices) : USUB.apply(pkg, it.op, it.pin); }
     catch (e) { await clearSel(slideId); slideId = null; if (e.message === 'nosel') return needSel(it); if (e.message === 'notable') { say(L('حدّد جدولًا أولًا !', 'Select a table first!')); return; } if (e.message === 'two') { say(L('حدّد صورتين أو أكثر أولًا !', 'Select two or more pictures first!')); return; } throw e; }
     if (!it.line && !it.choices && !it.pin && !r.count) { await clearSel(slideId); slideId = null; rsay(L('لا يوجد في المحدد ما يتغيّر بـ«' + it.ar + '».', 'Nothing in the selection changes with «' + it.en + '».')); return; }
     let newId = slideId;
@@ -8123,6 +8268,8 @@ async function subjPress(id) {
       sel.forEach(x => { x.name = x.name.replace(/ #ursel$/, ''); }); await ctx.sync();
       try { if (sel.length) ctx.presentation.slides.getItem(newId).setSelectedShapes(sel.map(x => x.id)); await ctx.sync(); } catch (e) {}
     }).catch(() => {});
+    if (pick) { rsay(mode.none ? L('أُضيف الرمز «' + pick.ar + '» في الأسفل.', 'The symbol «' + pick.en + '» was added at the bottom.') : L('أُدرج الرمز «' + pick.ar + '».', 'The symbol «' + pick.en + '» was inserted.')); return; }
+    if (sample) { rsay(L('أُضيف «' + it.ar + '» في الأسفل، اكتب فيه.', '«' + it.en + '» was added at the bottom: type in it.')); return; }
     rsay(it.ksaAnswers ? (r.empty ? L('أُضيف جدول أجوبة فارغ: اكتب الحروف واسم الوحدة والدرس', 'An empty answers table was added: type the letters and the names') : L('أُضيف جدول الأجوبة، وفيه ' + r.count + ' من الإجابات', 'Answers table added: ' + r.count + ' answers')) + (r.over ? L('، وتجاوز أسفل الصفحة.', ', and it goes past the bottom.') : '.')
       : it.line ? L('أُضيف الخط الفاصل.', 'The divider line was added.')
       : it.choices ? L('رُتّبت ' + r.count + ' خيارات بنقاط O.', r.count + ' options arranged with O bullets.')

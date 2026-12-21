@@ -78,6 +78,9 @@ function spec(id, W) {
     case 'question': return { gap: 1, rows: [{ cells: [txt(P.q('اكتب نص السؤال هنا؟'))] }] };
     case 'qa': return { gap: 1, rows: [{ cells: [txt(P.q('اكتب نص السؤال هنا؟'))] }, { gap: 0, cells: [txt(P.a('اكتب الإجابة هنا.'))] }] };
     case 'answer': return { gap: 0, rows: [{ cells: [txt(P.a('اكتب الإجابة هنا.'))] }] };
+    // a subject button pressed with nothing selected (Zaher 2026-12-21): a body text box with its sample text, under the
+    // last object; the button's own conversion then styles it (USUB.sample)
+    case 'subjSample': return { gap: OPT.sampleGap || 1, rows: [{ cells: [txt((OPT.sample || ['اكتب النص هنا']).map(t => P.body(t)).join(''))] }] };
     case 'qqr': return { gap: 1, rows: [{ side: true, cells: [
       { t: 'pic', key: 'qr', w: 40.4 * PT, h: 46.7 * PT, x: M, name: 'QR' },
       txt(P.q('اكتب نص السؤال هنا؟') + P.a('اكتب الإجابة هنا.'), { x: 86.5 * PT, w: CW - 50.5 * PT })
@@ -341,7 +344,7 @@ function freeTop(pkg, gapRows, fixed) {
 
 // put a template on a slide package; returns the new slide XML + what is needed to refine it later
 // settings from the pane: the direction of multiple-choice options ('auto' | 'rtl' | 'ltr')
-const OPT = { mcqDir: 'rtl', dirNow: 'rtl' };
+const OPT = { mcqDir: 'rtl', dirNow: 'rtl', sample: null, sampleGap: 1 };
 function setOpt(o) { Object.assign(OPT, o); }
 // «auto»: the question above (the lowest text on the slide) decides: Arabic → right-to-left, otherwise left-to-right
 function dirFor(pkg) {

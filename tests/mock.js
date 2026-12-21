@@ -167,7 +167,7 @@ window.__mock = (() => {
       const s = slides.find(x => selected.includes(x.id));
       const sh = s && shapesOf(s).items.find(x => (x.name || '').includes(q.name));
       if (!sh) throw new Error('InvalidSelection');
-      return Object.assign(sh.textFrame.textRange.getSubstring(q.start, q.len), { isNullObject: false });
+      return Object.assign(sh.textFrame.textRange.getSubstring(q.start, q.len), { isNullObject: false, start: q.start, length: q.len });
     },
     insertSlidesFromBase64(b64, opt) {
       const i = slides.findIndex(s => s.id === (opt && opt.targetSlideId));

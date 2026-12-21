@@ -23,6 +23,14 @@ function toast(m) {
   let t = document.getElementById('toast');
   if (!t) { t = document.createElement('div'); t.id = 'toast'; t.className = 'toast'; t.setAttribute('role', 'alert'); t.addEventListener('click', () => { t.hidden = true; }); document.body.appendChild(t); }
   t.textContent = m.replace(/\s*[.!]+\s*$/, '') + ' !'; t.hidden = false;
+  // under whatever is fixed at the top of the pane (the Toolkit adds its own bar there)
+  let top = 6;
+  for (const el of document.body.querySelectorAll('*')) {
+    if (el === t || t.contains(el)) continue;
+    const cs = getComputedStyle(el); if (cs.position !== 'fixed' && cs.position !== 'sticky') continue;
+    const r = el.getBoundingClientRect(); if (r.height && r.top <= 2 && r.height < 160 && r.width > innerWidth / 2) top = Math.max(top, Math.round(r.bottom) + 4);
+  }
+  t.style.top = top + 'px';
   clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 4000);
 }
 const tsay = m => say(m);
@@ -1927,9 +1935,16 @@ async function symMode() {
     const shapes = ctx.presentation.getSelectedShapes(); shapes.load('items/id'); await ctx.sync();
     if (!shapes.items.length) return { none: true };
     if (shapes.items.length > 1) return null;
-    let tr; try { tr = ctx.presentation.getSelectedTextRange(); tr.load('text,start,length'); await ctx.sync(); } catch (e) { return null; }
-    if (!tr || tr.isNullObject || (tr.text || '').length || typeof tr.start !== 'number') return null;
-    return { at: tr.start };
+    const all = shapes.items[0].textFrame.textRange; all.load('text');
+    let tr = null; try { tr = ctx.presentation.getSelectedTextRange(); tr.load('text,start,length'); await ctx.sync(); } catch (e) { tr = null; }
+    try { await ctx.sync(); } catch (e) { return null; }      // not a text box
+    const text = all.text || '', sel = tr && !tr.isNullObject ? (tr.text || '') : '', at = tr && !tr.isNullObject && typeof tr.start === 'number' ? tr.start : null;
+    // a text cursor (nothing selected in the text): the list, the symbol goes at the cursor (Zaher 2026-12-21)
+    if (at != null && !sel.length) return { at };
+    // a part of the text selected: its phrases are converted
+    if (sel.trim() && sel.trim() !== text.trim()) return null;
+    // the whole box: converted when it has a phrase to convert, else the list (the symbol at the end of its text)
+    return USUB.hasHonorific(text) ? null : { at: at != null && sel.length ? at + sel.length : text.length };
   });
 }
 // the list under the button; resolves with the chosen symbol, or null (Esc, a click elsewhere)

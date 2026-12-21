@@ -1334,8 +1334,13 @@ function selPaint() {
 }
 async function selCheck() {
   if (!supported || isWord) return;
-  const n = await run(async ctx => { const s = ctx.presentation.getSelectedShapes(); s.load('items/name'); await ctx.sync(); return s.items.filter(x => !/^UULA (Footer|Watermark)/.test(x.name || '')).length; }).catch(() => 0);
+  let n = await run(async ctx => { const s = ctx.presentation.getSelectedShapes(); s.load('items/name'); await ctx.sync(); return s.items.filter(x => !/^UULA (Footer|Watermark)/.test(x.name || '')).length; }).catch(() => 0);
+  // typing in a box: no shape is reported as selected on real PowerPoint, but the text cursor is (2026-12-21)
+  const typing = n ? false : await run(async ctx => { const r = ctx.presentation.getSelectedTextRange(); r.load('start'); await ctx.sync(); return true; }).catch(() => false);
   selNow = n; selPaint();
+  // Zaher 2026-12-21: the convert-only buttons (⇄, dashed) look dimmed while nothing is selected and light up on a
+  // selection. They stay clickable (PowerPoint for Mac does not always report the selection): pressed dimmed, the red message
+  document.body.classList.toggle('nosel', !n && !typing);
 }
 async function mergedPress(id) {
   const it = ITEM[id]; if (!it || busy || !supported) return;
@@ -2526,7 +2531,8 @@ function solWatch() {
       }, 300);
     });
   } catch (e) {}
-  window.addEventListener('focus', () => { if (!busy && !isWord) solLabel(); });
+  window.addEventListener('focus', () => { if (!busy && !isWord) { solLabel(); selCheck(); } });
+  selCheck();
 }
 // hide / show without rebuilding the slide (nothing moves on screen) when only whole objects go aside or come back;
 // returns null when the slide needs the full way (copies, empty grids, writing lines, or objects PowerPoint keeps hidden)
@@ -3061,7 +3067,7 @@ ready.then(info => {
   }
   if (!window.PowerPoint || (info && info.host && info.host !== Office.HostType.PowerPoint)) { say(L('هذه الأداة تعمل داخل PowerPoint وWord فقط.', 'This tool works inside PowerPoint and Word only.')); return; }
   if (!Office.context.requirements.isSetSupported('PowerPointApi', '1.8')) { say(L('حدّث برنامج PowerPoint لاستخدام الأداة.', 'Update PowerPoint to use this tool.')); return; }
-  supported = true;
+  supported = true; selCheck();
   const s = docSettings();
   if (s) {
     const st = s.get('urNumStart'); if (st) $('numStart').value = st;

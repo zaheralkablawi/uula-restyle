@@ -99,6 +99,8 @@ h1 .sub{color:#9aa3b0;font-size:13px;line-height:15px;font-weight:500}
 /* the kind of a button (Zaher 2026-12-21): ＋ insert or convert · ⇄ convert only (dotted) */
 .tbtn.kIns,.tbtn.kConv{position:relative}
 .tbtn.kConv{border-style:dashed!important}
+body.nosel .tbtn.kConv{opacity:.45;filter:grayscale(.6)}
+body.nosel .tbtn.kConv:hover{opacity:.7}
 .tbtn.kIns::after,.tbtn.kConv::after{position:absolute;top:0;inset-inline-end:1px;font:700 8px/1 -apple-system,sans-serif;color:var(--muted);pointer-events:none}
 .tbtn.kIns::after{content:"＋"}
 .tbtn.kConv::after{content:"⇄"}

@@ -112,6 +112,13 @@ const SG = (() => {
       picCorrect: { font: 'Wingdings 2', char: '\uF098', color: '1F71DE' }
     },
     // p.33: parts of one question (not questions on their own): black ▪ (Wingdings §), hanging 182880, under the Q's text
+    // p.38–39 «Answer lines»: the blank is underlined (between the brackets in «صح وخطأ»/«اكتب المصطلح», right after
+    // the sentence in «أكمل»), the line grey (bg1 65% = A6A6A6 in the guide's XML), no line under ✓ / X. The right and
+    // wrong marks are only Wingdings U+F0FC (✓) and X, never √. The answer box lies in front of its question.
+    answerLine: { color: 'A6A6A6', check: { font: 'Wingdings', char: '\uF0FC' }, wrongChecks: '\u221A\u2713' },
+    // p.44: a follow-up question inside an answer: the main answer bold blue with a blue ▪, the follow-up a red Q with
+    // its words up to «:» bold red, and its answer regular blue
+    followUp: { blue: '1F71DE', red: 'FF0000', dot: { font: 'Wingdings', char: '§' }, q: { font: 'UULA Sans Black', char: 'Q' }, marL: 182880, indent: -182880 },
     related: { font: 'Wingdings', char: '§', marL: 182880, indent: -182880 },
     // p.25–28 «Basic Text»: Quran, hadith and the Arabic hand-writing fonts (every subject)
     // p.25: the Mushaf font, 13, for a verse in the green box (and «قال تعالى», the surah's name there too), or standing alone in a

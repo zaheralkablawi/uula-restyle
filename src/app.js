@@ -1079,7 +1079,7 @@ async function arrangeSelected(layout) {
     const r = UR.arrangeChoices(pkg, layout, mcqDir);
     if (!r.count) { await clearSel(slideId); say(L('حدّد مربعَي نص أو أكثر.', 'Select two or more text boxes.')); return; }
     let newId = slideId;
-    if (sample || !(await UQ.apply(slideId, before, r.xml, exportSlide).catch(() => false))) {
+    if (sample || cellSel || !(await UQ.apply(slideId, before, r.xml, exportSlide).catch(() => false))) {
       newId = await insertAfter(await UR.buildPackage(pkg, r.xml, rels), slideId);
       await deleteSlide(slideId);
     }
@@ -1928,23 +1928,61 @@ $('subjMenu').addEventListener('click', e => { const b = e.target.closest('butto
 document.addEventListener('click', e => { if (!$('subjMenu').hidden && !e.target.closest('#subjWrap')) subjMenu(false); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') subjMenu(false); });
 
+// «خلايا غير مستخدمة» on the cells the user selected (or put the cursor in), Zaher 2026-12-21. The API does not say
+// which cells are selected, so a marker colour goes on the selected text for a moment: the cells that carry it in
+// the slide's XML are the selected ones. The slide is then rebuilt from its XML before the marker (nothing of it stays)
+const CELL_MARK = '010203';
+async function selectedCells(slideId) {
+  const before = await exportSlide(slideId);
+  const ok = await run(async ctx => { const tr = ctx.presentation.getSelectedTextRange(); tr.font.color = '#' + CELL_MARK; await ctx.sync(); return true; }).catch(() => false);
+  if (!ok) return null;
+  const doc = UR.parseXml((await UR.openPackage(await exportSlide(slideId))).files.slide), cells = [];
+  for (const fr of doc.getElementsByTagNameNS(UR.NS.p, 'graphicFrame')) {
+    const id = (fr.getElementsByTagNameNS(UR.NS.p, 'cNvPr')[0] || { getAttribute: () => '' }).getAttribute('id');
+    for (const tbl of fr.getElementsByTagNameNS(UR.NS.a, 'tbl')) [...tbl.children].filter(x => x.localName === 'tr').forEach((tr, r) =>
+      [...tr.children].filter(x => x.localName === 'tc').forEach((tc, c) => {
+        if ([...tc.getElementsByTagNameNS(UR.NS.a, 'srgbClr')].some(x => (x.getAttribute('val') || '').toUpperCase() === CELL_MARK)) cells.push({ frame: id, r, c });
+      }));
+  }
+  return { cells, pkg: await UR.openPackage(before) };
+}
 // «رموز إسلامية»: { none } = nothing selected (a new box), { at } = a text cursor in one box (no characters selected),
 // null = a selection (the button converts it)
-async function symMode() {
+// the text selection or the text cursor, and its box. While typing in a box real PowerPoint gives no selected shape
+// (getSelectedShapes is empty), so the box comes from the text range itself (getParentTextFrame → getParentShape),
+// else from the one selected shape. null = no text selection, or a host without these APIs
+async function textSel() {
+  return run(async ctx => {
+    let tr; try { tr = ctx.presentation.getSelectedTextRange(); tr.load('text,start,length'); await ctx.sync(); } catch (e) { return null; }
+    if (!tr || tr.isNullObject || typeof tr.start !== 'number') return null;
+    const text = tr.text || '', length = typeof tr.length === 'number' ? tr.length : text.length;
+    let sh = null;
+    try { sh = tr.getParentTextFrame().getParentShape(); sh.load('id,name'); await ctx.sync(); } catch (e) { sh = null; }
+    if (!sh) {
+      const shapes = ctx.presentation.getSelectedShapes(); shapes.load('items/id,items/name'); await ctx.sync();
+      if (shapes.items.length !== 1) return { noShape: true, why: String(tr.start) + '/' + length };
+      sh = shapes.items[0];
+    }
+    const all = sh.textFrame.textRange; all.load('text'); await ctx.sync();
+    return { id: sh.id, start: tr.start, length, text, all: all.text || '' };
+  }).catch(() => null);
+}
+// «رموز إسلامية»: { none } = nothing selected (a new box), { at } = where the symbol goes in the box (the text cursor,
+// or the end of a whole box that has no phrase to convert); null = the button converts (a whole box with a phrase,
+// or a selected part of the text)
+async function symMode(ts) {
+  if (ts) {
+    if (!ts.text.length) return { at: ts.start };
+    if (ts.text.trim() && ts.text.trim() !== ts.all.trim()) return null;
+    return USUB.hasHonorific(ts.all) ? null : { at: ts.all.length };
+  }
   return run(async ctx => {
     const shapes = ctx.presentation.getSelectedShapes(); shapes.load('items/id'); await ctx.sync();
     if (!shapes.items.length) return { none: true };
     if (shapes.items.length > 1) return null;
     const all = shapes.items[0].textFrame.textRange; all.load('text');
-    let tr = null; try { tr = ctx.presentation.getSelectedTextRange(); tr.load('text,start,length'); await ctx.sync(); } catch (e) { tr = null; }
     try { await ctx.sync(); } catch (e) { return null; }      // not a text box
-    const text = all.text || '', sel = tr && !tr.isNullObject ? (tr.text || '') : '', at = tr && !tr.isNullObject && typeof tr.start === 'number' ? tr.start : null;
-    // a text cursor (nothing selected in the text): the list, the symbol goes at the cursor (Zaher 2026-12-21)
-    if (at != null && !sel.length) return { at };
-    // a part of the text selected: its phrases are converted
-    if (sel.trim() && sel.trim() !== text.trim()) return null;
-    // the whole box: converted when it has a phrase to convert, else the list (the symbol at the end of its text)
-    return USUB.hasHonorific(text) ? null : { at: at != null && sel.length ? at + sel.length : text.length };
+    return USUB.hasHonorific(all.text || '') ? null : { at: (all.text || '').length };
   });
 }
 // the list under the button; resolves with the chosen symbol, or null (Esc, a click elsewhere)
@@ -1971,28 +2009,25 @@ async function subjPress(id, btn) {
   if (!it || busy || !supported) return;
   // «رموز إسلامية» with nothing selected or a text cursor: the list of symbols first, the chosen one goes in
   let mode = null, pick = null;
+  // the text cursor or a selected part of the text, with its box (also while typing in it)
+  const ts = it.symbols || (it.op && (it.op.brackets || it.op.marks)) ? await textSel() : null;
+  // a text cursor PowerPoint does not tie to its box (an older PowerPoint without getParentTextFrame): say so plainly
+  if (ts && ts.noShape) { say(L('حدّد مربع النص نفسه ثم ضع المؤشر فيه: PowerPoint لم يعطِ الأداة مكان المؤشر !', 'Select the text box, then put the cursor in it: PowerPoint did not give the cursor position!')); toast(L('PowerPoint لم يعطِ الأداة مكان المؤشر', 'PowerPoint did not give the cursor position')); return; }
   if (it.symbols) {
-    mode = await symMode().catch(() => null);
+    mode = await symMode(ts).catch(() => null);
     if (mode) { pick = await pickSymbol(btn); if (!pick) return; }
   }
   busy = true; lock(); rsay('');
   await snapOp([await currentId().catch(() => null)].filter(Boolean));
   let slideId = null;
   try {
-    // «أقواس الآية» / «علامات « »» on a part of the text of one box: only that part goes between them (Zaher 2026-12-21)
+    // a selected part of the text of one box: «أقواس الآية» / «علامات « »» put only that part between them, «رموز
+    // إسلامية» converts only the phrases in it (Zaher 2026-12-21)
     let range = null;
-    if (it.op && (it.op.brackets || it.op.marks) && !pick) range = await run(async ctx => {
-      const shapes = ctx.presentation.getSelectedShapes(); shapes.load('items/type'); await ctx.sync();
-      if (shapes.items.length !== 1) return null;
-      let tr; try { tr = ctx.presentation.getSelectedTextRange(); tr.load('text,start,length'); await ctx.sync(); } catch (e) { return null; }
-      const t = tr && !tr.isNullObject ? (tr.text || '') : '';
-      if (!t.trim() || typeof tr.start !== 'number') return null;
-      const all = shapes.items[0].textFrame.textRange; all.load('text'); await ctx.sync();
-      if ((all.text || '').trim() === t.trim()) return null;      // the whole text: the box way
-      // without the spaces at the ends of the selection
-      const lead = t.length - t.replace(/^\s+/, '').length, trail = t.length - t.replace(/\s+$/, '').length;
-      return { start: tr.start + lead, length: t.length - lead - trail };
-    }).catch(() => null);
+    if (ts && !pick && ts.text.trim() && ts.text.trim() !== ts.all.trim()) {
+      const lead = ts.text.length - ts.text.replace(/^\s+/, '').length, trail = ts.text.length - ts.text.replace(/\s+$/, '').length;
+      range = { start: ts.start + lead, length: ts.length - lead - trail };
+    }
     // 1) a part of the text of one box selected: only that part changes (the colours of a physics solution …)
     if (USUB.rangeOk(it.op)) {
       const part = await run(async ctx => {
@@ -2019,17 +2054,23 @@ async function subjPress(id, btn) {
     // 2) the selected objects (XML of the slide, in place when it can be done exactly)
     const got = await run(async ctx => {
       const slides = ctx.presentation.getSelectedSlides(); slides.load('items/id');
-      const shapes = ctx.presentation.getSelectedShapes(); shapes.load('items/name'); await ctx.sync();
+      const shapes = ctx.presentation.getSelectedShapes(); shapes.load('items/id,items/name'); await ctx.sync();
       if (!slides.items.length) return null;
-      shapes.items.forEach(x => { x.name = (x.name || '').replace(/ #ursel$/, '') + ' #ursel'; });
-      await ctx.sync(); return { id: slides.items[0].id, n: shapes.items.length };
+      // typing in a box (no shape selected): the box of the text cursor
+      let list = shapes.items;
+      if (!list.length && ts && (range || (mode && mode.at != null))) { const sh = ctx.presentation.slides.getItem(slides.items[0].id).shapes.getItem(ts.id); sh.load('name'); await ctx.sync(); list = [sh]; }
+      list.forEach(x => { x.name = (x.name || '').replace(/ #ursel$/, '') + ' #ursel'; });
+      await ctx.sync(); return { id: slides.items[0].id, n: list.length };
     });
     if (!got) return;
+    // «خلايا غير مستخدمة»: the selected cells (the slide is rebuilt from its XML before the marker colour)
+    const cellSel = it.table === 'unused' ? await selectedCells(got.id).catch(() => null) : null;
+    if (cellSel && !cellSel.cells.length) { slideId = got.id; const back = await insertAfter(await UR.buildPackage(cellSel.pkg, cellSel.pkg.files.slide, null), got.id); await deleteSlide(got.id); slideId = null; await run(async ctx => { ctx.presentation.setSelectedSlides([back]); await ctx.sync(); }).catch(() => {}); await clearSel(back).catch(() => {}); say(L('حدّد الخلايا أولًا: ضع المؤشر في خلية أو حدّد عدة خلايا !', 'Select the cells first: put the cursor in a cell or select several cells!')); return; }
     // nothing selected: a button that can insert puts a new box under the last object, and converts it (Zaher 2026-12-21)
-    const sample = !got.n && !it.line && !it.ksaAnswers ? (pick ? ['x'] : USUB.sample(it)) : null;
-    if (!got.n && !it.line && !it.ksaAnswers && !sample) return needSel(it);
+    const sample = !got.n && !it.line && !it.ksaAnswers && !cellSel ? (pick ? ['x'] : USUB.sample(it)) : null;
+    if (!got.n && !it.line && !it.ksaAnswers && !sample && !(cellSel && cellSel.cells.length)) return needSel(it);
     slideId = got.id;
-    const pkg = await UR.openPackage(await exportSlide(slideId));
+    const pkg = cellSel ? cellSel.pkg : await UR.openPackage(await exportSlide(slideId));
     const before = pkg.files.slide;
     let rels = null;
     if (sample) {
@@ -2041,7 +2082,7 @@ async function subjPress(id, btn) {
       rels = t.rels;
     }
     let r;
-    try { r = range ? USUB.wrapRange(pkg, range.start, range.length, it.op.brackets ? 'verse' : 'hadith') : pick ? USUB.insertAt(pkg, mode.none ? 'all' : mode.at, pick.pieces) : it.line ? USUB.addLine(pkg, it.line) : it.pics ? USUB.pics(pkg, it.pics) : it.table ? USUB.unusedCells(pkg) : it.words ? USUB.wordsTable(pkg) : it.ksaAnswers ? USUB.ksaAnswers(pkg) : it.choices ? USUB.options(pkg, it.choices) : USUB.apply(pkg, it.op, it.pin); }
+    try { r = range ? (it.symbols ? USUB.honorRange(pkg, range.start, range.length) : USUB.wrapRange(pkg, range.start, range.length, it.op.brackets ? 'verse' : 'hadith')) : pick ? USUB.insertAt(pkg, mode.none ? 'all' : mode.at, pick.pieces) : it.line ? USUB.addLine(pkg, it.line) : it.pics ? USUB.pics(pkg, it.pics) : it.table ? USUB.unusedCells(pkg, cellSel && cellSel.cells) : it.words ? USUB.wordsTable(pkg) : it.ksaAnswers ? USUB.ksaAnswers(pkg) : it.choices ? USUB.options(pkg, it.choices) : USUB.apply(pkg, it.op, it.pin); }
     catch (e) { await clearSel(slideId); slideId = null; if (e.message === 'nosel') return needSel(it); if (e.message === 'notable') { say(L('حدّد جدولًا أولًا !', 'Select a table first!')); return; } if (e.message === 'two') { say(L('حدّد صورتين أو أكثر أولًا !', 'Select two or more pictures first!')); return; } throw e; }
     if (!it.line && !it.choices && !it.pin && !r.count) { await clearSel(slideId); slideId = null; rsay(L('لا يوجد في المحدد ما يتغيّر بـ«' + it.ar + '».', 'Nothing in the selection changes with «' + it.en + '».')); return; }
     let newId = slideId;
@@ -2058,6 +2099,7 @@ async function subjPress(id, btn) {
       sel.forEach(x => { x.name = x.name.replace(/ #ursel$/, ''); }); await ctx.sync();
       try { if (sel.length) ctx.presentation.slides.getItem(newId).setSelectedShapes(sel.map(x => x.id)); await ctx.sync(); } catch (e) {}
     }).catch(() => {});
+    if (range && it.symbols) { rsay(L('حُوّلت العبارات في الجزء المحدد إلى رموز.', 'The phrases in the selected part became symbols.')); return; }
     if (range) { rsay(L('وُضع الجزء المحدد بين ' + (it.op.brackets ? '﴿ ﴾' : '« »') + '.', 'The selected part was put between ' + (it.op.brackets ? '﴿ ﴾' : '« »') + '.')); return; }
     if (pick) { rsay(mode.none ? L('أُضيف الرمز «' + pick.ar + '» في الأسفل.', 'The symbol «' + pick.en + '» was added at the bottom.') : L('أُدرج الرمز «' + pick.ar + '».', 'The symbol «' + pick.en + '» was inserted.')); return; }
     if (sample) { rsay(L('أُضيف «' + it.ar + '» في الأسفل، اكتب فيه.', '«' + it.en + '» was added at the bottom: type in it.')); return; }

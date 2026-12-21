@@ -186,12 +186,16 @@ const USUB = (() => {
   const MARKS = '[\u064B-\u065F\u0670\u0640]*';
   const phraseRe = w => [...w].map(c => c === ' ' ? '\\s*' : (c === 'ى' || c === 'ي' ? '[ىي]' : c) + MARKS).join('');
   const HONOR = () => new RegExp(SG.arabesque.honorifics.map(h => '(' + h.say.map(phraseRe).join('|') + ')').join('|'), 'g');
-  function honorPara(p) {
-    let count = 0;
+  // lo, hi: only the phrases inside these character positions of the paragraph (a selected part of the text)
+  function honorPara(p, lo, hi) {
+    let count = 0; lo = lo == null ? 0 : lo; hi = hi == null ? Infinity : hi;
     for (let guard = 0; guard < 200; guard++) {
       const rs = runsOf(p).filter(r => kidsA(r, 't')[0]);
       const texts = rs.map(r => kidsA(r, 't')[0].textContent), full = texts.join('');
-      const m = HONOR().exec(full); if (!m) break;
+      const re = HONOR(); let m;
+      while ((m = re.exec(full)) && !(m.index >= lo && m.index + m[0].length <= hi)) {}
+      if (!m) break;
+      hi -= m[0].length - 1;
       const k = m.slice(1).findIndex(x => x != null), from = m.index, to = m.index + m[0].length;
       // the runs it covers: the first keeps its look and becomes the symbol, the text around stays in its runs
       let at = 0, first = null;
@@ -512,8 +516,27 @@ const USUB = (() => {
   }
   // p.77: the empty cells at the left or right end of the last row of the selected tables (the unused cells in a
   // bottom corner) get the diagonal pattern; the other cells are left as they are
-  function unusedCells(pkg) {
+  // cells: the cells the user selected ({ frame: graphicFrame id, r, c }), else the empty ends of the last row
+  // of the selected tables
+  function unusedCells(pkg, cells) {
     const doc = UR.parseXml(pkg.files.slide), A = NS.a, U2 = SG.unusedCell;
+    const pattern = tc => {
+      let pr = [...tc.children].find(x => x.localName === 'tcPr');
+      if (!pr) { pr = doc.createElementNS(A, 'a:tcPr'); tc.appendChild(pr); }
+      [...pr.children].filter(x => ['noFill', 'solidFill', 'gradFill', 'blipFill', 'pattFill', 'grpFill'].includes(x.localName)).forEach(x => pr.removeChild(x));
+      const f = U.frag(doc, '<a:pattFill prst="' + U2.prst + '"><a:fgClr><a:srgbClr val="' + U2.fg + '"/></a:fgClr><a:bgClr><a:srgbClr val="' + U2.bg + '"/></a:bgClr></a:pattFill>');
+      const after = [...pr.children].find(x => ['headers', 'extLst'].includes(x.localName));
+      pr.insertBefore(f, after || null);
+    };
+    if (cells && cells.length) {
+      let n = 0;
+      for (const el of topItems(doc)) {
+        const id = (cnvOf(core(el)) || { getAttribute: () => '' }).getAttribute('id');
+        for (const tbl of desc(el, 'a', 'tbl')) [...tbl.children].filter(x => x.localName === 'tr').forEach((tr, r) =>
+          [...tr.children].filter(x => x.localName === 'tc').forEach((tc, c) => { if (cells.some(q => q.frame === id && q.r === r && q.c === c)) { pattern(tc); n++; } }));
+      }
+      return { xml: UR.serialize(doc), count: n };
+    }
     const sel = topItems(doc).filter(el => { const n = cnvOf(core(el)); return n && / #ursel$/.test(n.getAttribute('name') || ''); });
     const tbls = sel.flatMap(el => desc(el, 'a', 'tbl'));
     if (!tbls.length) throw new Error('notable');
@@ -526,14 +549,7 @@ const USUB = (() => {
       const ends = [];
       for (let k = 0; k < cells.length && !txt(cells[k]); k++) ends.push(cells[k]);
       for (let k = cells.length - 1; k >= 0 && !txt(cells[k]); k--) if (!ends.includes(cells[k])) ends.push(cells[k]);
-      for (const tc of ends) {
-        let pr = [...tc.children].find(x => x.localName === 'tcPr');
-        if (!pr) { pr = doc.createElementNS(A, 'a:tcPr'); tc.appendChild(pr); }
-        [...pr.children].filter(x => ['noFill', 'solidFill', 'gradFill', 'blipFill', 'pattFill', 'grpFill'].includes(x.localName)).forEach(x => pr.removeChild(x));
-        const f = U.frag(doc, '<a:pattFill prst="' + U2.prst + '"><a:fgClr><a:srgbClr val="' + U2.fg + '"/></a:fgClr><a:bgClr><a:srgbClr val="' + U2.bg + '"/></a:bgClr></a:pattFill>');
-        const after = [...pr.children].find(x => ['headers', 'extLst'].includes(x.localName));
-        pr.insertBefore(f, after || null); count++;
-      }
+      for (const tc of ends) { pattern(tc); count++; }
     }
     return { xml: UR.serialize(doc), count };
   }
@@ -619,6 +635,19 @@ const USUB = (() => {
     }
     for (const pc of pieces) para.insertBefore(mkRun(tpl, pc.text, pc.sym || pc.font), ref);
     return { xml: UR.serialize(doc), count: 1 };
+  }
+  // «رموز إسلامية» on a selected part of the text: only the phrases inside it become symbols
+  function honorRange(pkg, start, length) {
+    const doc = UR.parseXml(pkg.files.slide);
+    const el = topItems(doc).find(e => { const n = cnvOf(core(e)); return n && / #ursel$/.test(n.getAttribute('name') || ''); });
+    const tx = el && [...core(el).children].find(c => c.localName === 'txBody'); if (!tx) throw new Error('nosel');
+    let pos = 0, count = 0;
+    for (const p of kidsA(tx, 'p')) {
+      const len = [...p.children].filter(c => ['r', 'br', 'fld'].includes(c.localName)).reduce((n, c) => n + (c.localName === 'br' ? 1 : desc(c, 'a', 't').map(t => t.textContent).join('').length), 0);
+      if (pos + len >= start && pos <= start + length) count += honorPara(p, Math.max(0, start - pos), start + length - pos);
+      pos += len + 1;
+    }
+    return { xml: UR.serialize(doc), count };
   }
   // a part of the text of the selected box (from the text selection: start, length) between the verse brackets
   // ﴿ … ﴾ (AGA Arabesque, as «أقواس الآية» does to a paragraph) or the hadith marks « … » (Times New Roman)
@@ -763,6 +792,6 @@ const USUB = (() => {
   const rangeOk = op => op && !op.tag && !op.only && !op.digits && !op.marks && !op.space && !op.lnSpc && !op.algn && op.rtl == null && ['color', 'b', 'i', 'font', 'sz'].some(k => op[k] != null);
 
 
-  return { LIST, ITEMS, GENERAL, SECTION, PICS, DOCS, item, sample, symbols, insertAt, wrapRange, hasHonorific: t => HONOR().test(t || ''), pics, unusedCells, wordsTable, ksaAnswers, apply, addLine, options, rangeOk, HARAKAT, latinPieces, toAr, toEn };
+  return { LIST, ITEMS, GENERAL, SECTION, PICS, DOCS, item, sample, symbols, insertAt, wrapRange, honorRange, hasHonorific: t => HONOR().test(t || ''), pics, unusedCells, wordsTable, ksaAnswers, apply, addLine, options, rangeOk, HARAKAT, latinPieces, toAr, toEn };
 })();
 if (typeof module !== 'undefined') module.exports = USUB;

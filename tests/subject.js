@@ -7,10 +7,10 @@ const { open, save, status } = require('./common');
 (async () => {
   const args = process.argv.slice(2);
   const part = (args.find(a => a.startsWith('--part=')) || '').slice(7);
-  const pick = (args.find(a => a.startsWith('--pick=')) || '').slice(7);
-  const [file, outdir, subject, item, ...sels] = args.filter(a => !a.startsWith('--part=') && !a.startsWith('--pick='));
+  const pick = (args.find(a => a.startsWith('--pick=')) || '').slice(7), editing = args.includes('--editing');
+  const [file, outdir, subject, item, ...sels] = args.filter(a => !a.startsWith('--part=') && !a.startsWith('--pick=') && a !== '--editing');
   const { b, pg } = await open(file);
-  await pg.evaluate(s => { window.__selText = s; }, sels.filter(Boolean));
+  await pg.evaluate(([s, e]) => { window.__selText = s; window.__editing = e; }, [sels.filter(Boolean), editing]);   // --editing: typing in the box (no shape selected)
   if (part) { const [name, start, len] = part.split(':'); await pg.evaluate(q => { window.__textSel = q; }, { name, start: +start, len: +len }); }
   await pg.click('#subjBtn');
   await pg.click('#subjMenu button[data-subj="' + subject + '"]');

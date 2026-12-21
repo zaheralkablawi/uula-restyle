@@ -158,7 +158,8 @@ window.__mock = (() => {
     setSelectedSlides(ids) { selected = ids.slice(); },
     getSelectedShapes() {
       const s = slides.find(x => selected.includes(x.id));
-      const items = s ? shapesOf(s).items.filter(sh => (window.__selText || []).some(t => (t[0] === '@' && (sh.name || '').includes(t.slice(1))) || (sh.type === 'TextBox' || sh.type === 'GeometricShape') && sh.name && s.doc && [...s.doc.getElementsByTagNameNS(A, 't')].length && (function(){ const c = [...s.doc.getElementsByTagNameNS(P, 'cNvPr')].find(n => n.getAttribute('name') === sh.name); const sp = c && c.parentNode.parentNode; return sp && sp.textContent.includes(t); })())) : [];
+      // while typing in a box real PowerPoint gives no selected shape: window.__editing
+      const items = s && !window.__editing ? shapesOf(s).items.filter(sh => (window.__selText || []).some(t => (t[0] === '@' && (sh.name || '').includes(t.slice(1))) || (sh.type === 'TextBox' || sh.type === 'GeometricShape') && sh.name && s.doc && [...s.doc.getElementsByTagNameNS(A, 't')].length && (function(){ const c = [...s.doc.getElementsByTagNameNS(P, 'cNvPr')].find(n => n.getAttribute('name') === sh.name); const sp = c && c.parentNode.parentNode; return sp && sp.textContent.includes(t); })())) : [];
       return { items, load() { return this; } };
     },
     // a part of a box's text selected: window.__textSel = { name, start, len } (by the box's name)
@@ -167,7 +168,7 @@ window.__mock = (() => {
       const s = slides.find(x => selected.includes(x.id));
       const sh = s && shapesOf(s).items.find(x => (x.name || '').includes(q.name));
       if (!sh) throw new Error('InvalidSelection');
-      return Object.assign(sh.textFrame.textRange.getSubstring(q.start, q.len), { isNullObject: false, start: q.start, length: q.len });
+      return Object.assign(sh.textFrame.textRange.getSubstring(q.start, q.len), { isNullObject: false, start: q.start, length: q.len, getParentTextFrame: () => ({ getParentShape: () => sh }) });
     },
     insertSlidesFromBase64(b64, opt) {
       const i = slides.findIndex(s => s.id === (opt && opt.targetSlideId));

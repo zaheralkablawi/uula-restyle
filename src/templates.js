@@ -156,7 +156,7 @@ function spec(id, W) {
       { cells: [txt(P.bold('نشاط'), { w: CW - 15 * PT })] },
       { gap: 0, cells: [txt(P.body('اكتب نص النشاط هنا.'), { w: CW - 15 * PT })] }
     ] };
-    case 'mars': return { gap: 1, box: { fill: 'F1F1F1', icon: 'target', name: 'Challenge' }, rows: [
+    case 'mars': return { gap: 1, box: { fill: 'F1F1F1', icon: 'einstein', name: 'Challenge' }, rows: [
       { cells: [txt(P.bold('أسئلة من المريخ:'), { w: CW - 15 * PT })] },
       { gap: 1, cells: [txt(P.q('اكتب سؤال التحدي هنا؟'), { w: CW - 15 * PT })] }
     ] };

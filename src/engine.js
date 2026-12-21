@@ -55,7 +55,7 @@ const BOX = {
   formula: { fill: 'D3E4F5', icon: null, name: 'Formula' },
   other: { fill: 'FBEBD3', icon: 'star', name: 'Other Form' },
   activity: { fill: 'F1F1F1', icon: 'palette', name: 'Activity' },
-  mars: { fill: 'F1F1F1', icon: 'target', name: 'Challenge' },
+  mars: { fill: 'F1F1F1', icon: 'einstein', name: 'Challenge' },   // «Einstein Questions» (SG 4.4 legend); 🎯 is the practice quiz QR box
   practice: { fill: 'F1F1F1', icon: null, name: 'Practice' }
 };
 const TEXT_ROLES = ['chapter', 'lesson', 'topic', 'body', 'bullets', 'qhead', 'question', 'answer', 'choice'];
@@ -912,7 +912,8 @@ function styleTable(it, ctx, W) {
 }
 
 // container icons: their own proportions (the pictures are cropped to the drawing), about 14×16pt as in the skill
-const ICON_WH = {"book": [13.6, 15.9], "bulb": [10.9, 15.4], "star": [16.0, 15.2], "palette": [16.0, 15.2], "target": [15.9, 15.9]};
+// the box icons as SG 4.4 draws them (Zaher's legend file, 2026-12-21), in pt
+const ICON_WH = {"star": [13.5, 13.3], "bulb": [11.1, 15.4], "book": [14.1, 15.9], "target": [15.8, 19.8], "palette": [14.9, 13.3], "einstein": [14.6, 14.5]};
 const iconW = k => (ICON_WH[k] || [14.1, 15.9])[0] * PT, iconH = k => (ICON_WH[k] || [14.1, 15.9])[1] * PT;
 // ---------- pictures ----------
 function stylePic(it, inBox) {

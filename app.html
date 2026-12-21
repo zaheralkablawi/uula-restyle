@@ -359,10 +359,12 @@ const SG = (() => {
     arabesque: {
       font: 'AGA Arabesque',
       open: '\uF029', close: '\uF028', sep: '\uF025',   // ﴿ … ﴾ around a verse (13 pt, as the verse), the separator between verses
+      // the phrase as people type it: harakat, tatweel and the spaces (و سلم / وسلم) do not matter, ى = ي;
+      // or the Unicode ligature
       honorifics: [                                       // 12 pt in the text of the explanation (p.28)
-        { re: 'صل[ىي] الله عليه وسلم|ﷺ', ch: '\uF072' },
-        { re: 'رضي الله عنه|رضي الله عنها', ch: '\uF074' },
-        { re: 'عزّ? ?وجلّ?|ﷻ', ch: '\uF055' }
+        { say: ['صلى الله عليه و سلم', 'ﷺ'], ch: '\uF072' },
+        { say: ['رضي الله عنها', 'رضي الله عنه'], ch: '\uF074' },
+        { say: ['عز و جل', 'ﷻ'], ch: '\uF055' }
       ]
     },
     ruqaa: { font: 'Aref Ruqaa', sz: 1600 }, naskh: { font: 'Traditional Arabic', sz: 1600 },   // Arabic, intermediate only (p.27)
@@ -3227,18 +3229,32 @@ const USUB = (() => {
     add(first, AG.open + ' ', true); add(last, ' ' + AG.close, false);
     return 1;
   }
-  // p.28: «صلى الله عليه وسلم» «رضي الله عنه» «عزّ وجلّ» (written, or as ﷺ ﷻ) → the AGA Arabesque symbol
-  function honorificPieces(text) {
-    const H = SG.arabesque.honorifics, re = new RegExp(H.map(h => '(' + h.re + ')').join('|'), 'g');
-    const out = []; let at = 0, m;
-    while ((m = re.exec(text))) {
-      const k = m.slice(1).findIndex(x => x != null);
-      if (m.index > at) out.push({ text: text.slice(at, m.index), style: null });
-      out.push({ text: H[k].ch, style: { sym: SG.arabesque.font } });
-      at = re.lastIndex;
+  // p.28: «صلى الله عليه وسلم» «رضي الله عنه» «عزّ وجلّ» (typed with or without harakat, or as ﷺ ﷻ) → the AGA
+  // Arabesque symbol. Matched on the whole paragraph: PowerPoint often cuts a phrase into several runs
+  const MARKS = '[\u064B-\u065F\u0670\u0640]*';
+  const phraseRe = w => [...w].map(c => c === ' ' ? '\\s*' : (c === 'ى' || c === 'ي' ? '[ىي]' : c) + MARKS).join('');
+  const HONOR = () => new RegExp(SG.arabesque.honorifics.map(h => '(' + h.say.map(phraseRe).join('|') + ')').join('|'), 'g');
+  function honorPara(p) {
+    let count = 0;
+    for (let guard = 0; guard < 200; guard++) {
+      const rs = runsOf(p).filter(r => kidsA(r, 't')[0]);
+      const texts = rs.map(r => kidsA(r, 't')[0].textContent), full = texts.join('');
+      const m = HONOR().exec(full); if (!m) break;
+      const k = m.slice(1).findIndex(x => x != null), from = m.index, to = m.index + m[0].length;
+      // the runs it covers: the first keeps its look and becomes the symbol, the text around stays in its runs
+      let at = 0, first = null;
+      rs.forEach((r, i) => {
+        const s0 = at, s1 = at + texts[i].length; at = s1;
+        if (s1 <= from || s0 >= to) return;
+        const t = kidsA(r, 't')[0], before = texts[i].slice(0, Math.max(0, from - s0)), after = texts[i].slice(Math.min(texts[i].length, to - s0));
+        if (before) { const n = r.cloneNode(true); kidsA(n, 't')[0].textContent = before; r.parentNode.insertBefore(n, r); }
+        if (after) { const n = r.cloneNode(true); kidsA(n, 't')[0].textContent = after; r.parentNode.insertBefore(n, r.nextSibling); }
+        if (!first) { first = r; t.textContent = SG.arabesque.honorifics[k].ch; setSym(rPrOf(r), SG.arabesque.font); }
+        else r.parentNode.removeChild(r);
+      });
+      count++;
     }
-    if (at < text.length) out.push({ text: text.slice(at), style: null });
-    return out.length ? out : [{ text, style: null }];
+    return count;
   }
   // a run cut into pieces: [{ text, style|null }] → runs in its place (pieces with no style keep the run's own look)
   function splitRun(r, pieces) {
@@ -3328,6 +3344,16 @@ const USUB = (() => {
         }
         if (op.space) count += spaceAround(p) || 0;
         if (op.brackets) { count += bracketVerse(p); continue; }
+        if (op.honorifics) { count += honorPara(p); continue; }
+        // the hadith quotes typed as " " or “ ” become « » (p.26): opening first, in the order of the text
+        if (op.marks) {
+          let open = true;
+          for (const r of runsOf(p)) {
+            const t = kidsA(r, 't')[0]; if (!t) continue;
+            const v = t.textContent.replace(/[\u201C\u201D"]/g, c => { const o = c === '\u201C' || (c === '"' && open); open = !o; return o ? '«' : '»'; });
+            if (v !== t.textContent) t.textContent = v;
+          }
+        }
         // the answer blank: are there brackets in the paragraph? (and how deep the run is in them)
         const brackets = op.blank && /\([\t \u00A0]*\)/.test(runsOf(p).map(r => (kidsA(r, 't')[0] || {}).textContent || '').join(''));
         let depth = 0;
@@ -3350,10 +3376,6 @@ const USUB = (() => {
             const merged = [];
             for (const x of out) { const l = merged[merged.length - 1]; if (l && !!l.style === !!x.style) l.text += x.text; else merged.push(Object.assign({}, x)); }
             splitRun(r, merged); count++; continue;
-          }
-          if (op.honorifics) {
-            const pieces = honorificPieces(text); if (pieces.length > 1 || pieces[0].style) { splitRun(r, pieces); count++; }
-            continue;
           }
           if (op.marks) {
             const re = new RegExp('[' + SG.hadithMarks.chars + ']', 'g'); if (!re.test(text)) continue;

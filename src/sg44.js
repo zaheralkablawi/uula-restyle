@@ -109,10 +109,12 @@ const SG = (() => {
     arabesque: {
       font: 'AGA Arabesque',
       open: '\uF029', close: '\uF028', sep: '\uF025',   // ﴿ … ﴾ around a verse (13 pt, as the verse), the separator between verses
+      // the phrase as people type it: harakat, tatweel and the spaces (و سلم / وسلم) do not matter, ى = ي;
+      // or the Unicode ligature
       honorifics: [                                       // 12 pt in the text of the explanation (p.28)
-        { re: 'صل[ىي] الله عليه وسلم|ﷺ', ch: '\uF072' },
-        { re: 'رضي الله عنه|رضي الله عنها', ch: '\uF074' },
-        { re: 'عزّ? ?وجلّ?|ﷻ', ch: '\uF055' }
+        { say: ['صلى الله عليه و سلم', 'ﷺ'], ch: '\uF072' },
+        { say: ['رضي الله عنها', 'رضي الله عنه'], ch: '\uF074' },
+        { say: ['عز و جل', 'ﷻ'], ch: '\uF055' }
       ]
     },
     ruqaa: { font: 'Aref Ruqaa', sz: 1600 }, naskh: { font: 'Traditional Arabic', sz: 1600 },   // Arabic, intermediate only (p.27)

@@ -119,6 +119,10 @@ const SG = (() => {
     // p.44: a follow-up question inside an answer: the main answer bold blue with a blue ▪, the follow-up a red Q with
     // its words up to «:» bold red, and its answer regular blue
     followUp: { blue: '1F71DE', red: 'FF0000', dot: { font: 'Wingdings', char: '§' }, q: { font: 'UULA Sans Black', char: 'Q' }, marL: 182880, indent: -182880 },
+    // p.50 «Arabic poetry»: the two halves of a verse in two columns at the same distance from the page's centre:
+    // the first (right) between 5572504 and 4044950, the second (left) between 2822954 and 1267204 (the guide's
+    // template lines); one tab between the halves, each verse ending on the same line
+    poetry: { right: 5572504, half2: 2822954, left: 1267204 },
     related: { font: 'Wingdings', char: '§', marL: 182880, indent: -182880 },
     // p.25–28 «Basic Text»: Quran, hadith and the Arabic hand-writing fonts (every subject)
     // p.25: the Mushaf font, 13, for a verse in the green box (and «قال تعالى», the surah's name there too), or standing alone in a

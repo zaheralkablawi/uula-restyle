@@ -97,6 +97,7 @@ const USUB = (() => {
       tip: ['● ← ﴿ الآية ﴾ بخط AGA Arabesque، و۝ ← فاصل الآيات · ص26–28', '● → ﴿ verse ﴾ in AGA Arabesque, ۝ → the verse separator · p.26–28'] },
     { id: 'iHonor', ar: 'رموز إسلامية', en: 'Honorifics', sign: 'ﷺ', op: { honorifics: true }, symbols: true,
       tip: ['● «صلى الله عليه وسلم» «رضي الله عنه» «عزّ وجلّ» ← رمزها بخط AGA Arabesque · ص28', '● «ﷺ» «رضي الله عنه» «عزّ وجلّ» → their AGA Arabesque symbol · p.28'] },
+    { id: 'aHalves', ar: 'شطرا البيت', en: 'Verse halves', sign: '⫼', poem: true, tip: ['● الأبيات ← الشطران في عمودين متساويين حول منتصف الصفحة، وبينهما Tab واحد · ص50', '● verses → the two halves in two equal columns about the centre, one tab between · p.50'] },
     { id: 'aVerse', ar: 'بيت شعر', en: 'Verse', sign: 'ب', op: S.arabic.verse, tip: ['● ← البيت أسود عريض · ثم جدول المفردات وتحته الشرح بسطر · ص103', '● → the verse black bold · then the words table, the explanation a row under it · p.103'] },
     { id: 'aRuqaa', ar: 'خط رقعة', en: 'Ruqaa', sign: 'ر', op: SG.ruqaa, tip: ['● ← Aref Ruqaa 16 · ص29', '● → Aref Ruqaa 16 · p.29'] },
     { id: 'aNaskh', ar: 'خط نسخ', en: 'Naskh', sign: 'ن', op: SG.naskh, tip: ['● ← Traditional Arabic 16 · ص30', '● → Traditional Arabic 16 · p.30'] },
@@ -599,6 +600,49 @@ const USUB = (() => {
     return { xml: UR.serialize(doc), count };
   }
 
+  // ---------- the two halves of a verse in two columns (p.50, Arabic) ----------
+  // Each paragraph «first half <tabs / 3+ spaces / …> second half»: one tab between them, a tab stop where the second
+  // column starts, and the box on the template's columns (from the right column's edge to the left one's).
+  function poemCols(pkg) {
+    const doc = UR.parseXml(pkg.files.slide), P = SG.poetry, k0 = pkg.slideW / 6858000;
+    const sel = topItems(doc).filter(el => { const n = cnvOf(core(el)); return n && / #ursel$/.test(n.getAttribute('name') || ''); });
+    if (!sel.length) throw new Error('nosel');
+    const SEP = /[\t]+[\t \u00A0]*|[ \u00A0]{3,}[\t \u00A0]*|\s*(?:\.{3,}|…)\s*/;
+    let count = 0;
+    for (const el of sel) {
+      let any = false;
+      for (const p of paras(el)) {
+        const rs = runsOf(p).filter(r => kidsA(r, 't')[0]);
+        let cut = false;
+        for (const r of rs) {
+          const t = kidsA(r, 't')[0];
+          if (cut) { if (/^[\t \u00A0]*$/.test(t.textContent)) { t.textContent = ''; continue; } t.textContent = t.textContent.replace(/^[\t \u00A0]+/, ''); break; }
+          const m = t.textContent.match(SEP);
+          if (!m || !t.textContent.slice(0, m.index).trim() && r === rs[0]) continue;
+          t.textContent = t.textContent.slice(0, m.index).replace(/\s+$/, '') + '\t' + t.textContent.slice(m.index + m[0].length);
+          cut = true;
+          if (t.textContent.endsWith('\t')) continue; else break;
+        }
+        if (!cut) continue;
+        let pPr = kidsA(p, 'pPr')[0];
+        if (!pPr) { pPr = mk(doc, 'pPr'); p.insertBefore(pPr, p.firstChild); }
+        pPr.setAttribute('marL', '0'); pPr.setAttribute('indent', '0'); pPr.setAttribute('algn', 'r'); pPr.setAttribute('rtl', '1');
+        kidsA(pPr, 'tabLst').forEach(x => pPr.removeChild(x));
+        const tl = U.frag(doc, '<a:tabLst><a:tab pos="' + Math.round((P.right - P.half2) * k0) + '" algn="l"/></a:tabLst>');
+        const after = [...pPr.children].find(x => x.localName === 'defRPr' || x.localName === 'extLst') || null;
+        pPr.insertBefore(tl, after);
+        any = true;
+      }
+      if (!any) continue;
+      count++;
+      for (const xf of desc(el, 'a', 'xfrm').slice(0, 1)) {
+        const off = kidsA(xf, 'off')[0], ext = kidsA(xf, 'ext')[0];
+        off.setAttribute('x', String(Math.round(P.left * k0))); ext.setAttribute('cx', String(Math.round((P.right - P.left) * k0)));
+      }
+    }
+    return { xml: UR.serialize(doc), count };
+  }
+
   // ---------- choices that are pictures (p.37, every subject) ----------
   // Two or more pictures side by side: an empty box with the O bullet centred under each, one row under the lowest
   // one. One picture (several graphs in one image): four O boxes evenly under it. The correct one is marked after
@@ -715,7 +759,7 @@ const USUB = (() => {
     pValues: ['v = 20 m/s'], cFormula: ['H2O'], cBold: ['H2O'], sGivens: ['x = 5 cm'], sHead: ['استكشف'],
     aHarakat: ['اكتب النص المشكول هنا'], iAnswer: ['اكتب الإجابة الأساسية هنا'], iEvidence: ['اكتب الشرح والدليل هنا'],
     eQuestion: ['Write the translation here'], eAnswer: ['Write the translation here'], eChoice: ['Write the translation here'],
-    iBrackets: ['اكتب نص الآية هنا'], iQuran: ['اكتب نص الآية هنا'], aVerse: ['اكتب بيت الشعر هنا'],
+    iBrackets: ['اكتب نص الآية هنا'], iQuran: ['اكتب نص الآية هنا'], aVerse: ['اكتب بيت الشعر هنا'], aHalves: ['الشطر الأول من البيت\t\tالشطر الثاني من البيت'],
     iMarks: ['"اكتب نص الحديث هنا"'],
     // p.33–34: a row holds two or three options (half or a third of the block); a column any number
     bCols: ['هذا مثال على نقطة قصيرة', 'هذا مثال على نقطة قصيرة', 'هذا مثال على نقطة قصيرة'],
@@ -956,6 +1000,6 @@ const USUB = (() => {
   const rangeOk = op => op && !op.tag && !op.only && !op.digits && !op.marks && !op.space && !op.lnSpc && !op.algn && op.rtl == null && ['color', 'b', 'i', 'font', 'sz'].some(k => op[k] != null);
 
 
-  return { LIST, ITEMS, GENERAL, SECTION, PICS, DOCS, item, sample, symbols, insertAt, wrapRange, honorRange, hasHonorific: t => HONOR().test(t || ''), pics, unusedCells, wordsTable, ksaAnswers, apply, addLine, options, picOptions, followUp, rangeOk, HARAKAT, latinPieces, toAr, toEn };
+  return { LIST, ITEMS, GENERAL, SECTION, PICS, DOCS, item, sample, symbols, insertAt, wrapRange, honorRange, hasHonorific: t => HONOR().test(t || ''), pics, unusedCells, wordsTable, ksaAnswers, apply, addLine, options, picOptions, followUp, poemCols, rangeOk, HARAKAT, latinPieces, toAr, toEn };
 })();
 if (typeof module !== 'undefined') module.exports = USUB;

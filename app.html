@@ -1469,6 +1469,8 @@ function tableX(rows, W, o) {
     + '<a:solidFill><a:srgbClr val="' + fill + '"/></a:solidFill></a:tcPr></a:tc>';
   const trs = rows.map((r, ri) => '<a:tr h="255600">' + r.map((t, ci) => {
     if (o.sol) return ci === n - 1 ? cell(t, C.mainCol, 1) : cell(t, ri === 0 ? C.alt : 'FFFFFF', 0, ri === 0 ? '000000' : C.answer);
+    // no header row (SG 4.4 p.72–80): the first row F1F1F1, then alternating
+    if (o.plain) return cell(t, ri % 2 ? 'FFFFFF' : C.alt, 0);
     if (ri === 0) return cell(t, C.head, 1);
     if (o.mainCol && ci === n - 1) return cell(t, C.mainCol, 1);
     return cell(t, ri % 2 ? 'FFFFFF' : C.alt, 0);
@@ -3906,6 +3908,7 @@ const LIST = [
   { g: 'إطارات', id: 'cancelled', name: 'محتوى معلّق', en: 'Suspended' },
   { g: 'جداول', id: 'table', name: 'جدول برأس', en: 'Table with header' },
   { g: 'جداول', id: 'tableMain', name: 'رأس وعمود رئيسي', en: 'Header + main column', full: 'جدول بعمود رئيسي' },
+  { g: 'جداول', id: 'tablePlain', name: 'جدول بلا رأس', en: 'No header' },
   { g: 'جداول', id: 'solTable', name: 'جدول الحل', en: 'Answer table', full: 'جدول حل التمارين الموضوعية' },
   { g: 'جداول', id: 'grid', name: 'شبكة بيانية', en: 'Graph grid', full: 'شبكة بيانية فارغة' },
   { g: 'نهاية الدرس', id: 'practice', name: 'تدرب وتفوق', en: 'Practice & excel' },
@@ -4025,6 +4028,7 @@ function spec(id, W) {
       ] }] };
     }
     case 'table': return { gap: 1, rows: [{ cells: [{ t: 'table', rows: [['العنوان', 'العنوان', 'العنوان'], ['', '', ''], ['', '', ''], ['', '', '']], o: {} }] }] };
+    case 'tablePlain': return { gap: 1, rows: [{ cells: [{ t: 'table', rows: [['', '', ''], ['', '', ''], ['', '', ''], ['', '', '']], o: { plain: true } }] }] };
     case 'tableMain': return { gap: 1, rows: [{ cells: [{ t: 'table', rows: [['العنوان', 'العنوان', 'العمود الرئيسي'], ['', '', 'البند'], ['', '', 'البند'], ['', '', 'البند']], o: { mainCol: true } }] }] };
     case 'solTable': {
       const n = 10;
@@ -7543,7 +7547,7 @@ const MERGED = [
   { g: 'جداول', ge: 'Tables', title: ['الجداول', 'Tables'], full: ['Tables · ص72–80', 'Tables · p.72–80'], items: [
     { id: 'table', ar: 'جدول برأس', en: 'Table with header', col: 'CAD0D8', role: 'table', tpl: 'table' },
     { id: 'tableMain', ar: 'رأس وعمود رئيسي', en: 'Header + main column', col: 'DAE0E9', role: 'tableMain', tpl: 'tableMain' },
-    { id: 'tablePlain', ar: 'جدول بلا رأس', en: 'No header', col: 'F1F1F1', role: 'tablePlain' },
+    { id: 'tablePlain', ar: 'جدول بلا رأس', en: 'No header', col: 'F1F1F1', role: 'tablePlain', tpl: 'tablePlain' },
     { s: 'tUnused' }] },                                                                          // p.77
   // p.83–94 Design Guidelines by Document Type: the exams
   { g: 'ملفات', ge: 'Documents', title: ['أنواع الملفات', 'Document types'], full: ['Design Guidelines by Document Type · ص83–94', 'Design Guidelines by Document Type · p.83–94'], items: USUB.DOCS.map(x => ({ s: x.id })) },

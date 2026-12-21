@@ -1042,6 +1042,8 @@ function tableX(rows, W, o) {
     + '<a:solidFill><a:srgbClr val="' + fill + '"/></a:solidFill></a:tcPr></a:tc>';
   const trs = rows.map((r, ri) => '<a:tr h="255600">' + r.map((t, ci) => {
     if (o.sol) return ci === n - 1 ? cell(t, C.mainCol, 1) : cell(t, ri === 0 ? C.alt : 'FFFFFF', 0, ri === 0 ? '000000' : C.answer);
+    // no header row (SG 4.4 p.72–80): the first row F1F1F1, then alternating
+    if (o.plain) return cell(t, ri % 2 ? 'FFFFFF' : C.alt, 0);
     if (ri === 0) return cell(t, C.head, 1);
     if (o.mainCol && ci === n - 1) return cell(t, C.mainCol, 1);
     return cell(t, ri % 2 ? 'FFFFFF' : C.alt, 0);

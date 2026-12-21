@@ -6,7 +6,7 @@ const { open, save, status, subject } = require('./common');
 (async () => {
   const [file, outdir, item, ...sels] = process.argv.slice(2);
   const { b, pg } = await open(file);
-  await subject(pg, 'math');
+  await subject(pg, process.env.SUBJ || 'math');
   await pg.evaluate(s => { window.__selText = s; }, sels.filter(Boolean));
   await pg.click('.tbtn[data-item="' + item + '"]', { force: true });
   console.log(await status(pg, '.'));

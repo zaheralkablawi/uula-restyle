@@ -16,7 +16,10 @@ const USUB = (() => {
   // short: the card's title (the long name is in the menu); col: the colour of the card's strip (4.4 gives subjects no colours)
   const LIST = [
     // «عام» (Zaher 2026-12-21): not a subject — the booklet's general pages (the table of contents, SG 4.4 p.16–19); first in the menu (Zaher 21:10: «خلي عام في رأس القائمة»)
-    { id: 'general', ico: '<path d="M5.5 4h8M5.5 8h8M5.5 12h8"/><circle cx="2.8" cy="4" r=".9" fill="currentColor"/><circle cx="2.8" cy="8" r=".9" fill="currentColor"/><circle cx="2.8" cy="12" r=".9" fill="currentColor"/>', pages: '16–19', ar: 'عام', en: 'General', col: '595959', general: true },
+    { id: 'general', ico: '<path d="M5.5 4h8M5.5 8h8M5.5 12h8"/><circle cx="2.8" cy="4" r=".9" fill="currentColor"/><circle cx="2.8" cy="8" r=".9" fill="currentColor"/><circle cx="2.8" cy="12" r=".9" fill="currentColor"/>', pages: '16–19', ar: 'عام', en: 'General', col: '595959', general: true, page: true },
+    // «الاختبارات» (Zaher 2026-12-21: «صفحة الاختبارات في القائمة»): not a subject — SG 4.4 p.83–94, the exams, the
+    // printed and the review exams, and the Zubda booklet; a page of its own like «عام», the line under it
+    { id: 'exams', ico: '<rect x="2.5" y="1.8" width="11" height="12.4" rx="1.5"/><path d="M5 5.5h6M5 8.5h6M5 11.5h3.5"/>', pages: '83–94', ar: 'الاختبارات', en: 'Exams', col: '595959', page: true, hr: true },
     { id: 'math', ico: '<path d="M4.5 2v5M2 4.5h5M9.5 4.5h5M2.5 10.5l4 4M6.5 10.5l-4 4M9.5 12.5h5"/><circle cx="12" cy="10.3" r=".7" fill="currentColor"/><circle cx="12" cy="14.7" r=".7" fill="currentColor"/>', pages: '122–129', ar: 'الرياضيات', en: 'Math', col: '1F71DE' },
     { id: 'physics', ico: '<ellipse cx="8" cy="8" rx="6.5" ry="2.6"/><ellipse cx="8" cy="8" rx="6.5" ry="2.6" transform="rotate(60 8 8)"/><ellipse cx="8" cy="8" rx="6.5" ry="2.6" transform="rotate(120 8 8)"/><circle cx="8" cy="8" r="1" fill="currentColor"/>', pages: '117–120', ar: 'الفيزياء', en: 'Physics', col: '7030A0' },
     { id: 'chemistry', ico: '<path d="M6 1.8h4M6.6 1.8v4.4L2.6 13a1.2 1.2 0 001 1.8h8.8a1.2 1.2 0 001-1.8L9.4 6.2V1.8M4.4 10h7.2"/>', pages: '114–115', ar: 'الكيمياء', en: 'Chemistry', col: '00B050' },
@@ -28,7 +31,7 @@ const USUB = (() => {
     // other rule of their own (no exceptions pages), so their pages are the shared tools + the verse and hadith tools
     { id: 'quran', ico: '<path d="M8 4.5C6.3 3.3 4 3 2 3.6v7c2-.6 4.3-.3 6 .9 1.7-1.2 4-1.5 6-.9v-7c-2-.6-4.3-.3-6 .9zM8 4.5v7M4 15l8-4M12 15l-8-4"/>', pages: '26', ar: 'القرآن الكريم', short: 'القرآن', en: 'Quran', col: '2AB672' },
     { id: 'social', ico: '<circle cx="8" cy="8" r="6.3"/><path d="M1.7 8h12.6M8 1.7c-3.2 3.5-3.2 9.1 0 12.6M8 1.7c3.2 3.5 3.2 9.1 0 12.6"/>', pages: '26', ar: 'الاجتماعيات', en: 'Social studies', col: 'C45A11' },
-    { id: 'ksa', ico: '<path d="M3.5 1.8h6.5l2.5 2.5v9.9h-9z"/><path d="M5.5 9l1.8 1.8 3.4-3.8"/>', pages: '138–139', ar: 'التحصيلي والقدرات (KSA)', short: 'KSA', en: 'KSA', col: '006C35' },
+    { id: 'ksa', ico: '<path d="M3.5 1.8h6.5l2.5 2.5v9.9h-9z"/><path d="M5.5 9l1.8 1.8 3.4-3.8"/>', pages: '138–139', short: 'KSA', ar: 'التحصيلي والقدرات (KSA)', short: 'KSA', en: 'KSA', col: '006C35' },
   ];
 
   // ---------- the buttons of each subject ----------
@@ -58,7 +61,8 @@ const USUB = (() => {
       { id: 'pGivens', ar: 'المعطيات', en: 'Givens', sign: 'م', op: S.physics.givens, tip: ['● ← أخضر · ص117', '● → green · p.117'] },
       { id: 'pLaw', ar: 'القانون', en: 'Law', sign: 'ق', op: S.physics.law, tip: ['● ← بنفسجي · ص117', '● → purple · p.117'] },
       { id: 'pSubst', ar: 'التعويض', en: 'Substitution', sign: 'ت', op: S.physics.subst, tip: ['● التعويض والناتج ← أزرق (حل) · ص117', '● substitution and result → blue (solution) · p.117'] },
-      { id: 'pValues', ar: 'قيم بالعريض', en: 'Bold values', sign: 'x', op: S.physics.values, tip: ['● ← الأرقام والقيم والرموز في نص السؤال عريضة · ص118', '● → numbers, values, symbols in the question bold · p.118'] }
+      { id: 'pValues', ar: 'قيم بالعريض', en: 'Bold values', sign: 'x', op: S.physics.values, tip: ['● ← الأرقام والقيم والرموز في نص السؤال عريضة · ص118', '● → numbers, values, symbols in the question bold · p.118'] },
+      { id: 'pUpright', ar: 'معادلات غير مائلة', en: 'Upright equations', sign: 'x', op: S.physics.upright, tip: ['● ← أرقام وحروف ورموز المعادلات غير مائلة · ص118', '● → the numbers, letters and symbols of the equations upright · p.118'] },
     ],
     chemistry: [
       { id: 'cFormula', ar: 'صيغة كيميائية', en: 'Chemical formula', sign: 'H₂', sec: 'text', op: S.chemistry.formula,
@@ -67,19 +71,24 @@ const USUB = (() => {
       { id: 'cSpace', ar: 'مسافة حول الصيغ', en: 'Space around', sign: '␣', sec: 'text', op: { space: true }, tip: ['● ← مسافة واحدة قبل الصيغة وبعدها في النص العربي · ص115', '● → one space before and after a formula in Arabic text · p.115'] }
     ],
     science: [
-      { id: 'sHead', ar: 'استكشف / الملاحظة', en: 'Explore / note', sign: 'س', sec: 'text', op: S.science.head, tip: ['● «استكشف» «الملاحظة» «الاستنتاج» ← أسود عريض · ص131', '● «Explore» «Observation» «Conclusion» → black bold · p.131'] },
+      { id: 'sHead', ar: 'استكشف / الملاحظة', en: 'Explore / note', sign: 'س', sec: 'text', op: S.science.head, tip: ['● «استكشف» ← أسود عريض بـQ · «الملاحظة» «الاستنتاج» ← أسود عريض، وQ فقط إذا كان تحتها جدول · ص131–133', '● «Explore» → black bold with Q · «Observation» «Conclusion» → black bold, Q only with a table right under · p.131–133'] },
       { id: 'sGivens', ar: 'معطيات بالعريض', en: 'Bold givens', sign: 'x', op: S.science.givens, tip: ['● ← المعطيات والقيم في نص السؤال عريضة · ص135', '● → givens and values in the question bold · p.135'] }
     ],
     arabic: [
+      { id: 'aNote', ar: 'ملاحظة عربية', en: 'Arabic note', sign: '💡', sec: 'text', noteHeads: S.arabic.noteHeads, tip: ['○ ＋ خانة الملاحظة بعنوانها: فائدة نحوية، الاستنتاج، دلالة التعبير… · ص99', '○ ＋ the note box with its heading: grammar tip, conclusion… · p.99'] },
+      { id: 'aLetter', ar: 'نموذج رسالة', en: 'Letter page', sign: '✉', sec: 'text', tpl: 'letter', tip: ['○ ＋ صفحة رسالة فارغة: الخانة، البسملة والتاريخ والتحية، سطور الكتابة، المرسل · ص145', '○ ＋ an empty letter page: the box, opening lines, writing lines, sender · p.145'] },
       { id: 'aHarakat', ar: 'نص مشكول', en: 'Diacritics', sign: 'َ', sec: 'text', op: S.arabic.harakat, tip: ['● نص مشكول في الخانة الخضراء أو الإجابة ← تباعد 1.5 (السؤال يبقى 1) · ص98', '● text with diacritics in the green box or answer → spacing 1.5 (questions stay 1) · p.98'] }
     ],
     islamic: [
       { id: 'iAnswer', ar: 'إجابة أساسية', en: 'Main answer', sign: 'ج', op: S.islamic.mainAnswer, pin: 'answer', tip: ['● ← أزرق عريض (حل) · ص108', '● → blue bold (solution) · p.108'] },
-      { id: 'iEvidence', ar: 'شرح ودليل', en: 'Evidence', sign: 'د', op: S.islamic.evidence, pin: 'answer', tip: ['● ← أسود مائل تحت الإجابة بسطر (يُحذف معها) · في الاختياري وصح وخطأ «جزء من السؤال» · ص108–109', '● → black italic a row under the answer (removed with it) · in choice/true-false use «part of question» · p.108–109'] },
+      { id: 'iEvidence', ar: 'شرح ودليل', en: 'Evidence', sign: 'د', op: S.islamic.evidence, pin: 'answer', tip: ['● ← أسود مائل من بداية نص الإجابة، يُحذف معها (ويبقى في صح وخطأ والاختياري) · ص108–110', '● → black italic from the answer text\'s start, removed with it (kept in true/false and choice) · p.108–110'] },
     ],
     // p.138–139: the multiple choice of each lesson numbered from 1, letters أ ب ج د in circles; the answers at the end
     ksa: { rows: [
       { label: 'موضوعي', le: 'Objective', sec: 'tables', dir: true, letters: true, items: [{ id: 'mcqTable', ref: 'mcqTable' }] },
+      { label: 'اختياري', le: 'Choices', sec: 'questions', items: [
+        { id: 'kChoices', ar: 'خيارات بدوائر', en: 'Circled choices', sign: 'أ', choices: 'row', bullet: 'circle',
+          tip: ['● الخيارات ← صف على خطوط الدليل، وحرف كل خيار أ ب ج د في دائرة عند بدايته · ○ ＋ أربعة خيارات · ص138', '● options → a row on the guide lines, each with its letter in a circle · ○ ＋ four options · p.138'] }] },
       { label: 'الأجوبة', le: 'Answers', sec: 'tables', items: [
         { id: 'kAnswers', ar: 'جدول الأجوبة', en: 'Answers table', sign: '▦', ksaAnswers: true,
           tip: ['● «الوحدة…» «الدرس…» وحروف الأجوبة ← جدول الأجوبة · ○ ← جدول فارغ لدرس · ص139', '● «unit…» «lesson…» and the answer letters → the answers table · ○ → an empty lesson table · p.139'] }] }
@@ -289,6 +298,48 @@ const USUB = (() => {
 
   // ---------- the operation on the selected objects (marked « #ursel» by the pane) ----------
   // returns { xml, count } or throws 'nosel'
+  // a paragraph that is a question: a red Q bullet of its own, or the Q of its box's list style when it does not switch it off
+  function isQuestionPara(el, p) {
+    const pPr = kidsA(p, 'pPr')[0];
+    const own = pPr && kidsA(pPr, 'buChar')[0];
+    if (own) return own.getAttribute('char') === 'Q';
+    if (pPr && kidsA(pPr, 'buNone').length) return false;
+    const lvl1 = desc(el, 'a', 'lvl1pPr')[0], q = lvl1 && kidsA(lvl1, 'buChar')[0];
+    return !!q && q.getAttribute('char') === 'Q';
+  }
+  // p.108–110 (Presentation20, Islamic): the explanation / evidence under an answer
+  //  · its text starts where the answer's text starts, not at the Q: the box's right edge moves in by the question's
+  //    bullet indent («يجب إزاحة نص الشرح أو الدليل الشرعي قليلًا إلى اليسار، بحيث يبدأ بمحاذاة بداية نص الإجابة»)
+  //  · under a true/false or a multiple-choice question it stays in the no-answers copy («أسئلة الاختياري وأسئلة الصح
+  //    والخطأ: يُحتفظ بالشروحات الإضافية والأدلة الشرعية»): it is not hidden with the solutions
+  function evidenceFix(pkg, doc, sel) {
+    const geo = el => U.geomOf(el, pkg);
+    const all = topItems(doc).filter(e => !sel.includes(e) && desc(e, 'a', 't').some(t => t.textContent.trim()));
+    const text = e => desc(e, 'a', 't').map(t => t.textContent).join('');
+    const blue = e => desc(e, 'a', 'srgbClr').some(c => /^1F71D[CDE]$/i.test(c.getAttribute('val') || ''));
+    for (const el of sel) {
+      const g = geo(el); if (!g) continue;
+      // the question: the nearest box above that is not an answer (blue) nor another evidence
+      const above = all.map(e => ({ e, h: geo(e) })).filter(o => o.h && o.h.y + o.h.h <= g.y + 42520 && o.h.x < g.x + g.w && o.h.x + o.h.w > g.x
+        && !blue(o.e) && !/^UULA:answer /.test((cnvOf(core(o.e)) || { getAttribute: () => '' }).getAttribute('name') || '')
+        && !desc(o.e, 'a', 'rPr').some(r => r.getAttribute('i') === '1')).sort((a, b) => (b.h.y + b.h.h) - (a.h.y + a.h.h));
+      const q = above[0]; if (!q) continue;
+      const qt = text(q.e);
+      if (/صح\s*(أم|أو|او)\s*خطأ/.test(qt) || /\(\s{2,}\)|\(\s*\t/.test(qt) || all.some(e => blue(e) && /^\s*(صح|خطأ|خطا)\s*$/.test(text(e)) && (h => h && h.y < q.h.y + q.h.h && h.y + h.h > q.h.y)(geo(e)))) {
+        const n = cnvOf(core(el)); n.setAttribute('name', (n.getAttribute('name') || '').replace(/^UULA:answer /, ''));
+      }
+      const qp = paras(q.e).find(p => isQuestionPara(q.e, p));
+      if (qp) {
+        const pPr = kidsA(qp, 'pPr')[0], lvl1 = desc(q.e, 'a', 'lvl1pPr')[0];
+        const marL = Math.abs(+((pPr && pPr.getAttribute('marL')) || (lvl1 && lvl1.getAttribute('marL')) || 180975));
+        const right = q.h.x + q.h.w - marL;
+        if (right - g.x > 914400) {
+          const x = desc(core(el), 'a', 'xfrm')[0], ext = x && kidsA(x, 'ext')[0];
+          if (ext) ext.setAttribute('cx', String(Math.round(right - g.x)));
+        }
+      }
+    }
+  }
   function apply(pkg, op, pin) {
     const doc = UR.parseXml(pkg.files.slide);
     const sel = topItems(doc).filter(el => { const n = cnvOf(core(el)); return n && / #ursel$/.test(n.getAttribute('name') || ''); });
@@ -320,6 +371,9 @@ const USUB = (() => {
       }
       for (const p of paras(el)) {
         // the paragraph: alignment, direction, line spacing
+        // p.98 (Presentation18): «أمّا نصوص الأسئلة، فيجب الإبقاء على تباعد الأسطر فيها بقيمة 1، حتى في حال احتوائها على
+        // حركات التشكيل»: a question paragraph (its own Q bullet, or the box's Q not switched off) keeps its spacing
+        if (op.skipQuestion && isQuestionPara(el, p)) continue;
         if (op.algn || op.rtl != null || op.lnSpc) {
           let pPr = kidsA(p, 'pPr')[0];
           if (!pPr) { pPr = mk(doc, 'pPr'); p.insertBefore(pPr, p.firstChild); }
@@ -403,7 +457,41 @@ const USUB = (() => {
         n.setAttribute('name', 'UULA:' + pin + ' ' + base + ' #ursel');
       }
     }
+    // p.129: «لا تُغني هذه العبارات عن استخدام رمز السؤال Q»: the first paragraph of each selected box takes the red Q
+    // p.131–133 (Science, op.q 'sci'): «استكشف» always takes Q; «الملاحظة» / «الاستنتاج» only when a table comes right
+    // under it (with questions or a red subtitle under it, the Q goes on each question instead); «نشاط:» never
+    const all = op.q === 'sci' ? topItems(doc).map(el => ({ el, c: core(el), g: U.geomOf(el, pkg) })).filter(t => t.g) : null;
+    const sciQ = el => {
+      const p = paras(el).find(x => desc(x, 'a', 't').some(t => t.textContent.trim()));
+      const t = p ? desc(p, 'a', 't').map(x => x.textContent).join('').trim() : '';
+      if (/^استكشف/.test(t)) return true;
+      if (!/^(الملاحظة|الملاحظات|الاستنتاج)/.test(t)) return false;
+      const me = all.find(x => x.el === el); if (!me) return false;
+      const under = all.filter(x => x.el !== el && x.g.y >= me.g.y + me.g.h - 2 * 12700).sort((a, b) => a.g.y - b.g.y)[0];
+      return !!(under && under.c.localName === 'graphicFrame' && desc(under.c, 'a', 'tbl').length && under.g.y - (me.g.y + me.g.h) < 4 * UR.ROW);
+    };
+    if (op.q) for (const el of sel) {
+      if (op.q === 'sci' && !sciQ(el)) continue;
+      const p = paras(el).find(x => desc(x, 'a', 't').some(t => t.textContent.trim())); if (!p) continue;
+      let pPr = kidsA(p, 'pPr')[0];
+      if (!pPr) { pPr = mk(doc, 'pPr'); p.insertBefore(pPr, p.firstChild); }
+      if (kidsA(pPr, 'buChar').some(b => b.getAttribute('char') === 'Q')) continue;
+      [...pPr.children].filter(x => /^bu/.test(x.localName)).forEach(x => pPr.removeChild(x));
+      pPr.setAttribute('marL', '180975'); pPr.setAttribute('indent', '-180975');
+      const after = [...pPr.children].find(x => ['tabLst', 'defRPr', 'extLst'].includes(x.localName)) || null;
+      for (const x of ['<a:buClr><a:srgbClr val="FF0000"/></a:buClr>', '<a:buSzPct val="100000"/>', '<a:buFont typeface="UULA Sans Black" panose="00000300000000000000" pitchFamily="2" charset="-78"/>', '<a:buChar char="Q"/>'])
+        pPr.insertBefore(U.frag(doc, x), after);
+      count++;
+    }
+    // p.118: «غير مائلة Not Italic»: every math run of the selected boxes takes the plain style (m:sty p)
+    if (op.upright) for (const el of sel) for (const r of desc(el, 'm', 'r')) {
+      const M = NS.m; let rp = [...r.children].find(x => x.localName === 'rPr' && x.namespaceURI === M);
+      if (!rp) { rp = doc.createElementNS(M, 'm:rPr'); r.insertBefore(rp, r.firstChild); }
+      [...rp.children].filter(x => x.localName === 'sty' || x.localName === 'scr').forEach(x => rp.removeChild(x));
+      const st = doc.createElementNS(M, 'm:sty'); st.setAttributeNS(M, 'm:val', 'p'); rp.appendChild(st); count++;
+    }
     if (op.verse) count += verseBox(pkg, doc, sel);
+    if (op.evidenceOf) evidenceFix(pkg, doc, sel);
     // p.39: the answer box lies in front of its question (Bring to Front): a box with blue text over a selected question
     if (op.blank) {
       const geo = el => U.geomOf(el, pkg), tree = U.spTreeOf(doc);
@@ -529,8 +617,11 @@ const USUB = (() => {
         pPr.appendChild(U.frag(doc, '<a:buSzPct val="100000"/>'));
         // the square ▪ of the booklet's points (Wingdings §, p.22), or the O of the options (p.33)
         const B = bullet === 'dot' ? { font: 'Wingdings" pitchFamily="2" charset="2', char: '§' } : C.bullet;
-        pPr.appendChild(U.frag(doc, '<a:buFont typeface="' + B.font + '"/>'));
-        pPr.appendChild(U.frag(doc, '<a:buChar char="' + B.char + '"/>'));
+        if (bullet === 'circle') { pPr.setAttribute('marL', '0'); pPr.setAttribute('indent', '0'); pPr.appendChild(mk(doc, 'buNone')); }   // the letter is in its own circle (p.138)
+        else {
+          pPr.appendChild(U.frag(doc, '<a:buFont typeface="' + B.font + '"/>'));
+          pPr.appendChild(U.frag(doc, '<a:buChar char="' + B.char + '"/>'));
+        }
         p.insertBefore(pPr, p.firstChild);
         const t0 = desc(p, 'a', 't').find(x => x.textContent.trim());
         if (t0 && LABEL.test(t0.textContent)) t0.textContent = t0.textContent.replace(LABEL, '');
@@ -543,14 +634,28 @@ const USUB = (() => {
         [...bp.children].filter(x => /Autofit$|AutoFit$/.test(x.localName)).forEach(x => bp.removeChild(x));
         bp.appendChild(mk(doc, 'spAutoFit'));
       }
-      const sl = layout === 'row' ? slot(k) : { x: M, w: block }, x = sl.x;
+      const sl = layout === 'row' ? slot(k) : { x: M, w: block };
+      let x = sl.x;
       slotW = sl.w;
+      // p.138 (KSA): the circle at the slot's reading side, the text after it
+      const K = SG.ksa.circle, circ = bullet === 'circle';
+      if (circ) { slotW -= K.d + K.gap; if (!rtl) x += K.d + K.gap; }
       const c = core(el);
       const h = Math.max(C.lineH, Math.round(U.estimateText(c, slotW)));
       for (const xf of desc(el, 'a', 'xfrm').filter(xf => !/chOff/.test([...xf.children].map(z => z.localName).join()))) {
         const off = kidsA(xf, 'off')[0], ext = kidsA(xf, 'ext')[0]; if (!off || !ext) continue;
         off.setAttribute('x', String(Math.round(x))); off.setAttribute('y', String(Math.round(layout === 'row' ? y0 : y)));
         ext.setAttribute('cx', String(Math.round(slotW))); ext.setAttribute('cy', String(h));
+      }
+      if (circ) {
+        const cy = Math.round((layout === 'row' ? y0 : y) + K.dy), cx = Math.round(rtl ? x + slotW + K.gap : sl.x);
+        const letter = (rtl ? SG.ksa.letters : 'abcd')[k] || String(k + 1);
+        id++;
+        el.parentNode.insertBefore(U.frag(doc, '<p:sp><p:nvSpPr><p:cNvPr id="' + id + '" name="UULA Choice Circle ' + (k + 1) + ' #ursel"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>'
+          + '<p:spPr><a:xfrm><a:off x="' + cx + '" y="' + cy + '"/><a:ext cx="' + K.d + '" cy="' + K.d + '"/></a:xfrm><a:prstGeom prst="ellipse"><a:avLst/></a:prstGeom><a:noFill/>'
+          + '<a:ln w="' + K.w + '"><a:solidFill><a:srgbClr val="' + K.line + '"/></a:solidFill></a:ln></p:spPr>'
+          + '<p:txBody><a:bodyPr lIns="0" tIns="0" rIns="0" bIns="' + K.bIns + '" rtlCol="1" anchor="ctr"/><a:lstStyle/><a:p><a:pPr algn="ctr"><a:lnSpc><a:spcPts val="' + K.lnSpc + '"/></a:lnSpc><a:spcBef><a:spcPts val="' + K.spcBef + '"/></a:spcBef></a:pPr>'
+          + '<a:r><a:rPr lang="ar-KW" sz="' + K.sz + '" dirty="0"><a:solidFill><a:srgbClr val="000000"/></a:solidFill><a:latin typeface="UULA Sans"/><a:cs typeface="UULA Sans"/></a:rPr><a:t>' + letter + '</a:t></a:r></a:p></p:txBody></p:sp>'), el.nextSibling);
       }
       if (layout !== 'row') y += Math.ceil(h / ROW - 0.25) * ROW;
       desc(el, 'p', 'cNvPr').forEach(nv => nv.setAttribute('name', 'UULA Choice ' + (k + 1) + ' #ursel'));
@@ -764,9 +869,9 @@ const USUB = (() => {
     iMarks: ['"اكتب نص الحديث هنا"'],
     // p.33–34: a row holds two or three options (half or a third of the block); a column any number
     bCols: ['هذا مثال على نقطة قصيرة', 'هذا مثال على نقطة قصيرة', 'هذا مثال على نقطة قصيرة'],
-    oRow: ['الخيار الأول', 'الخيار الثاني', 'الخيار الثالث'], oCol: ['الخيار الأول', 'الخيار الثاني', 'الخيار الثالث', 'الخيار الرابع'], qParts: ['الذي لا ينتمي هو:', 'السبب:'], qFollow: ['الإجابة الأساسية', 'فسر: إجابة السؤال التابع'], qBlank: ['اكتب السؤال هنا\t\t(\t\t\t)'],
+    oRow: ['الخيار الأول', 'الخيار الثاني', 'الخيار الثالث'], oCol: ['الخيار الأول', 'الخيار الثاني', 'الخيار الثالث', 'الخيار الرابع'], qParts: ['الذي لا ينتمي هو:', 'السبب:'], dPrint: ['اسم المادة - النموذج الأول'], dDestroy: ['بط الاختبارات'], kChoices: ['الخيار الأول', 'الخيار الثاني', 'الخيار الثالث', 'الخيار الرابع'], qFollow: ['الإجابة الأساسية', 'فسر: إجابة السؤال التابع'], qBlank: ['اكتب السؤال هنا\t\t(\t\t\t)'],
     aWords: ['المفردة: معناها\tالمفردة: معناها', 'المفردة: معناها\tالمفردة: معناها'],
-    dModel: ['النموذج الأول'], dQuestion: ['السؤال الأول']
+    dModel: ['نموذج 1'], dQuestion: ['السؤال الأول']
   };
   const NO_SAMPLE = ['oPics', 'cSpace', 'mDigitsAr', 'mDigitsEn', 'oCorrect', 'iHonor'];
   function sample(it) {
@@ -922,8 +1027,32 @@ const USUB = (() => {
     { id: 'dModel', ar: 'عنوان النموذج', en: 'Model title', sign: '١', op: Object.assign({ tag: 'topic' }, SG.exam.model),
       tip: ['● «نموذج 1» ← أسود عريض 16.5 بتنسيق العنوان الفرعي (3 أسطر قبله وبعده) · ص85', '● «Model 1» → black bold 16.5 as a topic name (3 rows around) · p.85'] },
     { id: 'dQuestion', ar: 'السؤال الأول…', en: 'Main question', sign: 'س', op: Object.assign({ tag: 'examq' }, SG.exam.question),
-      tip: ['● «السؤال الأول» ← سطر مستقل أسود عريض، و3 أسطر بعده عند ↕ · ص86', '● «First question» → its own line, black bold, 3 rows after it with ↕ · p.86'] }
+      tip: ['● «السؤال الأول» ← سطر مستقل أسود عريض، و3 أسطر بعده عند ↕ · ص86', '● «First question» → its own line, black bold, 3 rows after it with ↕ · p.86'] },
+    { id: 'dPrint', ar: 'عنوان نموذج للطباعة', en: 'Printed model title', sign: '١', op: Object.assign({ tag: 'topic' }, SG.exam.printTitle), exam: 'print',
+      tip: ['● «اسم المادة - النموذج الأول» ← أزرق 22 · ○ ＋ عنوان جديد · ص88', '● «Subject - Model 1» → blue 22 · ○ ＋ a new title · p.88'] },
+    { id: 'dDestroy', ar: 'عنوان بط الاختبارات', en: 'Exam review title', sign: 'ب', op: Object.assign({ tag: 'topic' }, SG.exam.destroyTitle), exam: 'destroy',
+      tip: ['● ← بتنسيق العنوان الفرعي (أسود عريض 16.5) · ○ ＋ «بط الاختبارات» · ص91', '● → as a topic name (black bold 16.5) · ○ ＋ «بط الاختبارات» · p.91'] },
+    { id: 'dZubda', ar: 'تنظيف الزبدة', en: 'Zubda clean-up', sign: '✂', zubda: true, exam: 'zubda',
+      tip: ['○ الشريحة ← يُحذف «تدرب وتفوق» وQR الاختبار، ويبقى QR الفيديو · مذكرة الزبدة', '○ the slide → the «Practice» box and the quiz QR go, the video QRs stay · Zubda booklet'] }
   ];
+  // the Zubda booklet: the «تدرب وتفوق» box and everything on it (cup, title, line, quiz QR) go from the slide; the
+  // video QRs elsewhere stay. Returns how many objects went.
+  function zubda(pkg) {
+    const doc = UR.parseXml(pkg.files.slide);
+    const items = topItems(doc).map(el => ({ el, c: core(el), n: cnvOf(core(el)), g: U.geomOf(el, pkg) })).filter(t => t.n && t.g);
+    const name = t => t.n.getAttribute('name') || '';
+    const txt = t => desc(t.c, 'a', 't').map(x => x.textContent).join('');
+    const boxes = items.filter(t => /Practice/i.test(name(t)) && !/Separator/.test(name(t)) && t.g.w > pkg.slideW * 0.8
+      || (t.c.localName === 'sp' && t.g.w > pkg.slideW * 0.8 && t.g.h < pkg.slideH * 0.2 && items.some(o => o !== t && /تـ*د*ر*ب\s*و\s*تـ*ف/.test(txt(o).replace(/ـ/g, '')) && o.g.y >= t.g.y - 2 && o.g.y < t.g.y + t.g.h)));
+    const gone = new Set();
+    for (const b of boxes) {
+      gone.add(b);
+      for (const o of items) if (o !== b && o.g.y < b.g.y + b.g.h && o.g.y + o.g.h > b.g.y && (o.g.y >= b.g.y - 400000) && o.g.h < b.g.h * 2) gone.add(o);
+    }
+    for (const t of items) if (/Practice Separator/.test(name(t))) gone.add(t);
+    for (const t of gone) if (t.el.parentNode) t.el.parentNode.removeChild(t.el);
+    return { xml: UR.serialize(doc), count: gone.size };
+  }
   // p.139: the answers table of one lesson. From the selected boxes: a line with «الوحدة» → the unit row, a line with
   // «الدرس» → the lesson row, then the letters أ ب ج د in order (with or without their numbers); nothing selected →
   // an empty table of 12 answers. It goes one row under the last object (three rows when it opens a unit)
@@ -941,13 +1070,15 @@ const USUB = (() => {
     const empty = !sel.length || !letters.length;
     if (empty) { letters = Array(12).fill(''); if (!sel.length) { unit = unit || 'اسم الوحدة'; lesson = lesson || 'اسم الدرس'; } }
     if (!lesson) lesson = 'اسم الدرس';
-    const n = letters.length, rows = Math.ceil(n / K.cols), CW = pkg.slideW - 2 * M, colW = Math.round(CW / (2 * K.cols));
+    const n = letters.length, rows = Math.ceil(n / K.cols), CW = pkg.slideW - 2 * M, colW = Math.min(K.colW, Math.round(CW / (2 * K.cols)));   // p.139: 990000 a column
     const esc = x => x.replace(/&/g, '&amp;').replace(/</g, '&lt;');
     const font = '<a:latin typeface="UULA Sans"/><a:cs typeface="UULA Sans"/>';
     const lnAll = ['lnL', 'lnR', 'lnT', 'lnB'].map(x => '<a:' + x + ' w="6350"><a:solidFill><a:srgbClr val="' + C.tableBorder + '"/></a:solidFill></a:' + x + '>').join('');
     const cell = (text, fill, o) => '<a:tc' + (o.span ? ' gridSpan="' + o.span + '"' : '') + (o.hm ? ' hMerge="1"' : '') + '><a:txBody><a:bodyPr/><a:lstStyle/><a:p><a:pPr algn="ctr" rtl="1"/>'
       + (text ? '<a:r><a:rPr lang="ar-SA" sz="1100" b="' + (o.b ? 1 : 0) + '" dirty="0"><a:solidFill><a:srgbClr val="' + (o.color || '000000') + '"/></a:solidFill>' + font + '</a:rPr><a:t>' + esc(text) + '</a:t></a:r>' : '')
-      + '<a:endParaRPr lang="ar-SA" sz="1100" dirty="0"/></a:p></a:txBody><a:tcPr marT="0" marB="0" anchor="ctr">' + lnAll + '<a:solidFill><a:srgbClr val="' + fill + '"/></a:solidFill></a:tcPr></a:tc>';
+      + '<a:endParaRPr lang="ar-SA" sz="1100" dirty="0"/></a:p></a:txBody><a:tcPr marT="0" marB="0" anchor="ctr">' + lnAll
+      + (o.unused ? '<a:pattFill prst="' + SG.unusedCell.prst + '"><a:fgClr><a:srgbClr val="' + SG.unusedCell.fg + '"/></a:fgClr><a:bgClr><a:srgbClr val="' + SG.unusedCell.bg + '"/></a:bgClr></a:pattFill>'
+        : '<a:solidFill><a:srgbClr val="' + fill + '"/></a:solidFill>') + '</a:tcPr></a:tc>';
     const head = (text, fill, b) => '<a:tr h="' + K.rowH + '">' + cell(text, fill, { span: 2 * K.cols, b }) + Array(2 * K.cols - 1).fill(cell('', fill, { hm: true })).join('') + '</a:tr>';
     let trs = (unit ? head(unit, K.unit, false) : '') + head(lesson, K.lesson, true);
     // numbers run down the columns, the first column at the right; the cells are written from the left
@@ -955,8 +1086,10 @@ const USUB = (() => {
       const fill = r % 2 ? C.tableAlt : 'FFFFFF', cells = [];
       for (let c = 0; c < K.cols; c++) {
         const k = c * rows + r, has = k < n;
-        cells.unshift(cell(has ? letters[k] : '', fill, { color: K.letter }));
-        cells.splice(1, 0, cell(has ? String(k + 1) : '', has ? K.num : fill, { b: true }));
+        // p.139: the cells after the last answer are unused cells (the diagonal pattern), not empty ones
+        const un = !has && !empty;
+        cells.unshift(cell(has ? letters[k] : '', fill, { color: K.letter, unused: un }));
+        cells.splice(1, 0, cell(has ? String(k + 1) : '', has ? K.num : fill, { b: true, unused: un }));
       }
       trs += '<a:tr h="' + K.rowH + '">' + cells.join('') + '</a:tr>';
     }
@@ -1001,6 +1134,6 @@ const USUB = (() => {
   const rangeOk = op => op && !op.tag && !op.only && !op.digits && !op.marks && !op.space && !op.lnSpc && !op.algn && op.rtl == null && ['color', 'b', 'i', 'font', 'sz'].some(k => op[k] != null);
 
 
-  return { LIST, ITEMS, GENERAL, SECTION, PICS, DOCS, item, sample, symbols, insertAt, wrapRange, honorRange, hasHonorific: t => HONOR().test(t || ''), pics, unusedCells, wordsTable, ksaAnswers, apply, addLine, options, picOptions, followUp, poemCols, rangeOk, HARAKAT, latinPieces, toAr, toEn };
+  return { LIST, ITEMS, GENERAL, SECTION, PICS, DOCS, item, sample, symbols, insertAt, wrapRange, honorRange, hasHonorific: t => HONOR().test(t || ''), pics, unusedCells, wordsTable, ksaAnswers, zubda, apply, addLine, options, picOptions, followUp, poemCols, rangeOk, HARAKAT, latinPieces, toAr, toEn };
 })();
 if (typeof module !== 'undefined') module.exports = USUB;

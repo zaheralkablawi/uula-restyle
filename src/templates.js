@@ -52,10 +52,13 @@ const LIST = [
   { g: 'إطارات', id: 'cancelled', name: 'محتوى معلّق', en: 'Suspended' },
   { g: 'جداول', id: 'table', name: 'جدول برأس', en: 'Table with header' },
   { g: 'جداول', id: 'tableMain', name: 'رأس وعمود رئيسي', en: 'Header + main column', full: 'جدول بعمود رئيسي' },
+  { g: 'جداول', id: 'tableTop', name: 'رأس علوي', en: 'Top header', full: 'جدول برأس علوي وعمود رئيسي' },
   { g: 'جداول', id: 'tablePlain', name: 'جدول بلا رأس', en: 'No header' },
   { g: 'جداول', id: 'solTable', name: 'جدول الحل', en: 'Answer table', full: 'جدول حل التمارين الموضوعية' },
   { g: 'جداول', id: 'grid', name: 'شبكة بيانية', en: 'Graph grid', full: 'شبكة بيانية فارغة' },
   { g: 'نهاية الدرس', id: 'practice', name: 'تدرب وتفوق', en: 'Practice & excel' },
+  { g: 'عربي', id: 'letter', name: 'نموذج رسالة', en: 'Letter page' },
+  { g: 'اختبارات', id: 'examQR', name: 'QR الاختبار', en: 'Exam QR' },
   { g: 'نهاية الدرس', id: 'qrPic', name: 'صورة QR', en: 'QR picture' }
 ];
 
@@ -140,7 +143,7 @@ function spec(id, W) {
       ] }] };
     }
     case 'note': return { gap: 1, box: { fill: 'FBEBD3', icon: 'bulb', name: 'Note' }, rows: [
-      { cells: [txt(P.bold('ملاحظة مهمه'), { w: CW - 15 * PT })] },
+      { cells: [txt(P.bold(OPT.noteHead || 'ملاحظة مهمه'), { w: CW - 15 * PT })] },
       { gap: 0, cells: [txt(P.body('اكتب نص الملاحظة هنا.'), { w: CW - 15 * PT })] }
     ] };
     case 'quote': return { gap: 1, box: { fill: 'E1EFD8', icon: 'book', line: '2AB672', name: 'Quote' }, rows: [
@@ -173,8 +176,25 @@ function spec(id, W) {
         { t: 'pic', key: 'warn', w: c.icon.w, h: c.icon.h, x: c.icon.x, dy: c.icon.y, name: 'Cancelled Icon' }
       ] }] };
     }
+    // SG 4.4 p.88: the approved QR box of the printed exams (src/examqr.js, the guide's own shapes), under the last object
+    case 'examQR': return { gap: 3, rows: [{ side: true, cells: UEXQ.map(c => c.role === 'qr'
+      ? { t: 'pic', key: 'qr', x: c.x, w: c.w, h: c.h, dy: c.dy, name: 'Exam QR' }
+      : { t: 'raw', role: c.role, x: c.x, w: c.w, h: c.h, dy: c.dy, xml: c.xml }) }] };
+    // SG 4.4 p.145: the empty letter page (Arabic), at the guide's own places
+    case 'letter': {
+      const Lt = SG.letter, rows = [];
+      const ln = (x, y, w) => '<p:cxnSp><p:nvCxnSpPr><p:cNvPr id="1" name="UULA Letter Line"/><p:cNvCxnSpPr/><p:nvPr/></p:nvCxnSpPr><p:spPr><a:xfrm flipH="1"><a:off x="' + x + '" y="' + y + '"/><a:ext cx="' + w + '" cy="0"/></a:xfrm><a:prstGeom prst="line"><a:avLst/></a:prstGeom><a:ln w="' + Lt.writing.w6350 + '"><a:solidFill><a:srgbClr val="' + Lt.writing.color + '"/></a:solidFill></a:ln></p:spPr></p:cxnSp>';
+      rows.push({ y: Lt.box.y, cells: [{ t: 'raw', role: 'letterBox', x: 0, w: W, h: Lt.box.h,
+        xml: U.boxX('Letter', Lt.box.y, Lt.box.h, Lt.box.fill, W).replace(/<p:cNvPr id="\d+"/, '<p:cNvPr id="1"') }] });
+      for (const [t, y, a] of Lt.lines0.concat([Lt.closing, Lt.sender])) rows.push({ y, cells: [txt(U.pX(t, { algn: a }), { x: Lt.x, w: Lt.w })] });
+      for (let y = Lt.writing.y0; y <= Lt.writing.last + 2; y += Lt.writing.step) rows.push({ y, cells: [{ t: 'raw', role: 'line', x: Lt.writing.x, w: Lt.writing.w, h: 0, xml: ln(Lt.writing.x, y, Lt.writing.w) }] });
+      rows.push({ y: Lt.shortLine.y, cells: [{ t: 'raw', role: 'line', x: Lt.shortLine.x, w: Lt.shortLine.w, h: 0, xml: ln(Lt.shortLine.x, Lt.shortLine.y, Lt.shortLine.w) }] });
+      return { fixed: true, gap: 0, rows };
+    }
     case 'table': return { gap: 1, rows: [{ cells: [{ t: 'table', rows: [['العنوان', 'العنوان', 'العنوان'], ['', '', ''], ['', '', ''], ['', '', '']], o: {} }] }] };
     case 'tablePlain': return { gap: 1, rows: [{ cells: [{ t: 'table', rows: [['', '', ''], ['', '', ''], ['', '', ''], ['', '', '']], o: { plain: true } }] }] };
+    // SG 4.4 p.72: a top header above the main row and the main column (A5AFBF over CAD0D8, DAE0E9)
+    case 'tableTop': return { gap: 1, rows: [{ cells: [{ t: 'table', rows: [['العنوان', 'العنوان', 'العمود الرئيسي'], ['', '', 'البند'], ['', '', 'البند'], ['', '', 'البند']], o: { mainCol: true, top: 'الرأس العلوي' } }] }] };
     case 'tableMain': return { gap: 1, rows: [{ cells: [{ t: 'table', rows: [['العنوان', 'العنوان', 'العمود الرئيسي'], ['', '', 'البند'], ['', '', 'البند'], ['', '', 'البند']], o: { mainCol: true } }] }] };
     case 'solTable': {
       const n = 10;
@@ -184,14 +204,22 @@ function spec(id, W) {
       return { gap: 1, rows: [{ cells: [{ t: 'table', rows: [head, ans], o: { sol: true, name: 'UULA Solution Table', widths: [...Array(n).fill(0.74 / n), 0.26] } }] }] };
     }
     // a QR picture alone (Zaher 2026-12-20), the page's small QR: 1.42 × 1.65 cm on the left margin (as «QR برابط»)
-    case 'qrPic': return { gap: 1, rows: [{ cells: [{ t: 'pic', key: 'qr', w: 1.42 * 360000, h: 1.65 * 360000, x: M, name: 'QR' }] }] };
-    // the UULA empty graph grid (the same as a hidden solution graph): cells of two page-grid steps, lines A0A8B4 0.75pt (clear in print)
+    case 'qrPic': return { gap: SG.qr.padRows, rows: [{ cells: [{ t: 'pic', key: 'qr', w: SG.qr.w, h: SG.qr.h, x: OPT.ltr ? W - M - SG.qr.w : M, name: 'QR' }] }] };
+    // the UULA empty graph grid (SG 4.4 p.69–70): boxes of two rows, lines BFBFBF 0.5pt
     case 'grid': return { gap: 1, rows: [{ cells: [{ t: 'grid', cols: 9, rows: 8 }] }] };
     // SG 4.4 p.56–60 and p.148: the box 68pt, the trophy (cropped as in the guide) rising above it on the right, the title
     // and the line right-aligned beside it, the QR on the left margin in the middle of the box. At the top of a page the
     // box reaches the page edge and a striped line runs under it (build / place).
     case 'practice': {
-      const P4 = SG.practice;
+      const P4 = SG.practice, E = P4.en;
+      if (OPT.ltr) return { gap: 2, box: { grad: true, practice: true, name: 'Practice', h: P4.h, exact: true }, rows: [
+        { cells: [
+          { t: 'pic', key: 'trophy', w: P4.trophy.w, h: P4.trophy.h, x: E.trophy.x, dy: E.trophy.dy, crop: P4.trophy.crop, name: 'Trophy' },
+          txt(U.pX(E.title.text, { sz: P4.title.sz, b: 1, c: P4.title.color, algn: 'l', ar: false }), { x: E.title.x, w: E.title.w, dy: E.title.dy }),
+          txt(U.pX(E.sub.text, { sz: P4.sub.sz, c: P4.sub.color, algn: 'l', ar: false }), { x: E.sub.x, w: E.sub.w, dy: E.sub.dy }),
+          { t: 'pic', key: 'qr', w: P4.qr.w, h: P4.qr.h, x: Math.round(E.qr.right * W / 6858000 - P4.qr.w), dy: Math.round((P4.h - P4.qr.h) / 2), name: 'QR' }
+        ] }
+      ] };
       return { gap: 2, box: { grad: true, practice: true, name: 'Practice', h: P4.h, exact: true }, rows: [
         { cells: [
           { t: 'pic', key: 'trophy', w: P4.trophy.w, h: P4.trophy.h, x: P4.trophy.x, dy: P4.trophy.dy, crop: P4.trophy.crop, name: 'Trophy' },
@@ -243,13 +271,13 @@ function build(id, W, top, rels) {
 }
 // one shape drawing all the lines: cols × rows square cells, every line ends on the outer frame (no loose ends)
 function gridX(cols, rows) {
-  const S = ROW, w = cols * S, h = rows * S;   // the same cell as place() gives it
+  const S = SG.graphGrid.cell, w = cols * S, h = rows * S;   // SG 4.4 p.69: boxes of exactly two rows
   let path = '';
   for (let k = 0; k <= cols; k++) { const x = Math.round(k * S); path += '<a:moveTo><a:pt x="' + x + '" y="0"/></a:moveTo><a:lnTo><a:pt x="' + x + '" y="' + h + '"/></a:lnTo>'; }
   for (let k = 0; k <= rows; k++) { const y = Math.round(k * S); path += '<a:moveTo><a:pt x="0" y="' + y + '"/></a:moveTo><a:lnTo><a:pt x="' + w + '" y="' + y + '"/></a:lnTo>'; }
   return '<p:sp><p:nvSpPr><p:cNvPr id="' + nid() + '" name="UULA Graph Grid"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="' + w + '" cy="' + h + '"/></a:xfrm>'
     + '<a:custGeom><a:avLst/><a:gdLst/><a:ahLst/><a:cxnLst/><a:rect l="0" t="0" r="r" b="b"/><a:pathLst><a:path w="' + w + '" h="' + h + '" fill="none">' + path + '</a:path></a:pathLst></a:custGeom>'
-    + '<a:noFill/><a:ln w="9525"><a:solidFill><a:srgbClr val="A0A8B4"/></a:solidFill></a:ln></p:spPr></p:sp>';
+    + '<a:noFill/><a:ln w="' + SG.graphGrid.w + '"><a:solidFill><a:srgbClr val="' + SG.graphGrid.color + '"/></a:solidFill></a:ln></p:spPr></p:sp>';
 }
 // the thin blue column line of the booklets (theme accent1 4472C4, 0.5pt), written as a colour so every file shows it the same
 function dividerX(x, y, h) {
@@ -302,7 +330,7 @@ function place(id, W, top, built, heights) {
         out[k] = { x: c.x != null ? c.x : M, y: yy, w: c.w, h: c.h };
         rb = Math.max(rb, yy + c.h);
       } else if (c.t === 'grid') {
-        const gw = c.cols * ROW, gh = c.rows * ROW;
+        const gw = c.cols * SG.graphGrid.cell, gh = c.rows * SG.graphGrid.cell;
         out[k] = { x: Math.round((W - gw) / 2), y: yy, w: gw, h: gh };
         rb = Math.max(rb, yy + gh);
       } else if (c.t === 'table') {

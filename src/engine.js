@@ -300,7 +300,8 @@ function fillCorrect(pkg, all) {
 // With a selection (#ursel) only the selected pictures / addresses count; the missing half is the nearest one.
 const URL_RE = /(https?:\/\/[^\s<>"]+|www\.[^\s<>"]+)/i;
 const CM = 360000;
-function qrLink(pkg) {
+function qrLink(pkg, opts) {
+  opts = opts || {};
   const doc = parseXml(pkg.files.slide);
   const rels = makeRels(pkg);
   const items = topItems(doc).map(el => {
@@ -338,7 +339,8 @@ function qrLink(pkg) {
     if (x) {
       const off = kid(x, 'off', 'a'), ext = kid(x, 'ext', 'a');
       // the horizontal place is fixed; the top edge stays where it was (only the bottom edge moves with the new size)
-      off.setAttribute('x', String(Math.round(1.27 * CM)));
+      // p.151: at the right margin in the English and French booklets
+      off.setAttribute('x', String(Math.round(opts.ltr ? pkg.slideW - 1.27 * CM - 1.42 * CM : 1.27 * CM)));
       ext.setAttribute('cx', String(Math.round(1.42 * CM))); ext.setAttribute('cy', String(Math.round(1.65 * CM)));
     }
     // the click: an external link on the picture itself
@@ -852,18 +854,45 @@ function styleTable(it, ctx, W) {
   // chosen by hand (Format → Tables): with a main column (labels column DAE0E9) / without a header row
   const opt = it.tableOpt || {};
   const firstColHead = !!opt.mainCol && !sol;
+  const nCol = grid.length;
+  // SG 4.4 p.72: the top header is one merged row above the main row (A5AFBF bold). It is the first row when that row is
+  // a single cell across the table with text and more rows follow; «رأس علوي» adds one when the table has none
+  const spanAll = tr => { const c = kids(tr, 'tc', 'a'); return c.length && +(c[0].getAttribute('gridSpan') || 1) >= nCol; };
+  let topRow = !sol && rows.length > 2 && spanAll(rows[0]) && !!cellText(kids(rows[0], 'tc', 'a')[0]);
+  if (opt.top && !sol && !topRow && nCol > 0) {
+    const tr = frag(doc, '<a:tr h="' + SG.table.rowH[0] + '"><a:tc gridSpan="' + nCol + '"><a:txBody><a:bodyPr/><a:lstStyle/><a:p><a:r><a:rPr lang="ar-SA" sz="1100" b="1"/><a:t>الرأس العلوي</a:t></a:r></a:p></a:txBody><a:tcPr/></a:tc>'
+      + Array.from({ length: nCol - 1 }, () => '<a:tc hMerge="1"><a:txBody><a:bodyPr/><a:lstStyle/><a:p><a:endParaRPr lang="ar-SA" sz="1100"/></a:p></a:txBody><a:tcPr/></a:tc>').join('') + '</a:tr>');
+    tbl.insertBefore(tr, rows[0]); rows.unshift(tr); topRow = true;
+  }
+  const h0 = topRow ? 1 : 0;                 // the main row's index
   // a header row has short labels; a table of statements (true / false, sentences) has none
-  const headRow = opt.head === false ? false : opt.head === true ? rows.length > 1
-    : rows.length > 1 && kids(rows[0], 'tc', 'a').every(tc => cellText(tc).length <= 25 && !/[.؟?]\s*$/.test(cellText(tc)));
+  const headRow = opt.head === false ? false : opt.head === true ? rows.length > h0 + 1
+    : rows.length > h0 + 1 && kids(rows[h0], 'tc', 'a').every(tc => cellText(tc).length <= 25 && !/[.؟?]\s*$/.test(cellText(tc)));
+  // SG 4.4 p.72–73: the main column is the one the table is read from: the right one in Arabic (the last cell of a
+  // left-to-right table, the first of an rtl="1" one), the left one in English
+  const tblRtl = !!tblPr && tblPr.getAttribute('rtl') === '1';
+  const mainIdx = AR.test(textOf(tbl)) !== tblRtl ? nCol - 1 : 0;
   // SG 4.4 p.73: a row is 0.71 cm for one line, 1.20 for two, 1.65 for three (more: 0.45 cm a line)
   const colW = grid.map(g => +g.getAttribute('w') || 0);
+  const hs = rows.map(tr => tableRowH(tr, colW));
+  // SG 4.4 p.73: «يبدأ وينتهي عند أحد خطوط الشبكة»: the rows of two lines or more take up the difference to the
+  // nearest gridline (from the last one up); the one-line rows keep 0.71 cm
+  if (SG.table.snapToGrid) {
+    const one = SG.table.rowH[0], multi = hs.map((h, k) => h > one ? k : -1).filter(k => k >= 0);
+    if (multi.length) {
+      const tot = hs.reduce((a, b) => a + b, 0);
+      let d = Math.round(tot / G) * G - tot;
+      for (let j = multi.length - 1; j >= 0 && d; j--) { const k = multi[j], nh = Math.max(one + 1, hs[k] + d); d -= nh - hs[k]; hs[k] = nh; }
+    }
+  }
   rows.forEach((tr, ri) => {
-    tr.setAttribute('h', String(tableRowH(tr, colW)));
+    tr.setAttribute('h', String(hs[ri]));
     kids(tr, 'tc', 'a').forEach((tc, ci) => {
       const txt = cellText(tc);
-      const head = headRow && ri === 0;
+      const top = topRow && ri === 0;
+      const head = !top && headRow && ri === h0;
       // SG 4.4 p.78: without a main row the first row is light gray, then white and gray in turn
-      let fill = head ? C.head : ((ri + (headRow ? 1 : 0)) % 2 ? C.alt : 'FFFFFF'), bold = head;
+      let fill = top ? SG.table.topHeader.color : head ? C.head : ((ri - h0) % 2 ? 'FFFFFF' : C.alt), bold = top || head;
       // SG 4.4 p.80: an answer in a table is blue and never bold (a blue cell before restyling is an answer)
       if (!head && txt && tableCellBlue(tc, ctx)) tc.setAttribute('data-ur-sol', '1');
       if (sol) {
@@ -881,19 +910,30 @@ function styleTable(it, ctx, W) {
           }
           tc.setAttribute('data-ur-sol', '1');
         }
-      } else if (firstColHead && ci === 0 && ri > 0) { fill = C.mainCol; bold = true; }
+      } else if (firstColHead && ci === mainIdx && ri > h0 && !top) { fill = C.mainCol; bold = true; }
       let tcPr = kid(tc, 'tcPr', 'a');
+      // SG 4.4 p.75: top and bottom margins 0, «يُترك الهامشان الأيمن والأيسر دون تعديل»
+      const keepLR = tcPr ? ['marL', 'marR'].filter(a => tcPr.hasAttribute(a)).map(a => ' ' + a + '="' + tcPr.getAttribute(a) + '"').join('') : '';
+      // an unused cell (p.77) keeps its pattern
+      const patt = tcPr && kid(tcPr, 'pattFill', 'a');
       if (tcPr) tc.removeChild(tcPr);
-      tcPr = frag(doc, '<a:tcPr marT="0" marB="0" anchor="ctr">'   // SG 4.4 p.75: top and bottom 0, left and right left as they are
-        + ['lnL', 'lnR', 'lnT', 'lnB'].map(n => '<a:' + n + ' w="6350"><a:solidFill><a:srgbClr val="D9D9D9"/></a:solidFill></a:' + n + '>').join('')
-        + '<a:solidFill><a:srgbClr val="' + fill + '"/></a:solidFill></a:tcPr>');
+      const line = n => '<a:' + n + ' w="6350"><a:solidFill><a:srgbClr val="' + (top && n === 'lnB' ? SG.table.topHeader.line : C.grid) + '"/></a:solidFill></a:' + n + '>';
+      tcPr = frag(doc, '<a:tcPr' + keepLR + ' marT="0" marB="0" anchor="ctr">' + ['lnL', 'lnR', 'lnT', 'lnB'].map(line).join('')
+        + (patt && !txt ? '<a:pattFill prst="' + SG.unusedCell.prst + '"><a:fgClr><a:srgbClr val="' + SG.unusedCell.fg + '"/></a:fgClr><a:bgClr><a:srgbClr val="' + SG.unusedCell.bg + '"/></a:bgClr></a:pattFill>' : '<a:solidFill><a:srgbClr val="' + fill + '"/></a:solidFill>') + '</a:tcPr>');
+      // the cell above the top header's line draws it too (PowerPoint shows the lower cell's top line)
+      if (topRow && ri === 1) { const t = kid(tcPr, 'lnT', 'a'); if (t) t.parentNode.replaceChild(frag(doc, '<a:lnT w="6350"><a:solidFill><a:srgbClr val="' + SG.table.topHeader.line + '"/></a:solidFill></a:lnT>'), t); }
       // before a cell's extLst, if PowerPoint saved one (schema order: txBody, tcPr, extLst)
       { const ex = kid(tc, 'extLst', 'a'); if (ex) tc.insertBefore(tcPr, ex); else tc.appendChild(tcPr); }
       const solCell = tc.getAttribute('data-ur-sol') === '1';
       for (const p of desc(tc, 'a', 'p')) {
-        const ar = AR.test(paraText(p));
-        // short labels and numbers in the middle; a sentence reads from its side
-        setPPr(p, { algn: !bold && paraText(p).trim().length > 30 ? (ar ? 'r' : 'l') : 'ctr', rtl: ar });
+        const ar = AR.test(paraText(p)) || (!paraText(p).trim() && mainIdx === nCol - 1);
+        // SG 4.4 p.78: centred, «باستثناء النصوص التي تحتوي على نقاط Bullets، إذ يجب محاذاتها دائمًا إلى اليمين»
+        const pPr0 = kid(p, 'pPr', 'a');
+        const bu = pPr0 ? [...pPr0.children].filter(x => ['buClr', 'buSzPct', 'buFont', 'buFontTx', 'buChar', 'buAutoNum'].includes(x.localName)) : [];
+        const bullet = bu.some(x => x.localName === 'buChar' || x.localName === 'buAutoNum');
+        const mar = bullet ? { marL: +(pPr0.getAttribute('marL') || 171450), indent: +(pPr0.getAttribute('indent') || -171450) } : {};
+        const pPr = setPPr(p, Object.assign({ algn: bullet ? (ar ? 'r' : 'l') : 'ctr', rtl: ar }, mar));
+        if (bullet) { const bn = kid(pPr, 'buNone', 'a'); if (bn) pPr.removeChild(bn); const tabs = kid(pPr, 'tabLst', 'a'); bu.forEach(x => pPr.insertBefore(x, tabs || null)); }
         const st = { sz: 1100, b: bold ? 1 : 0, c: solCell ? C.answer : '000000' };
         for (const r of desc(p, 'a', 'r')) { let rPr = kid(r, 'rPr', 'a'); if (!rPr) { rPr = mk(doc, 'a', 'rPr'); r.insertBefore(rPr, r.firstChild); } styleRPr(rPr, st, 'cell', null, false); if (solCell) rPr.removeAttribute('b'); }
         for (const rPr of desc(p, 'a', 'rPr').filter(inMath)) styleRPr(rPr, st, 'cell', null, true);
@@ -901,10 +941,10 @@ function styleTable(it, ctx, W) {
       }
     });
   });
-  it.tableRows = rows.length; it.sol = sol;
-  if (!it.fullW) return;                     // something sits beside the table: keep its size
-  // width = content width, keeping the column ratios
-  const CW = W - 2 * M;
+  it.tableRows = rows.length; it.sol = sol; it.tableH = hs.reduce((a, b) => a + b, 0);
+  if (!it.fullW && !it.tableW) return;       // something sits beside the table: keep its size
+  // width = content width (16.51 cm, p.73), or 14.75 cm beside a QR (p.74), keeping the column ratios
+  const CW = it.tableW || W - 2 * M;
   const tot = grid.reduce((s, g) => s + (+g.getAttribute('w') || 0), 0) || 1;
   let acc = 0;
   grid.forEach((g, k) => { const w = k === grid.length - 1 ? CW - acc : Math.round((+g.getAttribute('w') || 0) * CW / tot); acc += w; g.setAttribute('w', String(w)); });
@@ -1043,7 +1083,12 @@ function tableX(rows, W, o) {
   const cell = (t, fill, b, c) => '<a:tc><a:txBody><a:bodyPr/><a:lstStyle/>' + pX(t, { algn: 'ctr', b, c: c || '000000', ar: AR.test(t) || !t }) + '</a:txBody><a:tcPr ' + 'marT="0" marB="0" anchor="ctr">'
     + ['lnL', 'lnR', 'lnT', 'lnB'].map(k => '<a:' + k + ' w="6350"><a:solidFill><a:srgbClr val="D9D9D9"/></a:solidFill></a:' + k + '>').join('')
     + '<a:solidFill><a:srgbClr val="' + fill + '"/></a:solidFill></a:tcPr></a:tc>';
-  const trs = rows.map((r, ri) => '<a:tr h="255600">' + r.map((t, ci) => {
+  // SG 4.4 p.72: a top header: one merged row above the main row, A5AFBF bold, its bottom line BFBFBF
+  const TH = SG.table.topHeader, lnTH = k => '<a:' + k + ' w="6350"><a:solidFill><a:srgbClr val="' + (k === 'lnB' ? TH.line : 'D9D9D9') + '"/></a:solidFill></a:' + k + '>';
+  const top = o.top ? '<a:tr h="255600"><a:tc gridSpan="' + n + '"><a:txBody><a:bodyPr/><a:lstStyle/>' + pX(o.top, { algn: 'ctr', b: 1, c: '000000', ar: AR.test(o.top) }) + '</a:txBody><a:tcPr marT="0" marB="0" anchor="ctr">'
+    + ['lnL', 'lnR', 'lnT', 'lnB'].map(lnTH).join('') + '<a:solidFill><a:srgbClr val="' + TH.color + '"/></a:solidFill></a:tcPr></a:tc>'
+    + Array.from({ length: n - 1 }, () => '<a:tc hMerge="1"><a:txBody><a:bodyPr/><a:lstStyle/><a:p><a:endParaRPr lang="ar-SA" sz="1100"/></a:p></a:txBody><a:tcPr/></a:tc>').join('') + '</a:tr>' : '';
+  const trs = top + rows.map((r, ri) => '<a:tr h="255600">' + r.map((t, ci) => {
     if (o.sol) return ci === n - 1 ? cell(t, C.mainCol, 1) : cell(t, ri === 0 ? C.alt : 'FFFFFF', 0, ri === 0 ? '000000' : C.answer);
     // no header row (SG 4.4 p.72–80): the first row F1F1F1, then alternating
     if (o.plain) return cell(t, ri % 2 ? 'FFFFFF' : C.alt, 0);
@@ -1051,7 +1096,7 @@ function tableX(rows, W, o) {
     if (o.mainCol && ci === n - 1) return cell(t, C.mainCol, 1);
     return cell(t, ri % 2 ? 'FFFFFF' : C.alt, 0);
   }).join('') + '</a:tr>').join('');
-  return '<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="' + nid() + '" name="' + (o.name || 'UULA Table') + '"/><p:cNvGraphicFramePr><a:graphicFrameLocks noGrp="1"/></p:cNvGraphicFramePr><p:nvPr/></p:nvGraphicFramePr><p:xfrm><a:off x="' + M + '" y="' + Math.round(o.y || 0) + '"/><a:ext cx="' + CW + '" cy="' + rows.length * 255600 + '"/></p:xfrm><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/table"><a:tbl><a:tblPr firstRow="1"/><a:tblGrid>'
+  return '<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="' + nid() + '" name="' + (o.name || 'UULA Table') + '"/><p:cNvGraphicFramePr><a:graphicFrameLocks noGrp="1"/></p:cNvGraphicFramePr><p:nvPr/></p:nvGraphicFramePr><p:xfrm><a:off x="' + M + '" y="' + Math.round(o.y || 0) + '"/><a:ext cx="' + CW + '" cy="' + (rows.length + (o.top ? 1 : 0)) * 255600 + '"/></p:xfrm><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/table"><a:tbl><a:tblPr firstRow="1"/><a:tblGrid>'
     + ws.map(w => '<a:gridCol w="' + w + '"/>').join('') + '</a:tblGrid>' + trs + '</a:tbl></a:graphicData></a:graphic></p:graphicFrame>';
 }
 // the footer (only when the slide's master is not a UULA master)
@@ -1640,9 +1685,20 @@ function applyRole(pkg, role, opt) {
   for (const t of sel.sort((a, b) => a.g.y - b.g.y)) {
     t.g = Object.assign({}, t.g, { y: t.g.y + shift });
     if (t.kind === 'table') {
-      t.fullW = false;
-      t.tableOpt = role === 'tableMain' ? { head: true, mainCol: true } : role === 'tablePlain' ? { head: false } : role === 'table' ? { head: true } : {};
-      styleTable(t, ctx, W); rename(t, 'table'); out.push({ idx: t.i, kind: 'table' }); continue;
+      // SG 4.4 p.73–76: full content width unless something sits beside it; beside a QR only, 14.75 cm from the right
+      // margin («مع مراعاة عدم تداخله مع الرمز»); beside a text or a picture the table keeps its width
+      const beside = items.filter(o => o !== t && o.kind !== 'line' && o.g.w > 0 && o.g.h > 0
+        && Math.min(o.g.y + o.g.h, t.g.y + t.g.h) - Math.max(o.g.y, t.g.y) > Math.min(o.g.h, t.g.h) * 0.3
+        && (o.g.x + o.g.w <= t.g.x + 2 * PT || o.g.x >= t.g.x + t.g.w - 2 * PT));
+      const isQR = o => (o.kind === 'pic' || o.kind === 'grpSp') && (/QR/i.test(o.name) || (o.g.w < 2 * CM && Math.abs(o.g.w / o.g.h - 0.86) < 0.2 && o.g.x < M + CM));
+      t.fullW = !beside.length;
+      t.tableW = beside.length && beside.every(isQR) ? SG.table.widthBesideQR : 0;
+      t.tableOpt = role === 'tableMain' ? { head: true, mainCol: true } : role === 'tablePlain' ? { head: false } : role === 'table' ? { head: true } : role === 'tableTop' ? { head: true, top: true } : {};
+      styleTable(t, ctx, W);
+      if (t.fullW) setGeom(t.el, { x: M, w: W - 2 * M, h: t.tableH });
+      else if (t.tableW) setGeom(t.el, { x: W - M - t.tableW, w: t.tableW, h: t.tableH });
+      else setGeom(t.el, { h: t.tableH });
+      rename(t, 'table'); out.push({ idx: t.i, kind: 'table' }); continue;
     }
     if (/^table/.test(role)) continue;                                        // a table style chosen for something that is not a table
     if (role === 'given') { rename(t, role); continue; }                       // a mark only: never hidden as a solution, no styling, no moving
@@ -2052,16 +2108,16 @@ function align0(rects, W, mode, only) {
 // above and two below the content, the icon on the right and the content kept clear of it. Their text keeps its roles.
 const WRAP = { note: 'note', quote: 'quote', formula: 'formula', activity: 'activity', mars: 'mars', other: 'other', cancelled: 'cancelled' };   // «Practice» is the end of the lesson: always its own box under the last object
 // the selected pictures (graphs …) give their place to the UULA empty grid, cut to each picture's size
-// (lines A0A8B4, 0.75pt, clear in print, every two page-grid steps, running off the edges, the cut centred on the picture)
+// (SG 4.4 p.69–70: boxes of two rows, lines BFBFBF 0.5pt, running off the edges, the cut centred on the picture)
 function gridCutX(id, name, g) {
-  const w = Math.max(1, Math.round(g.w)), h = Math.max(1, Math.round(g.h)), step = ROW * 1.75;
+  const w = Math.max(1, Math.round(g.w)), h = Math.max(1, Math.round(g.h)), step = SG.graphGrid.cell;   // SG 4.4 p.69: boxes of two rows
   const ox = (w / 2) % step, oy = (h / 2) % step;
   let path = '';
   for (let x = ox; x <= w + 1; x += step) { const v = Math.min(w, Math.round(x)); path += '<a:moveTo><a:pt x="' + v + '" y="0"/></a:moveTo><a:lnTo><a:pt x="' + v + '" y="' + h + '"/></a:lnTo>'; }
   for (let y = oy; y <= h + 1; y += step) { const v = Math.min(h, Math.round(y)); path += '<a:moveTo><a:pt x="0" y="' + v + '"/></a:moveTo><a:lnTo><a:pt x="' + w + '" y="' + v + '"/></a:lnTo>'; }
   return '<p:sp><p:nvSpPr><p:cNvPr id="' + id + '" name="' + name + '"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="' + Math.round(g.x) + '" y="' + Math.round(g.y) + '"/><a:ext cx="' + w + '" cy="' + h + '"/></a:xfrm>'
     + '<a:custGeom><a:avLst/><a:gdLst/><a:ahLst/><a:cxnLst/><a:rect l="0" t="0" r="r" b="b"/><a:pathLst><a:path w="' + w + '" h="' + h + '" fill="none">' + path + '</a:path></a:pathLst></a:custGeom>'
-    + '<a:noFill/><a:ln w="9525"><a:solidFill><a:srgbClr val="A0A8B4"/></a:solidFill></a:ln></p:spPr></p:sp>';
+    + '<a:noFill/><a:ln w="' + SG.graphGrid.w + '"><a:solidFill><a:srgbClr val="' + SG.graphGrid.color + '"/></a:solidFill></a:ln></p:spPr></p:sp>';
 }
 function gridOver(pkg) {
   const doc = parseXml(pkg.files.slide);
@@ -2294,7 +2350,11 @@ function cancelledBounds(all, sel, y0, y1) {
 }
 function cancelledOver(doc, rels, all, sel, y0, y1, W, H) {
   const spTree = spTreeOf(doc);
-  const { top, bottom } = cancelledBounds(all, sel, y0, y1);
+  let { top, bottom } = cancelledBounds(all, sel, y0, y1);
+  // p.143: everything on the page is cancelled (nothing but the footer, the page number or the background is left)
+  const F = SG.cancelled.fullPage;
+  const rest = all.filter(t => !sel.includes(t) && t.g && t.g.w && !/^UULA (Footer|Watermark)|^CustomPageNumber_|^UULA Cancelled/.test(t.name || '') && !(t.g.w > W * 0.85 && t.g.h > H * 0.6) && t.g.y < H - SG.grid.footer);
+  if (sel.length && !rest.length) { top = F.top; bottom = H - Math.round(F.gapBottom * H / 9601200); }
   const c = cancelledX(0, top, W, bottom - top);
   const box = frag(doc, c.box), icon = frag(doc, picX('UULA Cancelled Icon', rels.image('warn'), c.icon.x, c.icon.y, c.icon.w, c.icon.h));
   spTree.appendChild(box); spTree.appendChild(icon);
@@ -2440,6 +2500,7 @@ function findSolutions(pkg) {
 }
 // empty writing lines in the place of a hidden solution box (one group, removed again by showSolutions)
 // g: the box; ys (optional): the y of each line, else one under every text line of the box
+let LINES_LTR = false;   // the booklet is English (the subject switch): lines from 665638 to the right margin
 function writingLines(doc, g, ys) {
   // SG 4.4 p.154–166: from the left margin to 452.2pt across at most (where a Q text starts), BFBFBF 0.5pt
   const top = Math.round(g.y);
@@ -2450,7 +2511,11 @@ function writingLines(doc, g, ys) {
     const c = core(el), n = cnvOf(c); if (!n || c.localName !== 'pic' || !/QR/i.test(n.getAttribute('name') || '')) return false;
     const q = geomFromXfrm(xfrmOf(c)); return q && q.y < ys[ys.length - 1] && q.y + q.h > ys[0];
   });
-  const x = Math.round(Math.max(M, g.x)), w = Math.round(Math.max(ROW, Math.min(g.x + g.w, M + (besideQR ? SG.lines.wBesideQR : SG.lines.wFull)) - x));
+  const L = SG.lines;
+  let x, w;
+  if (LINES_LTR) { x = L.en.x; w = besideQR ? L.wBesideQR : L.wFull; }                       // English (p.160)
+  else if (besideQR) { x = L.xBesideQR; w = L.wBesideQR; }                                   // after the QR (p.155)
+  else { x = Math.round(Math.max(M, g.x)); w = Math.round(Math.max(ROW, Math.min(g.x + g.w, M + L.wFull) - x)); }
   const y0 = ys[0], hh = Math.max(1, ys[ys.length - 1] - y0);
   let lines = '';
   ys.forEach((y, k) => {
@@ -2485,6 +2550,7 @@ function paraLines(p, boxW) {
 }
 function hideSolutions(pkg, grids, opts) {
   grids = grids || {}; opts = opts || {};
+  LINES_LTR = !!opts.ltr;
   const W = pkg.slideW;
   const doc = parseXml(pkg.files.slide);
   const ctx = { scheme: readTheme(pkg.files), bodySz: 1100 };
@@ -2508,7 +2574,11 @@ function hideSolutions(pkg, grids, opts) {
     for (const c of allCores(t.el)) { const nv = cnvOf(c); if (nv) { nv.setAttribute('hidden', '1'); nv.setAttribute('name', 'UULA SolHidden ' + (nv.getAttribute('name') || '')); } }
     // the original also waits off the slide (PowerPoint does not always keep "hidden" on shapes with equations)
     setGeom(t.el, { x: t.g.x + PARK * W });
-    if (!view && opts.lines && t.kind === 'text') {
+    // p.119 (Physics): a problem's solution (equations, the givens / law / substitution colours) goes without lines;
+    // the written answers get their lines
+    const problem = opts.problemsNoLines && (desc(t.c, 'm', 'oMath').length > 0
+      || desc(t.c, 'a', 'srgbClr').some(c => /^(FE00FE|00B050)$/i.test(c.getAttribute('val') || '')));
+    if (!view && opts.lines && t.kind === 'text' && !problem) {
       // one line under every text line: counted from the text itself (the box can be shorter than its text)
       const ps = kids(kid(t.c, 'txBody', 'p'), 'p', 'a');
       let n = 0; for (const p of ps) n += paraLines(p, t.g.w);

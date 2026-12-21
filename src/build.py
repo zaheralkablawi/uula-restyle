@@ -7,7 +7,7 @@ SRC = pathlib.Path(__file__).resolve().parent          # src/
 ROOT = SRC.parent
 OUT = ROOT / 'build' / 'app.html'
 t = (SRC / 'app.template.html').read_text(encoding='utf8')
-for key, f in [('JSZIP', 'jszip.min.js'), ('ASSETS', 'assets.js'), ('SG44', 'sg44.js'), ('TOC', 'toc.js'), ('ENGINE', 'engine.js'), ('SUBJECTS', 'subjects.js'), ('TEMPLATES', 'templates.js'), ('OBJECTIVE', 'objective.js'), ('QUIET', 'quiet.js'), ('WORD', 'word.js'), ('APP', 'app.js')]:
+for key, f in [('JSZIP', 'jszip.min.js'), ('ASSETS', 'assets.js'), ('SG44', 'sg44.js'), ('TOC', 'toc.js'), ('EXAMQR', 'examqr.js'), ('ENGINE', 'engine.js'), ('SUBJECTS', 'subjects.js'), ('TEMPLATES', 'templates.js'), ('OBJECTIVE', 'objective.js'), ('QUIET', 'quiet.js'), ('WORD', 'word.js'), ('APP', 'app.js')]:
     code = (SRC / f).read_text(encoding='utf8').replace('</script', '<\\/script')
     t = t.replace('/*' + key + '*/', code)
 OUT.parent.mkdir(exist_ok=True)

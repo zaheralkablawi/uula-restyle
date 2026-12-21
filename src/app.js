@@ -1079,8 +1079,8 @@ async function arrangeSelected(layout) {
     const r = UR.arrangeChoices(pkg, layout, mcqDir);
     if (!r.count) { await clearSel(slideId); say(L('حدّد مربعَي نص أو أكثر.', 'Select two or more text boxes.')); return; }
     let newId = slideId;
-    if (sample || cellSel || !(await UQ.apply(slideId, before, r.xml, exportSlide).catch(() => false))) {
-      newId = await insertAfter(await UR.buildPackage(pkg, r.xml, rels), slideId);
+    if (!(await UQ.apply(slideId, pkg.files.slide, r.xml, exportSlide).catch(() => false))) {
+      newId = await insertAfter(await UR.buildPackage(pkg, r.xml, null), slideId);
       await deleteSlide(slideId);
     }
     await run(async ctx => {
@@ -1972,8 +1972,10 @@ async function textSel() {
 // or a selected part of the text)
 async function symMode(ts) {
   if (ts) {
-    if (!ts.text.length) return { at: ts.start };
-    if (ts.text.trim() && ts.text.trim() !== ts.all.trim()) return null;
+    // a text cursor (nothing selected in the text): the symbol goes there
+    if (!ts.length || !ts.text.trim()) return { at: ts.start };
+    // a selected part: converted only if it has a phrase, else the symbol goes after it
+    if (ts.text.trim() !== ts.all.trim()) return USUB.hasHonorific(ts.text) ? null : { at: ts.start + ts.length };
     return USUB.hasHonorific(ts.all) ? null : { at: ts.all.length };
   }
   return run(async ctx => {
@@ -2004,9 +2006,10 @@ function pickSymbol(btn) {
 }
 // a subject button: the selected text (a part of a box, when only a part is selected) or the selected objects
 // take the subject's style in their place; nothing moves
-async function subjPress(id, btn) {
+async function subjPress(id, btn, force) {
   const it = USUB.item(id);
   if (!it || busy || !supported) return;
+  let again = null;   // «رموز إسلامية» found nothing to convert: the list of symbols, inserted at this place
   // «رموز إسلامية» with nothing selected or a text cursor: the list of symbols first, the chosen one goes in
   let mode = null, pick = null;
   // the text cursor or a selected part of the text, with its box (also while typing in it)
@@ -2014,7 +2017,7 @@ async function subjPress(id, btn) {
   // a text cursor PowerPoint does not tie to its box (an older PowerPoint without getParentTextFrame): say so plainly
   if (ts && ts.noShape) { say(L('حدّد مربع النص نفسه ثم ضع المؤشر فيه: PowerPoint لم يعطِ الأداة مكان المؤشر !', 'Select the text box, then put the cursor in it: PowerPoint did not give the cursor position!')); toast(L('PowerPoint لم يعطِ الأداة مكان المؤشر', 'PowerPoint did not give the cursor position')); return; }
   if (it.symbols) {
-    mode = await symMode(ts).catch(() => null);
+    mode = force || await symMode(ts).catch(() => null);
     if (mode) { pick = await pickSymbol(btn); if (!pick) return; }
   }
   busy = true; lock(); rsay('');
@@ -2084,10 +2087,12 @@ async function subjPress(id, btn) {
     let r;
     try { r = range ? (it.symbols ? USUB.honorRange(pkg, range.start, range.length) : USUB.wrapRange(pkg, range.start, range.length, it.op.brackets ? 'verse' : 'hadith')) : pick ? USUB.insertAt(pkg, mode.none ? 'all' : mode.at, pick.pieces) : it.line ? USUB.addLine(pkg, it.line) : it.pics ? USUB.pics(pkg, it.pics) : it.table ? USUB.unusedCells(pkg, cellSel && cellSel.cells) : it.words ? USUB.wordsTable(pkg) : it.ksaAnswers ? USUB.ksaAnswers(pkg) : it.choices ? USUB.options(pkg, it.choices) : USUB.apply(pkg, it.op, it.pin); }
     catch (e) { await clearSel(slideId); slideId = null; if (e.message === 'nosel') return needSel(it); if (e.message === 'notable') { say(L('حدّد جدولًا أولًا !', 'Select a table first!')); return; } if (e.message === 'two') { say(L('حدّد صورتين أو أكثر أولًا !', 'Select two or more pictures first!')); return; } throw e; }
+    if (it.symbols && !pick && !r.count) { await clearSel(slideId); slideId = null; again = { at: ts ? (range ? range.start + range.length : ts.start + (ts.length || 0)) : -1 }; return; }
     if (!it.line && !it.choices && !it.pin && !r.count) { await clearSel(slideId); slideId = null; rsay(L('لا يوجد في المحدد ما يتغيّر بـ«' + it.ar + '».', 'Nothing in the selection changes with «' + it.en + '».')); return; }
     let newId = slideId;
-    if (!(await UQ.apply(slideId, pkg.files.slide, r.xml, exportSlide).catch(() => false))) {
-      newId = await insertAfter(await UR.buildPackage(pkg, r.xml, null), slideId);
+    // a new box (its picture rels), or the cell markers on the live slide: always rebuilt from the XML
+    if (sample || cellSel || !(await UQ.apply(slideId, before, r.xml, exportSlide).catch(() => false))) {
+      newId = await insertAfter(await UR.buildPackage(pkg, r.xml, rels), slideId);
       await deleteSlide(slideId);
     }
     slideId = null;
@@ -2110,6 +2115,7 @@ async function subjPress(id, btn) {
       : L('تم «' + it.ar + '».', '«' + it.en + '» done.'));
   } catch (e) { if (slideId) await clearSel(slideId); rsay(L('تعذّر التنفيذ: ', 'Could not do it: ') + errText(e)); }
   finally { busy = false; lock(); }
+  if (again) return subjPress(id, btn, again);
 }
 
 // ---------- vertical spacing only ----------

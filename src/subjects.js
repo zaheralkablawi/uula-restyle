@@ -589,6 +589,7 @@ const USUB = (() => {
   // between them, as PowerPoint counts), or 'all' = in place of its whole text. The new runs take the look of the
   // run they go into
   function insertAt(pkg, at, pieces) {
+    if (typeof at === 'number' && at < 0) at = Infinity;   // the end of the box
     const doc = UR.parseXml(pkg.files.slide);
     const el = topItems(doc).find(e => { const n = cnvOf(core(e)); return n && / #ursel$/.test(n.getAttribute('name') || ''); });
     const tx = el && [...core(el).children].find(c => c.localName === 'txBody'); if (!tx) throw new Error('nosel');

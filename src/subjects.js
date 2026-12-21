@@ -14,6 +14,8 @@ const USUB = (() => {
   // ---------- the subjects ----------
   // short: the card's title (the long name is in the menu); col: the colour of the card's strip (4.4 gives subjects no colours)
   const LIST = [
+    // «عام» (Zaher 2026-12-21): not a subject — the booklet's general pages (the table of contents, SG 4.4 p.16–19); first in the menu (Zaher 21:10: «خلي عام في رأس القائمة»)
+    { id: 'general', pages: '16–19', ar: 'عام', en: 'General', col: '595959', general: true },
     { id: 'math', pages: '122–129', ar: 'الرياضيات', en: 'Math', col: '1F71DE' },
     { id: 'physics', pages: '117–120', ar: 'الفيزياء', en: 'Physics', col: '7030A0' },
     { id: 'chemistry', pages: '114–115', ar: 'الكيمياء', en: 'Chemistry', col: '00B050' },
@@ -26,8 +28,6 @@ const USUB = (() => {
     { id: 'quran', pages: '26', ar: 'القرآن الكريم', short: 'القرآن', en: 'Quran', col: '2AB672' },
     { id: 'social', pages: '26', ar: 'الاجتماعيات', en: 'Social studies', col: 'C45A11' },
     { id: 'ksa', pages: '138–139', ar: 'التحصيلي والقدرات (KSA)', short: 'KSA', en: 'KSA', col: '006C35' },
-    // «عام» (Zaher 2026-12-21): not a subject — the booklet's general pages (the table of contents, SG 4.4 p.16–19)
-    { id: 'general', pages: '16–19', ar: 'عام', en: 'General', col: '595959', general: true },
   ];
 
   // ---------- the buttons of each subject ----------

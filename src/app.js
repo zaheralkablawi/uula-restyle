@@ -1936,9 +1936,9 @@ async function pinRole(role, keepColour, label) {
 // ---------- subjects (SG 4.4 p.96–137; one tool with a subject switch, Zaher 2026-12-21) ----------
 // Each subject has its own page: the guide's sections in the guide's order, the subject's own buttons inside their section.
 // The choice is kept in the file (and on this computer for this file), like the direction of the options.
-function subjName(id) { const s = USUB.LIST.find(x => x.id === id) || USUB.LIST[0]; return L(s.ar, s.en); }
+function subjName(id) { const s = USUB.LIST.find(x => x.id === id) || USUB.LIST.find(x => x.id === 'math'); return L(s.ar, s.en); }
 function setSubject(v, store) {
-  if (!USUB.LIST.some(x => x.id === v)) v = USUB.LIST[0].id;   // no general page any more (Zaher 2026-12-21): an old «general» → Math
+  if (!USUB.LIST.some(x => x.id === v)) v = 'math';   // unknown saved value → Math
   subject = v;
   if (store) keepOpt('urSubject', v);
   buildRoleList(); lock();
@@ -1965,7 +1965,7 @@ function subjBtn(it) {
 function subjMenu(o) { $('subjMenu').hidden = !o; $('subjBtn').setAttribute('aria-expanded', String(o)); }
 $('subjBtn').addEventListener('click', e => {
   e.stopPropagation();
-  $('subjMenu').innerHTML = USUB.LIST.map(x => (x.general ? '<hr style="margin:4px 0;border:0;border-top:1px solid #e1e4e8">' : '') + '<button type="button" role="menuitemradio" data-subj="' + x.id + '" aria-checked="' + (x.id === subject) + '">' + L(x.ar, x.en) + '</button>').join('');
+  $('subjMenu').innerHTML = USUB.LIST.map(x => '<button type="button" role="menuitemradio" data-subj="' + x.id + '" aria-checked="' + (x.id === subject) + '">' + L(x.ar, x.en) + '</button>' + (x.general ? '<hr style="margin:4px 0;border:0;border-top:1px solid #e1e4e8">' : '')).join('');
   subjMenu($('subjMenu').hidden);
 });
 $('subjMenu').addEventListener('click', e => { const b = e.target.closest('button[data-subj]'); if (!b) return; subjMenu(false); setSubject(b.dataset.subj, true); say(L('المادة: ', 'Subject: ') + subjName(subject)); });

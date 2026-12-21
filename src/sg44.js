@@ -84,6 +84,9 @@ const SG = (() => {
     hadithMarks: { chars: '«»', font: 'Times New Roman' },                      // the quote marks of a hadith (p.26, p.108)
     // p.52–54 Images: a picture outside a container has a thin grey border, inside one none; pictures side by side
     // are aligned on their bottom edge (Align Bottom), whatever their heights
+    // p.103 (Arabic): the meanings of the words of a verse, in a table right under it: full content width, rows of
+    // 255600 alternating F1F1F1 / white, two words a row, the word bold then «:» and its meaning plain, from the right
+    wordsTable: { rowH: 255600, perRow: 2, sz: 1100, gapAbove: 66180 },
     // p.77: the unused cells in a bottom corner of a table: a diagonal pattern (bg1 85% on white)
     unusedCell: { prst: 'wdUpDiag', fg: 'D9D9D9', bg: 'FFFFFF' },
     image: { border: { color: 'D9D9D9', w: 6350 } },

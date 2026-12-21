@@ -89,7 +89,7 @@ const USUB = (() => {
 
   // any button by its id: the subject cards, the sections and the «موضوعي» row
   function item(id) {
-    const all = [].concat(SECTION, GENERAL, [BLANK, UNUSED], PICS);
+    const all = [].concat(SECTION, GENERAL, [BLANK, UNUSED, WORDS], PICS);
     for (const v of Object.values(ITEMS)) (Array.isArray(v) ? [v] : v.rows.map(r => r.items)).forEach(a => all.push(...a));
     return all.find(it => it.id === id) || null;
   }
@@ -493,6 +493,63 @@ const USUB = (() => {
     }
     return { xml: UR.serialize(doc), count };
   }
+  // p.103: «word: meaning» entries (one a paragraph, or several in a paragraph apart by tabs or long spaces) of the
+  // selected boxes → the words table in the place of the first box; what is under it moves by the change of height
+  function wordsTable(pkg) {
+    const doc = UR.parseXml(pkg.files.slide), WT = SG.wordsTable, C = SG.color, P = NS.p;
+    const items = topItems(doc).map(el => ({ el, c: core(el), n: cnvOf(core(el)), g: U.geomOf(el, pkg) })).filter(t => t.g && t.n);
+    const sel = items.filter(t => / #ursel$/.test(t.n.getAttribute('name') || '') && t.c.localName === 'sp');
+    if (!sel.length) throw new Error('nosel');
+    sel.sort((a, b) => a.g.y - b.g.y);
+    const entries = [];
+    for (const t of sel) for (const p of desc(t.c, 'a', 'p')) {
+      const text = desc(p, 'a', 't').map(x => x.textContent).join('');
+      for (const part of text.split(/\t+|[ \u00A0]{3,}/)) {
+        const m = /^\s*([^:：]+?)\s*[:：]\s*(.+?)\s*$/.exec(part);
+        if (m) entries.push({ w: m[1], m: m[2] });
+      }
+    }
+    if (!entries.length) return { xml: pkg.files.slide, count: 0 };
+    const top = sel[0].g, bottom = Math.max(...sel.map(t => t.g.y + t.g.h));
+    const M = UR.M, CW = pkg.slideW - 2 * M, half = Math.round(CW / WT.perRow);
+    const esc = x => x.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const font = '<a:latin typeface="UULA Sans"/><a:cs typeface="UULA Sans"/>';
+    const run = (t, b) => '<a:r><a:rPr lang="ar-KW" sz="' + WT.sz + '"' + (b ? ' b="1"' : ' b="0"') + ' dirty="0"><a:solidFill><a:srgbClr val="000000"/></a:solidFill>' + font + '</a:rPr><a:t>' + esc(t) + '</a:t></a:r>';
+    const ln = (n, on) => '<a:' + n + ' w="6350">' + (on ? '<a:solidFill><a:srgbClr val="' + C.tableBorder + '"/></a:solidFill>' : '<a:noFill/>') + '</a:' + n + '>';
+    const rows = [];
+    for (let k = 0; k < entries.length; k += WT.perRow) rows.push(entries.slice(k, k + WT.perRow));
+    // the cells are written from the left (no rtl on the table), so the first word of a row is the last cell
+    const trs = rows.map((r, ri) => {
+      const fill = ri % 2 ? 'FFFFFF' : C.tableAlt;
+      const cells = [];
+      for (let c = 0; c < WT.perRow; c++) {
+        const e = r[c];
+        const body = e ? run(e.w + ': ', true) + run(e.m, false) : '';
+        cells.unshift('<a:tc><a:txBody><a:bodyPr/><a:lstStyle/><a:p><a:pPr algn="r" rtl="1"/>' + body + '<a:endParaRPr lang="ar-KW" sz="' + WT.sz + '" dirty="0"/></a:p></a:txBody>'
+          + '<a:tcPr marT="0" marB="0" anchor="ctr">' + ln('lnL', c === WT.perRow - 1) + ln('lnR', c === 0) + ln('lnT', true) + ln('lnB', true)
+          + '<a:solidFill><a:srgbClr val="' + fill + '"/></a:solidFill></a:tcPr></a:tc>');
+      }
+      return '<a:tr h="' + WT.rowH + '">' + cells.join('') + '</a:tr>';
+    }).join('');
+    const H = rows.length * WT.rowH, id = U.maxId(doc) + 1;
+    const gf = '<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="' + id + '" name="UULA Words Table #ursel"/><p:cNvGraphicFramePr><a:graphicFrameLocks noGrp="1"/></p:cNvGraphicFramePr><p:nvPr/></p:nvGraphicFramePr>'
+      + '<p:xfrm><a:off x="' + Math.round(M) + '" y="' + Math.round(top.y) + '"/><a:ext cx="' + Math.round(CW) + '" cy="' + H + '"/></p:xfrm>'
+      + '<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/table"><a:tbl><a:tblPr firstRow="1" bandRow="1"/><a:tblGrid>'
+      + Array(WT.perRow).fill('<a:gridCol w="' + half + '"/>').join('') + '</a:tblGrid>' + trs + '</a:tbl></a:graphicData></a:graphic></p:graphicFrame>';
+    const tree = U.spTreeOf(doc), at = sel[0].el;
+    tree.insertBefore(U.frag(doc, gf), at);
+    for (const t of sel) t.el.parentNode.removeChild(t.el);
+    // what was under the boxes keeps its distance to the table's bottom
+    const dy = Math.round(top.y + H - bottom);
+    if (dy) for (const t of items) {
+      if (sel.includes(t) || t.g.y < bottom - 1) continue;
+      if (/^UULA (Footer|Watermark)|^CustomPageNumber_/.test(t.n.getAttribute('name') || '') || t.g.y >= pkg.slideH - SG.grid.footer) continue;
+      const off = kid(U.xfrmOf(t.c), 'off', 'a'); if (off) off.setAttribute('y', String(Math.round(+off.getAttribute('y') + dy)));
+    }
+    return { xml: UR.serialize(doc), count: entries.length };
+  }
+  const WORDS = { id: 'aWords', ar: 'جدول المفردات', en: 'Words table', sign: '▤', words: true,
+    tip: ['● «المفردة: معناها» ← جدول تحت البيت: مفردتان في الصف، المفردة عريضة، رمادي وأبيض بالتناوب · ص103', '● «word: meaning» → the table under the verse: two a row, the word bold, grey and white rows · p.103'] };
   const UNUSED = { id: 'tUnused', ar: 'خلايا غير مستخدمة', en: 'Unused cells', sign: '▨', table: 'unused',
     tip: ['● جدول ← الخلايا الفارغة في طرفي آخر صف بنقش مائل · ص77', '● a table → the empty cells at the ends of its last row get the diagonal pattern · p.77'] };
   const PICS = [
@@ -513,6 +570,6 @@ const USUB = (() => {
   const rangeOk = op => op && !op.only && !op.digits && !op.marks && !op.space && !op.lnSpc && !op.algn && op.rtl == null && ['color', 'b', 'i', 'font', 'sz'].some(k => op[k] != null);
 
 
-  return { LIST, ITEMS, GENERAL, SECTION, PICS, item, pics, unusedCells, apply, addLine, options, rangeOk, HARAKAT, latinPieces, toAr, toEn };
+  return { LIST, ITEMS, GENERAL, SECTION, PICS, item, pics, unusedCells, wordsTable, apply, addLine, options, rangeOk, HARAKAT, latinPieces, toAr, toEn };
 })();
 if (typeof module !== 'undefined') module.exports = USUB;

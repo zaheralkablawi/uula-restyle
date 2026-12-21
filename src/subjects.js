@@ -25,7 +25,9 @@ const USUB = (() => {
     // other rule of their own (no exceptions pages), so their pages are the shared tools + the verse and hadith tools
     { id: 'quran', pages: '26', ar: 'القرآن الكريم', short: 'القرآن', en: 'Quran', col: '2AB672' },
     { id: 'social', pages: '26', ar: 'الاجتماعيات', en: 'Social studies', col: 'C45A11' },
-    { id: 'ksa', pages: '138–139', ar: 'التحصيلي والقدرات (KSA)', short: 'KSA', en: 'KSA', col: '006C35' }
+    { id: 'ksa', pages: '138–139', ar: 'التحصيلي والقدرات (KSA)', short: 'KSA', en: 'KSA', col: '006C35' },
+    // «عام» (Zaher 2026-12-21): not a subject — the booklet's general pages (the table of contents, SG 4.4 p.16–19)
+    { id: 'general', pages: '16–19', ar: 'عام', en: 'General', col: '595959', general: true },
   ];
 
   // ---------- the buttons of each subject ----------
@@ -408,7 +410,7 @@ const USUB = (() => {
   // in a row (equal slots of the content block, from the reading side) or in a column (the whole block, one under
   // the other), from the top of the first option. A letter or number written before an option goes.
   const LABEL = /^\s*(?:[ⓐ-ⓩⒶ-Ⓩ]|[(]?[a-hA-Hأبجدهـوز][).\-]|[(]?\d{1,2}[).\-])\s*/;
-  function options(pkg, layout) {
+  function options(pkg, layout, bullet) {
     const doc = UR.parseXml(pkg.files.slide);
     const C = SG.choices, W = pkg.slideW, M = UR.M, ROW = UR.ROW;
     const top = topItems(doc).map(el => ({ el, c: core(el), n: cnvOf(core(el)), g: U.geomOf(el, pkg) }));
@@ -452,8 +454,10 @@ const USUB = (() => {
         pPr.appendChild(U.frag(doc, '<a:spcAft><a:spcPts val="0"/></a:spcAft>'));
         pPr.appendChild(mk(doc, 'buClrTx'));
         pPr.appendChild(U.frag(doc, '<a:buSzPct val="100000"/>'));
-        pPr.appendChild(U.frag(doc, '<a:buFont typeface="' + C.bullet.font + '"/>'));
-        pPr.appendChild(U.frag(doc, '<a:buChar char="' + C.bullet.char + '"/>'));
+        // the square ▪ of the booklet's points (Wingdings §, p.22), or the O of the options (p.33)
+        const B = bullet === 'dot' ? { font: 'Wingdings" pitchFamily="2" charset="2', char: '§' } : C.bullet;
+        pPr.appendChild(U.frag(doc, '<a:buFont typeface="' + B.font + '"/>'));
+        pPr.appendChild(U.frag(doc, '<a:buChar char="' + B.char + '"/>'));
         p.insertBefore(pPr, p.firstChild);
         const t0 = desc(p, 'a', 't').find(x => x.textContent.trim());
         if (t0 && LABEL.test(t0.textContent)) t0.textContent = t0.textContent.replace(LABEL, '');
@@ -571,6 +575,7 @@ const USUB = (() => {
     iBrackets: ['اكتب نص الآية هنا'], iQuran: ['اكتب نص الآية هنا'], aVerse: ['اكتب بيت الشعر هنا'],
     iMarks: ['"اكتب نص الحديث هنا"'],
     // p.33–34: a row holds two or three options (half or a third of the block); a column any number
+    bCols: ['هذا مثال على نقطة قصيرة', 'هذا مثال على نقطة قصيرة', 'هذا مثال على نقطة قصيرة'],
     oRow: ['الخيار الأول', 'الخيار الثاني', 'الخيار الثالث'], oCol: ['الخيار الأول', 'الخيار الثاني', 'الخيار الثالث', 'الخيار الرابع'], qBlank: ['اكتب السؤال هنا\t\t(\t\t\t)'],
     aWords: ['المفردة: معناها\tالمفردة: معناها', 'المفردة: معناها\tالمفردة: معناها'],
     dModel: ['النموذج الأول'], dQuestion: ['السؤال الأول']
@@ -795,6 +800,8 @@ const USUB = (() => {
   const GENERAL = [
     { id: 'oRow', ar: 'خيارات أفقية', en: 'Options in a row', sign: 'O', choices: 'row', tip: ['● الخيارات ← صف بنقاط O: نصف الكتلة لخيارين، ثلث لثلاثة · ص33–35', '● options → a row with O bullets: half the block for 2, a third for 3 · p.33–35'] },
     { id: 'oCol', ar: 'خيارات عمودية', en: 'Options in a column', sign: 'O', choices: 'column', tip: ['● الخيارات ← تحت بعضها بنقاط O · ص34', '● options → one under the other with O bullets · p.34'] },
+    // p.22 «معالجة المحتوى ذات نقط متعددة»: short points in a row (equal slots of the block), long ones one per line («نقاط مرقّمة»)
+    { id: 'bCols', ar: 'نقاط بأعمدة', en: 'Bullet columns', sign: '▪▪', choices: 'row', bullet: 'dot', tip: ['● نقاط قصيرة ← صف واحد بخانات متساوية ▪ · ○ ＋ ثلاث نقاط · ص22', '● short points → one row of equal slots ▪ · ○ ＋ three points · p.22'] },
     { id: 'oCorrect', ar: 'الخيار الصحيح', en: 'Correct option', sign: 'O', op: SG.choices.correct, tip: ['● ← أزرق عريض، والـO معه · ص35', '● → blue bold, its O too · p.35'] }
   ];
 

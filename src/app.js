@@ -2349,7 +2349,7 @@ async function spacingRun(kind) {
   } catch (e) { prog(null); say(L('حدث خطأ: ', 'Error: ') + errText(e)); }
   finally { busy = false; lock(); }
 }
-$('spV').addEventListener('click', () => spacingRun('hv')); // Zaher 2026-12-15: one button, ↔ then ↕
+$('spV').addEventListener('click', () => spacingRun('v')); // Zaher 2026-12-21: ↕ and ↔ apart again (2026-12-15 they were one)
 $('spH').addEventListener('click', () => spacingRun('h'));
 $('spD').addEventListener('click', () => spacingRun('d'));
 

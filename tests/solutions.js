@@ -6,7 +6,7 @@ const path = require('path');
   const [file, outdir] = process.argv.slice(2);
   const { b, pg } = await open(file);
   await pg.evaluate(() => { window.__selText = []; });
-  await pg.click('#tabs button[data-tab="ins"]');
+  // the «بدون إجابة» card on the subject page (2026-12-21: no «أدوات» tab)
   if (process.env.LINES) await pg.click('#solLines button[data-v="' + process.env.LINES + '"]');
   for (const step of ['hidden', 'shown']) {
     await pg.evaluate(() => { const s = window.__mock.slides; window.__mock.select([s[s.length - 1].id]); window.dispatchEvent(new Event('focus')); });

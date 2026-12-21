@@ -1266,8 +1266,9 @@ const USUB = (() => {
   }
   const WORDS = { id: 'aWords', ar: 'جدول المفردات', en: 'Words table', sign: '▤', words: true,
     tip: ['● «المفردة: معناها» ← جدول تحت البيت: مفردتان في الصف، المفردة عريضة، رمادي وأبيض بالتناوب · ص103', '● «word: meaning» → the table under the verse: two a row, the word bold, grey and white rows · p.103'] };
+  // p.80 rule 11 (back 2026-12-21 22:40, with a plainer tip: Zaher did not get the first one)
   const TQUESTION = { id: 'tQuestion', ar: 'سؤال بجداول', en: 'Table question', sign: 'Q', tableQ: true,
-    tip: ['● السؤال وجداوله ← جدولان فأكثر: نص السؤال أحمر عريض بلا Q وسطر بين الجداول · جدول واحد: Q · ص80', '● the question and its tables → 2+ tables: red bold text, no Q, one row apart · one table: Q · p.80'] };
+    tip: ['● نص سؤال تحته جداول ← جدول واحد: Q بجانب السؤال · جدولان فأكثر: السؤال أحمر عريض بلا Q وسطر بين الجداول · ص80', '● a question with tables under it → one table: Q · two or more: red bold, no Q, one row between them · p.80'] };
   const TBESIDE = { id: 'tBeside', ar: 'جدول بجانب صورة', en: 'Table by picture', sign: '▥', tableBeside: true,
     tip: ['● صورة ← ＋ جدول بجانبها يملأ المكان حتى الصورة · ● صورة وجدول ← الجدول بجانبها · ص73، ص76', '● a picture → ＋ a table beside it, filling the room up to it · ● picture + table → the table beside it · p.73, p.76'] };
   // p.73–75 (Zaher 2026-12-21: «مقاسات محددة لازم ألتزم فيها»): the guide's sizes back on a table edited by hand

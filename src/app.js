@@ -1200,7 +1200,7 @@ function setMcqDir(v, store) {
 const subjLtr = () => !!(USUB.LIST.find(x => x.id === subject) || {}).ltr;
 function buildRoleList() {
   const host = $('roles');
-  { const nb = $('numBox'), park = document.querySelector('[data-pane="ins"]'); if (nb && park && nb.parentNode !== park) park.appendChild(nb); }
+  { const park = document.querySelector('[data-pane="ins"]'); for (const k of ['solBox', 'numBox']) { const nb = $(k); if (nb && park && nb.parentNode !== park) park.appendChild(nb); } }
   host.innerHTML = '';
   { const x = USUB.LIST.find(y => y.id === subject); $('subjLbl').textContent = x ? L(x.short || x.ar, x.en) : subjName(subject); }   // the short name on the switch (the top row must not overflow)
   { const x = USUB.LIST.find(y => y.id === subject); const ic = $('subjBtn').querySelector('svg'); if (x && ic) ic.outerHTML = subjSvg(x, 14); }
@@ -1259,6 +1259,16 @@ function buildRoleList() {
   if (subject === 'general' && $('numBox')) {
     const { d } = groupCard('obj', 'nums', L('أرقام الصفحات', 'Page numbers'), '1F71DE');
     d.appendChild($('numBox')); host.appendChild(d);
+  }
+  // SG 4.4 p.154–166 «بدون إجابة» (Zaher 2026-12-21 22:40: «أي شيء طلبت حذفه وهو موجود في ملف اليوم أضفه»): hide /
+  // show the solutions, the solution space (no lines / writing lines / whole lines) and the marks, on every subject
+  // page and «الاختبارات», before «تدرب وتفوق»
+  if (subject !== 'general' && $('solBox')) {
+    const { d } = groupCard('obj', 'noans', L('بدون إجابة', 'Without answers'), '808080');
+    d.querySelector('.gt').title = L('المذكرات بدون إجابة / Without Answers · ص154–166 (والمسائل ص119)', 'Without answers · p.154–166 (problems p.119)');
+    d.appendChild($('solBox'));
+    const last = [...host.children].pop();
+    if (last && subject !== 'exams') host.insertBefore(d, last); else host.appendChild(d);
   }
   selPaint();
 }
@@ -1325,7 +1335,7 @@ const MERGED = [
     { id: 'tableMain', ar: 'رأس وعمود رئيسي', en: 'Header + main column', col: 'DAE0E9', role: 'tableMain', tpl: 'tableMain' },
     { id: 'tableTop', ar: 'رأس علوي', en: 'Top header', col: 'A5AFBF', role: 'tableTop', tpl: 'tableTop' },
     { id: 'tablePlain', ar: 'جدول بلا رأس', en: 'No header', col: 'F1F1F1', role: 'tablePlain', tpl: 'tablePlain' },
-    { s: 'tUnused' }, { s: 'tWidth' }, { s: 'tRowH' }] },                                                    // p.77, p.80
+    { s: 'tUnused' }, { s: 'tWidth' }, { s: 'tRowH' }, { s: 'tQuestion' }] },                                                    // p.77, p.80
   // p.83–94 Design Guidelines by Document Type: the exams
   // «الاختبارات» page (Zaher 2026-12-21): p.83–94 Design Guidelines by Document Type, a card per kind of file
   { g: 'اختبارات', ge: 'Exams', title: ['القصيرة والنهائية', 'Short & final exams'], full: ['تصميم الاختبارات القصيرة والنهائية · ص85–86', 'Short and final exams · p.85–86'], only: ['exams'], items: [{ s: 'dModel' }, { s: 'dQuestion' }] },
@@ -1345,7 +1355,9 @@ const MERGED = [
   // p.147–152 QR Guide
   { g: 'QR', ge: 'QR', title: ['QR', 'QR'], full: ['تعليمات الكيو آر / QR Guide · ص147–152', 'QR Guide · p.147–152'], items: [
     { id: 'qrPic', ar: 'صورة QR', en: 'QR picture', col: '1F71DE', tpl: 'qrPic' },
-    { id: 'qrlink', ar: 'QR برابط', en: 'Linked QR', col: '1F71DE' }] },
+    { id: 'qrlink', ar: 'QR برابط', en: 'Linked QR', col: '1F71DE' },
+    // p.147–152 «When Question goes with QR» (back by Zaher's 22:40 rule: it is in the guide)
+    { id: 'qqr', ar: 'سؤال مع QR', en: 'Question + QR', col: 'FF0000', tpl: 'qqr' }] },
   // p.62–64 تدرب و تفوق: always the last card (Zaher 2026-12-21: «دائمًا أسفل القائمة»), outside the guide's order
   { g: 'نهاية الدرس', ge: 'Practice', title: ['تدرب وتفوق', 'Practice'], full: ['تدرب و تفوق · ص62–64', 'Practice & excel · p.62–64'], items: [
     { id: 'practice', ar: 'تدرب وتفوق', en: 'Practice & excel', col: 'EBE6FE', tpl: 'practice' }] }

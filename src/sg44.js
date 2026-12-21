@@ -44,7 +44,7 @@ const SG = (() => {
       icon: { w: 22.8 * PT, h: 20.9 * PT, dx: 29.8 * PT, dy: -12.8 * PT },   // right of the word, from the box's centre
       padRows: 1                                  // one empty row above and below the content
     },
-    // p.56–60 and p.148 «تدرب وتفوق»
+    // p.62–64 and p.148 «تدرب وتفوق»
     practice: {
       h: 864108, hTop: 1160182,                   // the box; at the top of a page it reaches the page edge
       sep: { h: 80367, patt: 'wdUpDiag' },        // the striped line under it, only at the top of a page

@@ -1177,8 +1177,8 @@ function buildRoleList() {
 // The subject's own exceptions (p.96–137) are one card in its place in the guide (exceptions: true).
 const SCI = ['math', 'physics', 'chemistry', 'science'];
 const MERGED = [
-  // p.21–32 Basic Text & Spacing
-  { g: 'نصوص', ge: 'Text', title: ['النص', 'Text'], full: ['Basic Text & Spacing · ص21–32', 'Basic Text & Spacing · p.21–32'], items: [
+  // p.22–32 Basic Text & Spacing
+  { g: 'نصوص', ge: 'Text', title: ['النص', 'Text'], full: ['Basic Text & Spacing · ص22–32', 'Basic Text & Spacing · p.22–32'], items: [
     { id: 'lesson', ar: 'عنوان الدرس', en: 'Lesson title', col: '1F71DE', role: 'lesson', tpl: 'header' },
     { id: 'topic', ar: 'عنوان موضوع', en: 'Topic heading', col: '000000', role: 'topic', tpl: 'topic' },
     { id: 'body', ar: 'فقرة شرح', en: 'Paragraph', col: 'FFFFFF', role: 'body', tpl: 'body' },
@@ -1187,8 +1187,8 @@ const MERGED = [
     { id: 'pill', ar: 'كبسولة تعريف', en: 'Term pill', col: '1F71DE', tpl: 'pill' },
     { s: 'iQuran' }, { s: 'iMarks' }, { s: 'iBrackets', only: ['islamic', 'arabic'] }, { s: 'iHonor', only: ['islamic', 'arabic'] },                                   // p.25–26: every booklet with a verse or a hadith
     { s: 'aRuqaa', only: ['arabic'] }, { s: 'aNaskh', only: ['arabic'] }] },   // p.27: Arabic, intermediate
-  // p.33–48 Questions and Formulas
-  { g: 'أسئلة', ge: 'Questions', title: ['الأسئلة', 'Questions'], full: ['Questions and Formulas · ص33–48', 'Questions and Formulas · p.33–48'], rows: [
+  // p.33–45 Question & Answer (in Basic Text & Spacing), p.47–48 Questions and Formulas
+  { g: 'أسئلة', ge: 'Questions', title: ['الأسئلة', 'Questions'], full: ['Question & Answer · ص33–45 · Questions and Formulas · ص47–48', 'Question & Answer · p.33–45 · Questions and Formulas · p.47–48'], rows: [
     { label: 'مقالي', le: 'Essay', items: [
       { id: 'qhead', ar: 'عنوان الأسئلة', en: 'Questions heading', col: 'FF0000', role: 'qhead', tpl: 'qhead' },
       { id: 'question', ar: 'سؤال', en: 'Question', col: 'FF0000', role: 'question', tpl: 'question' },
@@ -1198,37 +1198,37 @@ const MERGED = [
       { s: 'qBlank' }] },                                                                           // p.37–38
     // p.33–36: multiple choice with the O bullet (the objective tables «ظلل…» are in the Math exceptions)
     { label: 'موضوعي', le: 'Objective', items: USUB.GENERAL.map(x => ({ s: x.id })) }] },
-  // p.49–54 Arabic poetry
-  { g: 'شعر', ge: 'Poetry', title: ['الشعر', 'Poetry'], full: ['تنسيق أبيات الشعر العربي · ص49–54', 'Arabic poetry · p.49–54'], only: ['arabic'], items: [{ s: 'aVerse' }] },
+  // p.50 Arabic poetry
+  { g: 'شعر', ge: 'Poetry', title: ['الشعر', 'Poetry'], full: ['تنسيق أبيات الشعر العربي · ص50', 'Arabic poetry · p.50'], only: ['arabic'], items: [{ s: 'aVerse' }] },
   // p.52–54 Images
   { g: 'صور', ge: 'Images', title: ['الصور', 'Images'], full: ['الصور · ص52–54', 'Images · p.52–54'], items: USUB.PICS.map(x => ({ s: x.id })) },
-  // p.61–64 Sections & Backgrounds
-  { g: 'إطارات', ge: 'Frames', title: ['الإطارات', 'Frames'], full: ['Sections & Backgrounds · ص61–64', 'Sections & Backgrounds · p.61–64'], items: [
+  // p.56–60 Sections & Backgrounds
+  { g: 'إطارات', ge: 'Frames', title: ['الإطارات', 'Frames'], full: ['Sections & Backgrounds · ص56–60', 'Sections & Backgrounds · p.56–60'], items: [
     { id: 'note', ar: 'ملاحظة', en: 'Note', role: 'note', tpl: 'note' },
     { id: 'quote', ar: 'نص مقتطف', en: 'Quote', role: 'quote', tpl: 'quote' },
     { id: 'def', ar: 'تعريف', en: 'Definition', role: 'def', tpl: 'def' },
     { id: 'formula', ar: 'قوانين', en: 'Formulas', role: 'formula', tpl: 'formula' },
     { id: 'activity', ar: 'نشاط', en: 'Activity', role: 'activity', tpl: 'activity' },
     { id: 'mars', ar: 'من المريخ', en: 'From Mars', role: 'mars', tpl: 'mars' }] },
-  // p.65–70 تدرب و تفوق
-  { g: 'نهاية الدرس', ge: 'Practice', title: ['تدرب وتفوق', 'Practice'], full: ['تدرب و تفوق · ص65–70', 'Practice & excel · p.65–70'], items: [
+  // p.62–64 تدرب و تفوق
+  { g: 'نهاية الدرس', ge: 'Practice', title: ['تدرب وتفوق', 'Practice'], full: ['تدرب و تفوق · ص62–64', 'Practice & excel · p.62–64'], items: [
     { id: 'practice', ar: 'تدرب وتفوق', en: 'Practice & excel', col: 'EBE6FE', tpl: 'practice' }] },
-  // p.71–80 Math & Arabic Symbols: the math grids (blue 0.5pt line between the columns) and the graph grid
-  { g: 'رموز', ge: 'Symbols', title: ['الرموز', 'Symbols'], full: ['Math & Arabic Symbols · ص71–80', 'Math & Arabic Symbols · p.71–80'], only: SCI, items: [
+  // p.66–70 Math & Arabic Symbols: the math grids (blue 0.5pt line between the columns) and the graph grid
+  { g: 'رموز', ge: 'Symbols', title: ['الرموز', 'Symbols'], full: ['Math & Arabic Symbols · ص66–70', 'Math & Arabic Symbols · p.66–70'], only: SCI, items: [
     { id: 'cols2', ar: 'عمودان بفاصل', en: 'Two columns', col: '4472C4', tpl: 'cols2', only: ['math'] },
     { id: 'grid', ar: 'شبكة بيانية', en: 'Graph grid', col: 'D3D8E0', tpl: 'grid' }] },
-  // p.81–90 Tables
-  { g: 'جداول', ge: 'Tables', title: ['الجداول', 'Tables'], full: ['Tables · ص81–90', 'Tables · p.81–90'], items: [
+  // p.72–80 Tables
+  { g: 'جداول', ge: 'Tables', title: ['الجداول', 'Tables'], full: ['Tables · ص72–80', 'Tables · p.72–80'], items: [
     { id: 'table', ar: 'جدول برأس', en: 'Table with header', col: 'CAD0D8', role: 'table', tpl: 'table' },
     { id: 'tableMain', ar: 'رأس وعمود رئيسي', en: 'Header + main column', col: 'DAE0E9', role: 'tableMain', tpl: 'tableMain' },
     { id: 'tablePlain', ar: 'جدول بلا رأس', en: 'No header', col: 'F1F1F1', role: 'tablePlain' }] },
-  // p.96–137 Subjects Exceptions: the subject's own card
+  // p.98–139 Subjects Exceptions: the subject's own card
   { exceptions: true },
-  // p.140–143 Cancelled Content
-  { g: 'معلق', ge: 'Cancelled', title: ['المعلّق', 'Cancelled'], full: ['Cancelled Content · ص140–143', 'Cancelled Content · p.140–143'], items: [
+  // p.141–143 Cancelled Content
+  { g: 'معلق', ge: 'Cancelled', title: ['المعلّق', 'Cancelled'], full: ['Cancelled Content · ص141–143', 'Cancelled Content · p.141–143'], items: [
     { id: 'cancelled', ar: 'معلّق', en: 'Suspended', role: 'cancelled', tpl: 'cancelled' }] },
-  // p.146–152 QR Guide
-  { g: 'QR', ge: 'QR', title: ['QR', 'QR'], full: ['تعليمات الكيو آر / QR Guide · ص146–152', 'QR Guide · p.146–152'], items: [
+  // p.147–152 QR Guide
+  { g: 'QR', ge: 'QR', title: ['QR', 'QR'], full: ['تعليمات الكيو آر / QR Guide · ص147–152', 'QR Guide · p.147–152'], items: [
     { id: 'qrPic', ar: 'صورة QR', en: 'QR picture', col: '1F71DE', tpl: 'qrPic' },
     { id: 'qrlink', ar: 'QR برابط', en: 'Linked QR', col: '1F71DE' }] }
 ];

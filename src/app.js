@@ -1172,7 +1172,9 @@ function setMcqDir(v, store) {
   if (store) keepOpt('urMcqDir', v);
 }
 function buildRoleList() {
-  const host = $('roles'); host.innerHTML = '';
+  const host = $('roles');
+  { const nb = $('numBox'), park = document.querySelector('[data-pane="ins"]'); if (nb && park && nb.parentNode !== park) park.appendChild(nb); }
+  host.innerHTML = '';
   { const x = USUB.LIST.find(y => y.id === subject); $('subjLbl').textContent = x ? L(x.short || x.ar, x.en) : subjName(subject); }   // the short name on the switch (the top row must not overflow)
   { const x = USUB.LIST.find(y => y.id === subject); const ic = $('subjBtn').querySelector('svg'); if (x && ic) ic.outerHTML = subjSvg(x, 14); }
   // «عام» shows only its own cards (the general pages of the booklet), the subjects never show them
@@ -1225,6 +1227,11 @@ function buildRoleList() {
       }
     }
     d.appendChild(grid); host.appendChild(d);
+  }
+  // Zaher 2026-12-21: the page numbers are a card of the «عام» page (the «أدوات» tab is gone)
+  if (subject === 'general' && $('numBox')) {
+    const { d } = groupCard('obj', 'nums', L('أرقام الصفحات', 'Page numbers'), '1F71DE');
+    d.appendChild($('numBox')); host.appendChild(d);
   }
   selPaint();
 }
@@ -3166,7 +3173,7 @@ function setTab(t) {
 }
 $('tabs').addEventListener('click', e => { const b = e.target.closest('button[data-tab]'); if (b) setTab(b.dataset.tab); });
 $('wtabs').addEventListener('click', e => { const b = e.target.closest('button[data-tab]'); if (b) setTab(b.dataset.tab); });
-setTab((t => t === 'conv' || t === 'spc' ? 'obj' : t === 'set' ? 'ins' : t)(load('ur-tab', 'obj')));  // the old تحويل and تنسيق المسافات tabs are now inside تنسيق; الحلول is inside أدوات
+setTab((t => t === 'conv' || t === 'spc' || t === 'set' || t === 'ins' ? 'obj' : t)(load('ur-tab', 'obj')));   // «أدوات» removed (Zaher 2026-12-21): PowerPoint opens «تنسيق وإدراج»  // the old تحويل and تنسيق المسافات tabs are now inside تنسيق; الحلول is inside أدوات
 // language
 function applyLang() {
   document.documentElement.lang = lang; document.documentElement.dir = lang === 'en' ? 'ltr' : 'rtl';

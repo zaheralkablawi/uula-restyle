@@ -1522,7 +1522,7 @@ function tableFit(pkg, o) {
     }
     // the rows: their heights, the cells' top and bottom margins 0 and single spacing (p.75, p.78: else PowerPoint
     // refuses 0.71 cm and the text is not in the middle)
-    const which = o.rows == null ? new Set() : cellRows[idOf(t)] && typeof o.rows === 'number' ? cellRows[idOf(t)] : new Set(rows.map((r, k) => k));
+    const which = o.rows == null ? new Set() : cellRows[idOf(t)] && (typeof o.rows === 'number' || o.cells) ? cellRows[idOf(t)] : new Set(rows.map((r, k) => k));
     for (const k of which) for (const tc of kids(rows[k], 'tc', 'a')) {
       let pr = kid(tc, 'tcPr', 'a'); if (!pr) { pr = mk(doc, 'a', 'tcPr'); tc.appendChild(pr); }
       pr.setAttribute('marT', '0'); pr.setAttribute('marB', '0');
@@ -1534,7 +1534,9 @@ function tableFit(pkg, o) {
       }
     }
     rowsN += which.size;
-    const hs = o.rows === 'auto' ? tableRowsH(rows, grid.map(c => +c.getAttribute('w') || 0)) : oldRh0.slice();
+    // «تلقائي» (Zaher 2026-12-21 22:32): each row of the chosen ones by its own lines (p.73); the others keep theirs
+    const autoH = o.rows === 'auto' ? tableRowsH(rows, grid.map(c => +c.getAttribute('w') || 0)) : null;
+    const hs = oldRh0.map((h, k) => autoH && which.has(k) ? autoH[k] : h);
     if (typeof o.rows === 'number') for (const k of which) hs[k] = Math.round(SG.table.rowH[o.rows]);
     for (const b of inside) { const need = Math.ceil((b.g.h + G) / G) * G; if (hs[b.cell.r] < need) hs[b.cell.r] = need; }
     rows.forEach((tr, k) => tr.setAttribute('h', String(hs[k])));
@@ -4792,10 +4794,10 @@ const USUB = (() => {
     tip: ['● خلايا أو مؤشر في خلية ← صفوفها بارتفاع ' + v + ' سم (' + ['سطر', 'سطران', 'ثلاثة أسطر'][k] + ') · ● جدول ← كل صفوفه · ص73', '● cells or a caret in a cell → their rows ' + v + ' cm (' + (k + 1) + ' line' + (k ? 's' : '') + ') · ● a table → all its rows · p.73'] }));
   // Zaher 2026-12-21: «زرين فقط، واحد أفقي وواحد رأسي… على الخلية إذا كنت محدد خلية، أو على الجدول كاملًا»
   // (replace «جدول بجانب صورة», «ضبط المقاسات» and the three row buttons; their code is kept)
-  const ROW_MENU = [{ ar: '0.71 سم · سطر', en: '0.71 cm · 1 line', v: 0 }, { ar: '1.20 سم · سطران', en: '1.20 cm · 2 lines', v: 1 }, { ar: '1.65 سم · ثلاثة أسطر', en: '1.65 cm · 3 lines', v: 2 }];
+  const ROW_MENU = [{ ar: '0.71 سم · سطر', en: '0.71 cm · 1 line', v: 0 }, { ar: '1.20 سم · سطران', en: '1.20 cm · 2 lines', v: 1 }, { ar: '1.65 سم · ثلاثة أسطر', en: '1.65 cm · 3 lines', v: 2 }, { ar: 'تلقائي · كل صف حسب أسطره', en: 'Auto · each row by its lines', v: 'auto' }];
   const WIDTH_MENU = [{ ar: '16.51 سم · كامل العرض', en: '16.51 cm · full width', v: 'full' }, { ar: '14.75 سم · بجانب QR', en: '14.75 cm · beside a QR', v: 'qr' }, { ar: 'حتى الصورة · الصورة على الهامش', en: 'Up to the picture · picture on the margin', v: 'pic' }];
   const TROWH = { id: 'tRowH', ar: 'ارتفاع الصف', en: 'Row height', sign: '↕', menu: ROW_MENU,
-    tip: ['● خلية ← صفها · ● جدول ← كل صفوفه: 0.71 / 1.20 / 1.65 سم · ص73', '● a cell → its row · ● a table → all its rows: 0.71 / 1.20 / 1.65 cm · p.73'] };
+    tip: ['● خلية ← صفها · ● جدول ← كل صفوفه: 0.71 / 1.20 / 1.65 سم / تلقائي حسب الأسطر · ص73', '● a cell → its row · ● a table → all its rows: 0.71 / 1.20 / 1.65 cm / auto by lines · p.73'] };
   const TWIDTH = { id: 'tWidth', ar: 'عرض الجدول', en: 'Table width', sign: '↔', menu: WIDTH_MENU,
     tip: ['● جدول أو خلية فيه: 16.51 / 14.75 بجانب QR / حتى الصورة (● الجدول والصورة) · ص73–76', '● a table or a cell of it: 16.51 / 14.75 by a QR / up to the picture (● table + picture) · p.73–76'] };
   const UNUSED = { id: 'tUnused', ar: 'خلايا غير مستخدمة', en: 'Unused cells', sign: '▨', table: 'unused',
@@ -9615,6 +9617,7 @@ async function subjPress(id, btn, force) {
     rsay(it.ksaAnswers ? (r.empty ? L('أُضيف جدول أجوبة فارغ: اكتب الحروف واسم الوحدة والدرس', 'An empty answers table was added: type the letters and the names') : L('أُضيف جدول الأجوبة، وفيه ' + r.count + ' من الإجابات', 'Answers table added: ' + r.count + ' answers')) + (r.over ? L('، وتجاوز أسفل الصفحة.', ', and it goes past the bottom.') : '.')
       : it.tableQ ? (r.many ? L('سؤال بـ' + r.tables + ' جداول: نصه أحمر عريض بلا Q، وسطر بين الجداول.', 'A question with ' + r.tables + ' tables: red bold text, no Q, one row apart.') : L('سؤال بجدول واحد: رمز Q، ونصه ليس أحمر عريضًا.', 'A question with one table: the Q symbol, not red bold.'))
       : it.tableSizes ? (r.all ? L('ضُبطت مقاسات كل جداول الشريحة (' + r.count + ') على الدليل.', 'All the tables of the slide (' + r.count + ') now have the guide sizes.') : L('ضُبطت مقاسات الجدول على الدليل: العرض وارتفاع الصفوف.', 'The table has the guide sizes: width and row heights.'))
+      : it.rowH === 'auto' ? L('صار ارتفاع ' + r.count + ' من الصفوف حسب أسطرها (0.71 / 1.20 / 1.65).', r.count + ' rows now fit their lines (0.71 / 1.20 / 1.65).')
       : it.rowH != null ? L('صار ارتفاع ' + r.count + ' من الصفوف ' + ['0.71', '1.20', '1.65'][it.rowH] + ' سم.', r.count + ' rows are now ' + ['0.71', '1.20', '1.65'][it.rowH] + ' cm high.')
       : it.tWidth ? L('صار عرض ' + (r.count > 1 ? r.count + ' جداول ' : 'الجدول ') + (it.tWidth === 'full' ? '16.51 سم' : it.tWidth === 'qr' ? '14.75 سم بجانب QR' : 'حتى الصورة، والصورة على الهامش') + '.', 'The table' + (r.count > 1 ? 's are' : ' is') + ' now ' + (it.tWidth === 'full' ? '16.51 cm' : it.tWidth === 'qr' ? '14.75 cm beside the QR' : 'up to the picture, the picture on the margin') + '.')
       : it.tableBeside ? L('وُضع الجدول بجانب الصورة، ويملأ المكان حتى الصورة.', 'The table is beside the picture, filling the room up to it.')

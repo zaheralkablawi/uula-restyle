@@ -2632,21 +2632,63 @@ async function solSpaceSlide(id, only) {
     return { status: 'ok', gaps: grow.filter(Boolean).length, last: last === blocks[0] ? 0 : 1 };
   });
 }
+// Zaher 2026-12-21 22:23: the room grows only where he wants it: he selects the solution of a problem and presses; what
+// is under it moves down (the first press makes the gap under the selection 5 rows of the guide, SG 4.4 p.126, then each
+// press one row more). Only the selection's column moves (a two-column page), and what is under what moved, so
+// nothing overlaps. «تدرب وتفوق», the footer and the column lines stay; no room above them → a red message.
+async function solSpaceSel(id, selIds) {
+  const { W, H } = await getSize();
+  return run(async ctx => {
+    const sh = ctx.presentation.slides.getItem(id).shapes;
+    sh.load('items/id,items/name,items/type,items/left,items/top,items/width,items/height'); await ctx.sync();
+    const prac = await practiceKeys(ctx, sh.items, W), pracS = new Set([...prac].map(k => sh.items[k]));
+    const G = SG.spacing.row / PT, Y0 = 22.58, BASE = SG.spacing.mathQuestions[0];
+    const endRow = y => Y0 + Math.max(0, Math.ceil((y - Y0 - 0.3) / G - SG.spacing.overflowRow)) * G;
+    const fixed = s => pracS.has(s) || /^UULA (Footer|Watermark)|^CustomPageNumber_/.test(s.name || '') || s.top >= H - 54 || s.left + s.width <= 0 || s.left >= W || (s.width > W * 0.85 && s.height > H * 0.6)
+      || (s.width < 3 && s.height > H * 0.4) || /^UULA Column Divider/.test(s.name || '');
+    const sel = sh.items.filter(s => selIds.includes(s.id));
+    if (!sel.length) return { status: 'nosel' };
+    const bottom = Math.max(...sel.map(s => s.top + s.height));
+    const x0 = Math.min(...sel.map(s => s.left)), x1 = Math.max(...sel.map(s => s.left + s.width));
+    const across = (s, l, r) => s.left < r - 1 && s.left + s.width > l + 1;
+    const rest = sh.items.filter(s => !fixed(s) && !selIds.includes(s.id));
+    // under the selection in its column, then under anything that moves (cascade)
+    const moving = new Set(rest.filter(s => s.top >= bottom - 0.5 && across(s, x0, x1)));
+    if (!moving.size) return { status: 'none' };
+    for (let grew = true; grew;) {
+      grew = false;
+      for (const s of rest) if (!moving.has(s) && [...moving].some(m => s.top >= m.top + m.height - 0.5 && across(s, m.left, m.left + m.width))) { moving.add(s); grew = true; }
+    }
+    const next = Math.min(...rest.filter(s => s.top >= bottom - 0.5 && across(s, x0, x1)).map(s => s.top));
+    const end = endRow(bottom), was = Math.round((next - end) / G), want = was < BASE ? BASE : was + 1;
+    const dy = end + want * G - next;
+    if (dy <= 0.1) return { status: 'none' };
+    const pracTop = pracS.size ? Math.min(...[...pracS].map(s => s.top)) : Infinity;
+    const floorY = pracTop > bottom ? Math.min(H - 54, pracTop - G) : H - 54;
+    // the floor (Zaher 22:24: «الحد السفلي للشريحة»): a press that would pass it moves only by the whole rows left
+    const left = floorY - Math.max(...[...moving].map(s => s.top + s.height));
+    let d = dy, cut = false;
+    if (d > left) { d = Math.floor(left / G + 0.01) * G; cut = true; }
+    if (d <= 0.1) return { status: 'big' };
+    moving.forEach(s => { s.top = s.top + d; });
+    await ctx.sync();
+    return { status: 'ok', rows: Math.round((next + d - end) / G), cut };
+  });
+}
 async function solSpaceRun() {
   if (busy || !supported) return;
+  const only = await run(async ctx => { const ss = ctx.presentation.getSelectedShapes(); ss.load('items/id'); await ctx.sync(); return ss.items.map(x => x.id); }).catch(() => []);
+  if (!only.length) { toast(L('حدّد حل المسألة أولًا', 'Select the solution of the problem first') + ' !'); return; }
   busy = true; lock(); res.innerHTML = '';
-  await snapOp(await targetIds().catch(() => []));
   try {
-    const ids = await targetIds();
-    if (!ids.length) { say(L('حدّد شريحة أولًا.', 'Select a slide first.')); return; }
-    const only = await run(async ctx => { const ss = ctx.presentation.getSelectedShapes(); ss.load('items/id'); await ctx.sync(); return ss.items.map(x => x.id); }).catch(() => []);
-    const st = [];
-    for (let k = 0; k < ids.length; k++) { prog(k / ids.length); try { st.push(await solSpaceSlide(ids[k], only.length ? only : null)); } catch (e) { line('err', '✗ ' + esc(errText(e))); } }
-    prog(null);
-    if (st.some(r => r.status === 'ok')) say(L('تمت زيادة المساحة بين المسائل (السؤال مع حله كتلة واحدة).', 'More room between the problems (each question stays with its solution).'));
-    else if (st.some(r => r.status === 'big')) toast(L('لا مكان في الشريحة لمسافة أكبر', 'No room left on the slide for a bigger gap') + ' !');
-    else toast(L('لا توجد مسألتان في الشريحة لزيادة المسافة بينهما', 'There are not two questions on the slide to space apart') + ' !');
-  } catch (e) { prog(null); say(L('حدث خطأ: ', 'Error: ') + errText(e)); }
+    const id = await currentId();
+    if (!id) { say(L('حدّد شريحة أولًا.', 'Select a slide first.')); return; }
+    await snapOp([id]);
+    const r = await solSpaceSel(id, only);
+    if (r.status === 'ok') say(L('نزل ما تحت المحدد: صارت المسافة ' + r.rows + ' أسطر من الدليل' + (r.cut ? '، ووصل المحتوى إلى أسفل الصفحة.' : '.'), 'What is under the selection moved down: the gap is now ' + r.rows + ' guide rows' + (r.cut ? ', and the content reached the bottom of the page.' : '.')));
+    else if (r.status === 'big') toast(L('لا مكان في الشريحة لمسافة أكبر', 'No room left on the slide for a bigger gap') + ' !');
+    else toast(L('لا يوجد شيء تحت المحدد لإنزاله', 'Nothing under the selection to move down') + ' !');
+  } catch (e) { say(L('حدث خطأ: ', 'Error: ') + errText(e)); }
   finally { busy = false; lock(); }
 }
 $('spM').addEventListener('click', solSpaceRun);

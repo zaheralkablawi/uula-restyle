@@ -25,7 +25,9 @@ const USUB = (() => {
     { id: 'science', ico: '<path d="M3 13C3 7 7 3 13.5 2.5 13.5 9 10 13 4.5 13zM3 13l6-6"/>', pages: '131–135', ar: 'العلوم', en: 'Science', col: '2AB672' },
     { id: 'arabic', ico: '<text x="8" y="12.2" text-anchor="middle" font-size="12" font-weight="700" fill="currentColor" stroke="none" font-family="Arial">ض</text>', pages: '98–103', ar: 'اللغة العربية', short: 'العربي', en: 'Arabic', col: 'C45A11' },
     { id: 'islamic', ico: '<path d="M10.5 2.3A6 6 0 1013.7 11 5 5 0 0110.5 2.3z"/><path d="M12.3 4.2l.5 1.2 1.3.1-1 .8.3 1.3-1.1-.7-1.1.7.3-1.3-1-.8 1.3-.1z" fill="currentColor" stroke-width=".6"/>', pages: '108–112', ar: 'التربية الإسلامية', short: 'الإسلامية', en: 'Islamic', col: '2AB672' },
-    { id: 'english', ico: '<text x="8" y="12" text-anchor="middle" font-size="10" font-weight="700" fill="currentColor" stroke="none" font-family="Arial">Aa</text>', pages: '105–106', ar: 'اللغة الإنجليزية', short: 'الإنجليزي', en: 'English', col: 'FF0000' },
+    { id: 'english', ico: '<text x="8" y="12" text-anchor="middle" font-size="10" font-weight="700" fill="currentColor" stroke="none" font-family="Arial">Aa</text>', pages: '105–106', ar: 'اللغة الإنجليزية', short: 'الإنجليزي', en: 'English', col: 'FF0000', ltr: true },
+    // p.62, p.151–152: French booklets are laid out from the left as English (QR on the right margin, «Pratiquer & Exceller»)
+    { id: 'french', ico: '<text x="8" y="12" text-anchor="middle" font-size="10" font-weight="700" fill="currentColor" stroke="none" font-family="Arial">Fr</text>', pages: '62, 151–152', ar: 'اللغة الفرنسية', short: 'الفرنسي', en: 'French', col: '1F4E9E', ltr: true },
     // p.26: verses and hadiths come above all in Islamic, Quran, Arabic and Social studies booklets; the guide has no
     // other rule of their own (no exceptions pages), so their pages are the shared tools + the verse and hadith tools
     { id: 'quran', ico: '<path d="M8 4.5C6.3 3.3 4 3 2 3.6v7c2-.6 4.3-.3 6 .9 1.7-1.2 4-1.5 6-.9v-7c-2-.6-4.3-.3-6 .9zM8 4.5v7M4 15l8-4M12 15l-8-4"/>', pages: '26', ar: 'القرآن الكريم', short: 'القرآن', en: 'Quran', col: '2AB672' },
@@ -59,6 +61,8 @@ const USUB = (() => {
         { id: 'tfTable', ref: 'tfTable' }, { id: 'mcqTable', ref: 'mcqTable' }, { id: 'solTable', ref: 'solTable' }] }
     ] },
     physics: [
+      // p.117: under the laws, a table of the variables: symbol, name, SI unit
+      { id: 'pVars', ar: 'جدول المتغيرات', en: 'Variables table', sign: '▦', sec: 'tables', tpl: 'varsTable', tip: ['○ ＋ جدول تحت القوانين: الرمز، الاسم، الوحدة الدولية · ص117', '○ ＋ a table under the laws: symbol, name, SI unit · p.117'] },
       { id: 'pGivens', ar: 'المعطيات', en: 'Givens', sign: 'م', op: S.physics.givens, tip: ['● ← أخضر · ص117', '● → green · p.117'] },
       { id: 'pLaw', ar: 'القانون', en: 'Law', sign: 'ق', op: S.physics.law, tip: ['● ← بنفسجي · ص117', '● → purple · p.117'] },
       { id: 'pSubst', ar: 'التعويض', en: 'Substitution', sign: 'ت', op: S.physics.subst, tip: ['● التعويض والناتج ← أزرق (حل) · ص117', '● substitution and result → blue (solution) · p.117'] },
@@ -81,8 +85,7 @@ const USUB = (() => {
       { id: 'aHarakat', ar: 'نص مشكول', en: 'Diacritics', sign: 'َ', sec: 'text', op: S.arabic.harakat, tip: ['● نص مشكول في الخانة الخضراء أو الإجابة ← تباعد 1.5 (السؤال يبقى 1) · ص98', '● text with diacritics in the green box or answer → spacing 1.5 (questions stay 1) · p.98'] }
     ],
     islamic: [
-      { id: 'iAnswer', ar: 'إجابة أساسية', en: 'Main answer', sign: 'ج', op: S.islamic.mainAnswer, pin: 'answer', tip: ['● ← أزرق عريض (حل) · ص108', '● → blue bold (solution) · p.108'] },
-      { id: 'iEvidence', ar: 'شرح ودليل', en: 'Evidence', sign: 'د', op: S.islamic.evidence, pin: 'answer', tip: ['● ← أسود مائل من بداية نص الإجابة، يُحذف معها (ويبقى في صح وخطأ والاختياري) · ص108–110', '● → black italic from the answer text\'s start, removed with it (kept in true/false and choice) · p.108–110'] },
+      // p.42, p.108: «إجابة أساسية» and «شرح ودليل» are in the questions card of every subject (ANSWERS)
     ],
     // p.138–139: the multiple choice of each lesson numbered from 1, letters أ ب ج د in circles; the answers at the end
     ksa: { rows: [
@@ -96,7 +99,7 @@ const USUB = (() => {
     ] },
     english: [
       { id: 'eQuestion', ar: 'ترجمة سؤال', en: 'Question translation', sign: 'س', op: S.english.trQuestion, tip: ['● ← أسود من اليمين (ترجمة عنوان: «عنوان الأسئلة») · ص105', '● → black, right-aligned (a heading: «Questions heading») · p.105'] },
-      { id: 'eAnswer', ar: 'ترجمة إجابة', en: 'Answer translation', sign: 'ج', op: S.english.trAnswer, pin: 'answer', tip: ['● ← أزرق مائل من اليمين (حل) · ص105', '● → blue italic, right-aligned (solution) · p.105'] },
+      { id: 'eAnswer', ar: 'ترجمة إجابة', en: 'Answer translation', sign: 'ج', op: S.english.trAnswer, pin: 'answer', tip: ['● ← أزرق مائل من اليمين · ص105', '● → blue italic, right-aligned · p.105'] },
       { id: 'eChoice', ar: 'ترجمة خيارات', en: 'Choice translation', sign: 'خ', op: S.english.trChoice, tip: ['● ← أسود مائل من اليمين، والخيار الصحيح أيضًا · ص105', '● → black italic, right-aligned, the correct one too · p.105'] },
       { id: 'eLine', ar: 'خط فاصل', en: 'Divider line', sign: '—', sec: 'text', line: S.english.writingLine, tip: ['● ← خط أزرق تحت المحدد بسطر · ○ ← تحت آخر عنصر · بين مخطط الأفكار والموضوع · ص106', '● → blue line a row under it · ○ → under the last object · between outline and essay · p.106'] }
     ]
@@ -118,7 +121,7 @@ const USUB = (() => {
 
   // any button by its id: the subject cards, the sections and the «موضوعي» row
   function item(id) {
-    const all = [].concat(SECTION, GENERAL, [BLANK, UNUSED, TQUESTION, TBESIDE, TSIZE, ...TROWS, WORDS], PICS, DOCS);
+    const all = [].concat(SECTION, GENERAL, [BLANK, ...ANSWERS, UNUSED, TQUESTION, TBESIDE, TSIZE, ...TROWS, TWIDTH, TROWH, WORDS], PICS, DOCS);
     for (const v of Object.values(ITEMS)) (Array.isArray(v) ? [v] : v.rows.map(r => r.items)).forEach(a => all.push(...a));
     return all.find(it => it.id === id) || null;
   }
@@ -406,6 +409,12 @@ const USUB = (() => {
           const t = kidsA(r, 't')[0]; if (!t) continue;
           const text = t.textContent;
           if (op.digits) { const v = op.digits === 'ar' ? toAr(text) : toEn(text); if (v !== text) { t.textContent = v; count++; } continue; }
+          if (op.checks && /[\u221A\u2713\u2714\u2717\u2718\u00D7\u2715]/.test(text)) {
+            // p.38: √ ✓ ✔ → the guide's ✓ (Wingdings U+F0FC), ✗ ✘ × ✕ → X; both bold blue, never underlined
+            const C = SG.answerLine.check, st = { color: SG.color.answer, b: true, u: 'none' };
+            splitRun(r, text.split(/([\u221A\u2713\u2714\u2717\u2718\u00D7\u2715])/).filter(x => x).map(x => /^[\u221A\u2713\u2714]$/.test(x) ? { text: C.char, style: Object.assign({ sym: C.font }, st) } : /^[\u2717\u2718\u00D7\u2715]$/.test(x) ? { text: 'X', style: st } : { text: x, style: null }));
+            count++; continue;
+          }
           if (op.blank && new RegExp('[' + SG.answerLine.wrongChecks + ']').test(text)) {
             // p.38: √ and ✓ become the guide's mark (Wingdings U+F0FC), not underlined
             const one = new RegExp('^[' + SG.answerLine.wrongChecks + ']$'), C = SG.answerLine.check;
@@ -780,18 +789,40 @@ const USUB = (() => {
 
   // the line under the answer (p.37–38, every subject): in the selected question, the blank (tabs or long spaces,
   // in brackets or after the sentence) is underlined; the answer box stays on top of it
+  // p.42 (every subject) and p.108 (Islamic): a main answer bold blue, its explanation or evidence black italic under
+  // it, from the start of the answer's text; p.38: ✓ and X only, never √, and no line under them
+  const ANSWERS = [
+    { id: 'iAnswer', ar: 'إجابة أساسية', en: 'Main answer', sign: 'ج', op: S.islamic.mainAnswer, pin: 'answer', tip: ['● ← الإجابة الأساسية أزرق عريض · ص42، ص108', '● → the main answer bold blue · p.42, p.108'] },
+    { id: 'iEvidence', ar: 'شرح ودليل', en: 'Evidence', sign: 'د', op: S.islamic.evidence, pin: 'answer', tip: ['● ← الشرح أو الدليل أسود مائل تحت الإجابة، من بداية نصها · ص42، ص108–110', '● → the explanation black italic under the answer, from its text\'s start · p.42, p.108–110'] },
+    { id: 'qMarks', ar: 'صح ✓ وخطأ X', en: 'Marks ✓ X', sign: '✓', op: { checks: true }, symbols: 'marks',
+      tip: ['● √ ✔ ✗ × ← رمز الدليل ✓ و X أزرق عريض · ○ أو مؤشر ← قائمة ✓ / X · ص38', '● √ ✔ ✗ × → the guide\'s ✓ and X, bold blue · ○ or a caret → the ✓ / X list · p.38'] }
+  ];
   const BLANK = { id: 'qBlank', ar: 'خط الإجابة', en: 'Answer line', sign: '_', op: { blank: true },
     tip: ['● السؤال ← خط تحت فراغ الإجابة (المسافات بين القوسين أو بعد الجملة) · ص37–38', '● the question → a line under the answer blank (in the brackets or after the sentence) · p.37–38'] };
 
   // ---------- pictures (p.52–54) ----------
   // 'border': the selected pictures get the 0.5 pt D9D9D9 border, none when inside a container (a filled box
   // around them); 'bottom': two or more selected pictures side by side are aligned on the lowest bottom edge
-  function pics(pkg, mode) {
+  function pics(pkg, mode, dims) {
     const doc = UR.parseXml(pkg.files.slide), A = NS.a;
     const all = topItems(doc).map(el => ({ el, c: core(el), n: cnvOf(core(el)), g: U.geomOf(el, pkg) })).filter(t => t.g && t.n);
     const sel = all.filter(t => / #ursel$/.test(t.n.getAttribute('name') || '') && t.c.localName === 'pic');
     if (!sel.length) throw new Error('nosel');
     let count = 0;
+    if (mode === 'ratio') {
+      // p.52: a picture never stretched: its height back to its own proportions (the crop counted), the width and
+      // the top kept
+      for (const t of sel) {
+        const blip = desc(t.c, 'a', 'blip')[0], id = blip && (blip.getAttributeNS(NS.r, 'embed') || blip.getAttribute('r:embed'));
+        const d = id && dims && dims[id]; if (!d) continue;
+        const sr = desc(t.c, 'a', 'srcRect')[0], v = k => sr ? (+sr.getAttribute(k) || 0) / 100000 : 0;
+        const pw = d.w * (1 - v('l') - v('r')), ph = d.h * (1 - v('t') - v('b')); if (!(pw > 0 && ph > 0)) continue;
+        const h = Math.round(t.g.w * ph / pw);
+        if (Math.abs(h - t.g.h) <= 2 * 12700 * 0.05) continue;
+        const ext = kid(U.xfrmOf(t.c), 'ext', 'a'); if (ext) { ext.setAttribute('cy', String(h)); count++; }
+      }
+      return { xml: UR.serialize(doc), count };
+    }
     if (mode === 'border') {
       const boxes = all.filter(t => t.c.localName === 'sp' && (sp => sp && kid(sp, 'solidFill', 'a'))(kid(t.c, 'spPr', 'p')));
       for (const t of sel) {
@@ -996,7 +1027,7 @@ const USUB = (() => {
     aWords: ['المفردة: معناها\tالمفردة: معناها', 'المفردة: معناها\tالمفردة: معناها'],
     dModel: ['نموذج 1'], dQuestion: ['السؤال الأول']
   };
-  const NO_SAMPLE = ['tBeside', 'tSize', 'tRow0', 'tRow1', 'tRow2', 'oPics', 'cSpace', 'mDigitsAr', 'mDigitsEn', 'oCorrect', 'iHonor'];
+  const NO_SAMPLE = ['qMarks', 'tBeside', 'tSize', 'tRow0', 'tRow1', 'tRow2', 'tWidth', 'tRowH', 'oPics', 'cSpace', 'mDigitsAr', 'mDigitsEn', 'oCorrect', 'iHonor'];
   function sample(it) {
     if (!it || NO_SAMPLE.includes(it.id)) return null;
     if (SAMPLE[it.id]) return SAMPLE[it.id];
@@ -1005,7 +1036,11 @@ const USUB = (() => {
   }
   // «رموز إسلامية» with nothing selected or a text cursor: a list of the AGA Arabesque symbols, the chosen one goes in
   // (p.26–28). pieces: { text, sym } runs
-  function symbols() {
+  function symbols(kind) {
+    if (kind === 'marks') {
+      const C = SG.answerLine.check, st = { color: SG.color.answer, b: true };
+      return [{ ar: 'صح ✓', en: 'Right ✓', pieces: [{ text: C.char, symFont: C.font, style: st }] }, { ar: 'خطأ X', en: 'Wrong X', pieces: [{ text: 'X', style: st }] }];
+    }
     const AG = SG.arabesque, H = AG.honorifics;
     return [
       { ar: 'صلى الله عليه وسلم ﷺ', en: 'Peace be upon him ﷺ', pieces: [{ text: H[0].ch, sym: true }] },
@@ -1064,7 +1099,7 @@ const USUB = (() => {
         else ref = split === 0 ? tpl : tpl.nextSibling;
       }
     }
-    for (const pc of pieces) para.insertBefore(mkRun(tpl, pc.text, pc.sym || pc.font), ref);
+    for (const pc of pieces) { const rn = mkRun(tpl, pc.text, pc.sym || pc.font); if (pc.symFont) setSym(rPrOf(rn), pc.symFont); if (pc.style) styleRPr(rPrOf(rn), pc.style); para.insertBefore(rn, ref); }
     return { xml: UR.serialize(doc), count: 1 };
   }
   // «رموز إسلامية» on a selected part of the text: only the phrases inside it become symbols
@@ -1240,11 +1275,21 @@ const USUB = (() => {
     tip: ['● جدول ← عرض 16.51 سم (14.75 بجانب QR، وحتى الصورة بجانبها) وصفوف 0.71/1.20/1.65 · ○ كل جداول الشريحة · ص73–75', '● a table → 16.51 cm wide (14.75 by a QR, up to a picture beside it), rows 0.71/1.20/1.65 · ○ every table of the slide · p.73–75'] };
   const TROWS = ['0.71', '1.20', '1.65'].map((v, k) => ({ id: 'tRow' + k, ar: 'صف ' + v, en: 'Row ' + v, sign: v, rowH: k,
     tip: ['● خلايا أو مؤشر في خلية ← صفوفها بارتفاع ' + v + ' سم (' + ['سطر', 'سطران', 'ثلاثة أسطر'][k] + ') · ● جدول ← كل صفوفه · ص73', '● cells or a caret in a cell → their rows ' + v + ' cm (' + (k + 1) + ' line' + (k ? 's' : '') + ') · ● a table → all its rows · p.73'] }));
+  // Zaher 2026-12-21: «زرين فقط، واحد أفقي وواحد رأسي… على الخلية إذا كنت محدد خلية، أو على الجدول كاملًا»
+  // (replace «جدول بجانب صورة», «ضبط المقاسات» and the three row buttons; their code is kept)
+  const ROW_MENU = [{ ar: '0.71 سم · سطر', en: '0.71 cm · 1 line', v: 0 }, { ar: '1.20 سم · سطران', en: '1.20 cm · 2 lines', v: 1 }, { ar: '1.65 سم · ثلاثة أسطر', en: '1.65 cm · 3 lines', v: 2 }];
+  const WIDTH_MENU = [{ ar: '16.51 سم · كامل العرض', en: '16.51 cm · full width', v: 'full' }, { ar: '14.75 سم · بجانب QR', en: '14.75 cm · beside a QR', v: 'qr' }, { ar: 'حتى الصورة · الصورة على الهامش', en: 'Up to the picture · picture on the margin', v: 'pic' }];
+  const TROWH = { id: 'tRowH', ar: 'ارتفاع الصف', en: 'Row height', sign: '↕', menu: ROW_MENU,
+    tip: ['● خلية ← صفها · ● جدول ← كل صفوفه: 0.71 / 1.20 / 1.65 سم · ص73', '● a cell → its row · ● a table → all its rows: 0.71 / 1.20 / 1.65 cm · p.73'] };
+  const TWIDTH = { id: 'tWidth', ar: 'عرض الجدول', en: 'Table width', sign: '↔', menu: WIDTH_MENU,
+    tip: ['● جدول أو خلية فيه: 16.51 / 14.75 بجانب QR / حتى الصورة (● الجدول والصورة) · ص73–76', '● a table or a cell of it: 16.51 / 14.75 by a QR / up to the picture (● table + picture) · p.73–76'] };
   const UNUSED = { id: 'tUnused', ar: 'خلايا غير مستخدمة', en: 'Unused cells', sign: '▨', table: 'unused',
     tip: ['● جدول ← الخلايا الفارغة في طرفي آخر صف بنقش مائل · ص77', '● a table → the empty cells at the ends of its last row get the diagonal pattern · p.77'] };
   const PICS = [
     { id: 'picBorder', ar: 'إطار الصورة', en: 'Picture border', sign: '▢', pics: 'border',
       tip: ['● الصور ← إطار رمادي D9D9D9 بسماكة 0.5pt، وبلا إطار داخل الخانات · ص52–53', '● pictures → a 0.5 pt D9D9D9 border, none inside a container · p.52–53'] },
+    { id: 'picRatio', ar: 'إلغاء التمدد', en: 'Fix stretch', sign: '⤢', pics: 'ratio',
+      tip: ['● صورة ممطوطة ← ارتفاعها بنسبة أبعادها الأصلية، والعرض كما هو · ص52', '● a stretched picture → its height back to its own proportions, the width kept · p.52'] },
     { id: 'picBottom', ar: 'محاذاة من الأسفل', en: 'Align bottom', sign: '⊥', pics: 'bottom',
       tip: ['● صورتان أو أكثر متجاورة ← على نفس الحافة السفلية · ص54', '● two or more pictures side by side → the same bottom edge · p.54'] }
   ];
@@ -1266,6 +1311,6 @@ const USUB = (() => {
   const rangeOk = op => op && !op.tag && !op.only && !op.digits && !op.marks && !op.space && !op.lnSpc && !op.algn && op.rtl == null && ['color', 'b', 'i', 'font', 'sz'].some(k => op[k] != null);
 
 
-  return { LIST, ITEMS, GENERAL, SECTION, PICS, DOCS, item, sample, symbols, insertAt, wrapRange, honorRange, hasHonorific: t => HONOR().test(t || ''), pics, unusedCells, tableQuestion, tableBeside, wordsTable, ksaAnswers, zubda, apply, addLine, options, picOptions, followUp, poemCols, rangeOk, HARAKAT, latinPieces, toAr, toEn };
+  return { ROW_MENU, WIDTH_MENU, LIST, ITEMS, GENERAL, SECTION, PICS, DOCS, item, sample, symbols, insertAt, wrapRange, honorRange, hasHonorific: t => HONOR().test(t || ''), pics, unusedCells, tableQuestion, tableBeside, wordsTable, ksaAnswers, zubda, apply, addLine, options, picOptions, followUp, poemCols, rangeOk, HARAKAT, latinPieces, toAr, toEn };
 })();
 if (typeof module !== 'undefined') module.exports = USUB;

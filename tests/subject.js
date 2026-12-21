@@ -17,7 +17,7 @@ const { open, save, status } = require('./common');
   await pg.click('#subjBtn');
   await pg.click('#subjMenu button[data-subj="' + subject + '"]');
   await pg.evaluate(() => { document.getElementById('status').textContent = ''; });
-  await pg.click('.tbtn[data-sitem="' + item + '"]', { force: true });
+  await pg.click('.tbtn[data-sitem="' + item + '"], .tbtn[data-item="' + item + '"]', { force: true });
   if (pick) await pg.click('.symmenu button[data-i="' + pick + '"]');
   console.log(await status(pg, '.'));
   await save(pg, outdir); await b.close();

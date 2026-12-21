@@ -48,6 +48,8 @@ const SG = (() => {
       fullPage: { top: 0, gapBottom: 9601200 - 9222377 }
     },
     // p.62–64 and p.148 «تدرب وتفوق»
+    // p.58: the yellow «Important note» box takes other headings too
+    noteHeads: ['ملاحظة مهمة', 'تنبيه', 'تذكّر', 'ملاحظات', 'إضاءة', 'استنتاج'],
     practice: {
       h: 864108, hTop: 1160182,                   // the box; at the top of a page it reaches the page edge
       sep: { h: 80367, patt: 'wdUpDiag' },        // the striped line under it, only at the top of a page
@@ -62,6 +64,11 @@ const SG = (() => {
         title: { text: 'Practice & Succeed', x: 1458409, w: 1862303, dy: 204784 },
         sub: { text: 'Answer the lesson’s most important questions and prove to us your strength!', x: 1458409, w: 4137184, dy: 483726 },
         qr: { right: 6410337 }
+      },
+      // p.62: the French one, the same places with its own words
+      fr: {
+        title: { text: 'Pratiquer & Exceller', x: 1466068 },
+        sub: { text: 'Répondez aux questions les plus importantes et prouvez-nous votre force !', x: 1466068 }
       }
     },
     // p.147–152 «QR Guide»: a video or quiz QR is 1.42 × 1.65 cm, one row at least above and under it (not three), its

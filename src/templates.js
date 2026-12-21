@@ -54,6 +54,7 @@ const LIST = [
   { g: 'جداول', id: 'tableMain', name: 'رأس وعمود رئيسي', en: 'Header + main column', full: 'جدول بعمود رئيسي' },
   { g: 'جداول', id: 'tableTop', name: 'رأس علوي', en: 'Top header', full: 'جدول برأس علوي وعمود رئيسي' },
   { g: 'جداول', id: 'tablePlain', name: 'جدول بلا رأس', en: 'No header' },
+  { g: 'جداول', id: 'varsTable', name: 'جدول المتغيرات', en: 'Variables table' },
   { g: 'جداول', id: 'solTable', name: 'جدول الحل', en: 'Answer table', full: 'جدول حل التمارين الموضوعية' },
   { g: 'جداول', id: 'grid', name: 'شبكة بيانية', en: 'Graph grid', full: 'شبكة بيانية فارغة' },
   { g: 'نهاية الدرس', id: 'practice', name: 'تدرب وتفوق', en: 'Practice & excel' },
@@ -192,6 +193,8 @@ function spec(id, W) {
       return { fixed: true, gap: 0, rows };
     }
     case 'table': return { gap: 1, rows: [{ cells: [{ t: 'table', rows: [['العنوان', 'العنوان', 'العنوان'], ['', '', ''], ['', '', ''], ['', '', '']], o: {} }] }] };
+    // p.117 (Physics): the variables of the laws; the header row of the guide's example (p.72)
+    case 'varsTable': return { gap: 1, rows: [{ cells: [{ t: 'table', rows: [['الوحدة الدولية', 'الاسم', 'الرمز'], ['', '', ''], ['', '', ''], ['', '', '']] }] }] };
     case 'tablePlain': return { gap: 1, rows: [{ cells: [{ t: 'table', rows: [['', '', ''], ['', '', ''], ['', '', ''], ['', '', '']], o: { plain: true } }] }] };
     // SG 4.4 p.72: a top header above the main row and the main column (A5AFBF over CAD0D8, DAE0E9)
     case 'tableTop': return { gap: 1, rows: [{ cells: [{ t: 'table', rows: [['العنوان', 'العنوان', 'العمود الرئيسي'], ['', '', 'البند'], ['', '', 'البند'], ['', '', 'البند']], o: { mainCol: true, top: 'الرأس العلوي' } }] }] };
@@ -211,7 +214,8 @@ function spec(id, W) {
     // and the line right-aligned beside it, the QR on the left margin in the middle of the box. At the top of a page the
     // box reaches the page edge and a striped line runs under it (build / place).
     case 'practice': {
-      const P4 = SG.practice, E = P4.en;
+      const P4 = SG.practice, E = OPT.fr
+        ? Object.assign({}, P4.en, { title: Object.assign({}, P4.en.title, P4.fr.title), sub: Object.assign({}, P4.en.sub, P4.fr.sub) }) : P4.en;
       if (OPT.ltr) return { gap: 2, box: { grad: true, practice: true, name: 'Practice', h: P4.h, exact: true }, rows: [
         { cells: [
           { t: 'pic', key: 'trophy', w: P4.trophy.w, h: P4.trophy.h, x: E.trophy.x, dy: E.trophy.dy, crop: P4.trophy.crop, name: 'Trophy' },
@@ -408,37 +412,42 @@ function apply(pkg, id) {
   if (id === 'pill' || id === 'laws') OPT.pillW = Math.max(0, ...[...pkg.files.slide.matchAll(/name="UULA Definition Pill"[\s\S]*?<a:ext cx="(\d+)"/g)].map(m => +m[1]));
   if (/^toc/.test(id)) OPT.tocNum = 1 + Math.max(0, ...[...pkg.files.slide.matchAll(/name="UULA TOC Num[^"]*"[\s\S]*?<a:t>(\d+)<\/a:t>/g)].map(m => +m[1]));
   if (id === 'mcq' || id === 'mcqV') OPT.dirNow = dirFor(pkg);
-  const s = spec(id, pkg.slideW); if (!s) throw new Error('template?');
+  // a table beside a selected picture or grouped shape (Zaher 2026-12-21: «أي جدول… يُدرج بجانب الصورة»): built in
+  // the room's width (OPT.box from UR.picRoom), its top on the picture's top, then moved across into the room
+  const box = OPT.box || null, SW = box ? box.w + 2 * M : pkg.slideW, dx = box ? box.x - M : 0;
+  const s = spec(id, SW); if (!s) throw new Error('template?');
   const doc = UR.parseXml(pkg.files.slide);
   const mx = U.maxId(doc);
   U.setNext(mx + 1); NID = mx + 600;
-  const ft = freeTop(pkg, s.gap != null ? s.gap : 1, s.fixed);
+  const ft = box ? { top: box.top } : freeTop(pkg, s.gap != null ? s.gap : 1, s.fixed);
   const rels = U.makeRels(pkg);
-  const built = build(id, pkg.slideW, ft.top, rels);
+  const built = build(id, SW, ft.top, rels);
   const wrap0 = UR.parseXml('<w xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' + built.xml + '</w>').documentElement;
   // estimated text heights (PowerPoint gives the real ones after insertion)
   const est = [...wrap0.children].map((el, k) => {
     const m = built.shapes[k]; if (!m || m.t !== 'text') return null;
-    const x = U.xfrmOf(U.core(el)); const w = x ? +U.kid(x, 'ext', 'a').getAttribute('cx') : pkg.slideW - 2 * M;
+    const x = U.xfrmOf(U.core(el)); const w = x ? +U.kid(x, 'ext', 'a').getAttribute('cx') : SW - 2 * M;
     return U.estimateText(U.core(el), w);
   });
-  const pl = place(id, pkg.slideW, ft.top, built, est);
+  const pl = place(id, SW, ft.top, built, est);
+  if (dx) pl.pos.forEach(p => { if (p && p.x != null) p.x += dx; });
   pl.pos.forEach((p, k) => { if (est[k] != null && p && p.h == null) p.h = est[k]; });
   const wrap = UR.parseXml('<w xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' + built.xml + '</w>').documentElement;
   const tree = U.spTreeOf(doc);
   const els = [...wrap.children].map(n => doc.importNode(n, true));
   els.forEach((el, k) => {
     tree.appendChild(el);
-    const p = pl.pos[k]; if (!p) return;
+    const p = pl.pos[k] || {};
     const c = U.core(el);
     const x = U.xfrmOf(c); if (!x) return;
     const off = U.kid(x, 'off', 'a'), ext = U.kid(x, 'ext', 'a');
-    if (p.x != null) off.setAttribute('x', Math.round(p.x)); if (p.y != null) off.setAttribute('y', Math.round(p.y));
+    if (p.x != null) off.setAttribute('x', Math.round(p.x)); else if (dx) off.setAttribute('x', Math.round(+off.getAttribute('x') + dx));
+    if (p.y != null) off.setAttribute('y', Math.round(p.y));
     if (p.w != null) ext.setAttribute('cx', Math.round(p.w)); if (p.h != null) ext.setAttribute('cy', Math.round(p.h));
   });
   const total = U.topItems(doc).length;
   UR.markNames(doc);
-  return { xml: UR.serialize(doc), rels, built, top: ft.top, first: total - els.length, count: els.length, bottom: pl.bottom, fits: pl.bottom <= pkg.slideH - UR.FOOT };
+  return { xml: UR.serialize(doc), rels, built, top: ft.top, W: SW, dx, first: total - els.length, count: els.length, bottom: pl.bottom, fits: pl.bottom <= pkg.slideH - UR.FOOT };
 }
 
 // ---------- a column line between the selected objects (the booklet's two columns, or the work beside its substitution) ----------

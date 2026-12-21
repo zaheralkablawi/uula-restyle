@@ -181,6 +181,8 @@ body.nosel .tbtn.kConv:hover{opacity:.7}
       <!-- Zaher 2026-12-21: two buttons ↔ and ↕ again, «توزيع» (#spD) hidden, its code kept -->
       <button type="button" class="sec ico" id="spH" title="↔ كل حافة على أقرب خط إرشادي: الهامش أو الإزاحة، والـQR على الهامش (SG 4.4) · ● بين المحدد فقط" data-ar-title="↔ كل حافة على أقرب خط إرشادي: الهامش أو الإزاحة، والـQR على الهامش (SG 4.4) · ● بين المحدد فقط" data-en-title="↔ Each edge on its nearest guide line: the margin or an indent; QR on the margin (SG 4.4) · ● selection only"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M1.8 8h12.4M4.5 5 1.8 8l2.7 3M11.5 5l2.7 3-2.7 3"/></svg></button>
       <button type="button" class="sec ico" id="spV" title="↕ سطر بين المترابط، و3 قبل سؤال جديد وبعد الدرس وحول العنوان (SG 4.4) · ● بين المحدد فقط" data-ar-title="↕ سطر بين المترابط، و3 قبل سؤال جديد وبعد الدرس وحول العنوان (SG 4.4) · ● بين المحدد فقط" data-en-title="↕ 1 row between related objects, 3 before a new question, after the lesson and around a subtitle (SG 4.4) · ● selection only"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 1.8v12.4M5 4.5 8 1.8l3 2.7M5 11.5l3 2.7 3-2.7"/></svg></button>
+      <!-- Zaher 2026-12-21: «مساحة الحل», Math only — more room between a solution and the next question (SG 4.4 p.126) -->
+      <button type="button" class="sec ico" id="spM" hidden title="مساحة الحل: 5 أسطر بين المسائل، وكل ضغطة سطر أكثر؛ السؤال مع حله كتلة واحدة (SG 4.4 ص126) · ● تحت المحدد فقط" data-ar-title="مساحة الحل: 5 أسطر بين المسائل، وكل ضغطة سطر أكثر؛ السؤال مع حله كتلة واحدة (SG 4.4 ص126) · ● تحت المحدد فقط" data-en-title="Solution room: 5 rows between problems, one more each press; a question stays with its solution (SG 4.4 p.126) · ● under the selection only"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="1.5" width="12" height="3.5" rx=".8"/><rect x="2" y="11" width="12" height="3.5" rx=".8"/><path d="M8 6.3v3.4M6.3 8h3.4"/></svg></button>
       
       <div class="seg seg3 icoseg" id="hAlign">
         <button type="button" data-v="auto" aria-pressed="true" title="محاذاة تلقائية" data-ar-title="محاذاة تلقائية" data-en-title="Automatic alignment"><svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M8 2.5l1.3 3.2 3.2 1.3-3.2 1.3L8 11.5 6.7 8.3 3.5 7l3.2-1.3z"/><path d="M12.5 11.5l.6 1.4 1.4.6-1.4.6-.6 1.4-.6-1.4-1.4-.6 1.4-.6z" stroke-width="1"/></svg></button>
@@ -348,16 +350,48 @@ const SG = (() => {
     guides: { right: [6400800, 6207759, 5890099, 5767788], left: [457200, 650240, 968228, 1091960] },
     // p.33–36 «Multiple Choice Questions» (every subject): the options in a row or in a column, each with the
     // bullet O (Avenir Next Arabic, the text's colour); the correct one blue bold, so its O is blue too
+    // p.32 «Definitions»: the blue box 0.71 cm high (255600), 959944 wide for a short term (one width for every short
+    // term of a page), 100800 between it and the definition (the guide's «spacing tool»), text 11 bold white, its line
+    // 1F71DE. One line of definition: in the middle of the box's height; more lines: on its top. A term longer than a
+    // third of the line: the definition goes under it, one row below (85039). English: the box on the left.
+    // Only for definitions in the lesson's explanation, never in the questions.
+    // p.31 «Lesson name»: 3 rows after it always; no picture beside it but a QR (Arabic: if the teacher asks); a new
+    // lesson may start mid-page (same unit) but not in the last 20–30% of the page; a new unit on a new page
+    lesson: { lowStart: 0.7 },
+    pill: { h: 255600, w: 959944, gap: 100800, longFrac: 1 / 3, underGap: 85039, color: '1F71DE', sz: 1100 },
     choices: {
       bullet: { font: 'Avenir Next Arabic', char: 'O' },
       marL: 182880, indent: -182880,             // 0.2 inch hanging bullet
       lineH: 169277,                             // one line of 11pt, no insets
       correct: { color: '1F71DE', b: true },
       // p.35: «half of the content block for 2 answers, 1/3 for 3»; more than 3: by the content
-      slots: { 2: 2, 3: 3, 4: 4 }
+      slots: { 2: 2, 3: 3, 4: 4 },
+      // p.35–36: the choices start under the question's text (182880 in from the Q), on the guide lines of the
+      // «Multiple Choice» slides: right edges (RTL) 6208717, 4776180, 3186117, 1680560, the last one ending on the
+      // margin. 2 answers: lines 1 and 3; 3 answers: lines 1, 2, 3; 4: all four. LTR (English) is the mirror image.
+      guides: [6208717, 4776180, 3186117, 1680560],
+      use: { 2: [0, 2], 3: [0, 1, 2], 4: [0, 1, 2, 3] },
+      // p.37: choices that are pictures: an O under each picture, the correct one a blue filled dot (Wingdings 2 U+F098)
+      picCorrect: { font: 'Wingdings 2', char: '\uF098', color: '1F71DE' }
     },
+    // p.33: parts of one question (not questions on their own): black ▪ (Wingdings §), hanging 182880, under the Q's text
+    // p.38–39 «Answer lines»: the blank is underlined (between the brackets in «صح وخطأ»/«اكتب المصطلح», right after
+    // the sentence in «أكمل»), the line grey (bg1 65% = A6A6A6 in the guide's XML), no line under ✓ / X. The right and
+    // wrong marks are only Wingdings U+F0FC (✓) and X, never √. The answer box lies in front of its question.
+    answerLine: { color: 'A6A6A6', check: { font: 'Wingdings', char: '\uF0FC' }, wrongChecks: '\u221A\u2713' },
+    // p.44: a follow-up question inside an answer: the main answer bold blue with a blue ▪, the follow-up a red Q with
+    // its words up to «:» bold red, and its answer regular blue
+    followUp: { blue: '1F71DE', red: 'FF0000', dot: { font: 'Wingdings', char: '§' }, q: { font: 'UULA Sans Black', char: 'Q' }, marL: 182880, indent: -182880 },
+    // p.50 «Arabic poetry»: the two halves of a verse in two columns at the same distance from the page's centre:
+    // the first (right) between 5572504 and 4044950, the second (left) between 2822954 and 1267204 (the guide's
+    // template lines); one tab between the halves, each verse ending on the same line
+    poetry: { right: 5572504, half2: 2822954, left: 1267204 },
+    related: { font: 'Wingdings', char: '§', marL: 182880, indent: -182880 },
     // p.25–28 «Basic Text»: Quran, hadith and the Arabic hand-writing fonts (every subject)
-    quran: { font: 'KFGQPC HAFS Uthmanic Script', sz: 1300, lnSpc: 100000 },   // a verse on its own line: line spacing 1 (p.112)
+    // p.25: the Mushaf font, 13, for a verse in the green box (and «قال تعالى», the surah's name there too), or standing alone in a
+    // table or a question. In the green box: line spacing 1.5 from two lines (lnSpcBox), 1 accepted on one line; the box on the
+    // green box's top edge, its text by the book (iconGap: 45254 EMU between them in the guide). Outside: spacing kept.
+    quran: { font: 'KFGQPC HAFS Uthmanic Script', sz: 1300, lnSpc: 100000, lnSpcBox: 150000, iconGap: 45254 },
     hadithMarks: { chars: '«»', font: 'Times New Roman' },                      // the quote marks of a hadith (p.26, p.108)
     // p.52–54 Images: a picture outside a container has a thin grey border, inside one none; pictures side by side
     // are aligned on their bottom edge (Align Bottom), whatever their heights
@@ -393,7 +427,7 @@ const SG = (() => {
         { say: ['عز و جل', 'ﷻ'], ch: '\uF055' }
       ]
     },
-    ruqaa: { font: 'Aref Ruqaa', sz: 1600 }, naskh: { font: 'Traditional Arabic', sz: 1600 },   // Arabic, intermediate only (p.27)
+    ruqaa: { font: 'Aref Ruqaa', sz: 1600 }, naskh: { font: 'Traditional Arabic', sz: 1600 },   // p.29–30: size 16 (Zaher: Arabic, Islamic, Quran)
     // p.96–137 «Subjects Exceptions»: what each subject does differently from the general rules.
     // Text styles: color, b (bold), i (italic), font, sz, algn, rtl, lnSpc; «only: 'latin'» = only the Latin letters,
     // digits and symbols of the text (a formula inside an Arabic sentence).
@@ -447,6 +481,10 @@ const SG = (() => {
     }
   };
 })();
+</script>
+<script>// GENERATED by tools/toc_extract.py from SG 4.4 «قائمة المحتوى» (p.16–19). Do not edit by hand.
+// Each template: the guide box and the shapes on it, its own XML (x as in the guide, dy from the box top).
+const UTOC = {"tocOne": [{"role": "box", "xml": "<p:sp><p:nvSpPr><p:cNvPr id=\"0\" name=\"UULA TOC Box\"></p:cNvPr><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x=\"464283\" y=\"1141444\"/><a:ext cx=\"5948919\" cy=\"435382\"/></a:xfrm><a:prstGeom prst=\"roundRect\"><a:avLst><a:gd name=\"adj\" fmla=\"val 17151\"/></a:avLst></a:prstGeom><a:solidFill><a:schemeClr val=\"bg1\"><a:lumMod val=\"95000\"/></a:schemeClr></a:solidFill><a:ln><a:noFill/></a:ln></p:spPr><p:style><a:lnRef idx=\"2\"><a:schemeClr val=\"accent1\"><a:shade val=\"50000\"/></a:schemeClr></a:lnRef><a:fillRef idx=\"1\"><a:schemeClr val=\"accent1\"/></a:fillRef><a:effectRef idx=\"0\"><a:schemeClr val=\"accent1\"/></a:effectRef><a:fontRef idx=\"minor\"><a:schemeClr val=\"lt1\"/></a:fontRef></p:style><p:txBody><a:bodyPr rtlCol=\"0\" anchor=\"ctr\"/><a:lstStyle/><a:p><a:pPr algn=\"ctr\"/><a:endParaRPr lang=\"en-US\" dirty=\"0\"/></a:p></p:txBody></p:sp>", "x": 464283, "dy": 0, "w": 5948919, "h": 435382}, {"role": "name", "xml": "<p:sp><p:nvSpPr><p:cNvPr id=\"0\" name=\"UULA TOC Name\"></p:cNvPr><p:cNvSpPr txBox=\"1\"/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x=\"3173498\" y=\"1229224\"/><a:ext cx=\"2487676\" cy=\"203133\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom><a:noFill/></p:spPr><p:txBody><a:bodyPr wrap=\"square\" lIns=\"0\" tIns=\"0\" rIns=\"0\" bIns=\"0\" rtlCol=\"0\"><a:spAutoFit/></a:bodyPr><a:lstStyle><a:defPPr><a:defRPr lang=\"en-US\"/></a:defPPr><a:lvl1pPr marL=\"0\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl1pPr><a:lvl2pPr marL=\"457200\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl2pPr><a:lvl3pPr marL=\"914400\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl3pPr><a:lvl4pPr marL=\"1371600\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl4pPr><a:lvl5pPr marL=\"1828800\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl5pPr><a:lvl6pPr marL=\"2286000\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl6pPr><a:lvl7pPr marL=\"2743200\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl7pPr><a:lvl8pPr marL=\"3200400\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl8pPr><a:lvl9pPr marL=\"3657600\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl9pPr></a:lstStyle><a:p><a:pPr algn=\"r\" rtl=\"1\"><a:lnSpc><a:spcPct val=\"120000\"/></a:lnSpc></a:pPr><a:r><a:rPr lang=\"ar-KW\" sz=\"1100\" b=\"1\" dirty=\"0\"><a:latin typeface=\"UULA Sans\" panose=\"00000300000000000000\" pitchFamily=\"2\" charset=\"-78\"/><a:cs typeface=\"UULA Sans\" panose=\"00000300000000000000\" pitchFamily=\"2\" charset=\"-78\"/></a:rPr><a:t>اسم الوحدة والدرس</a:t></a:r></a:p></p:txBody></p:sp>", "x": 3173498, "dy": 87780, "w": 2487676, "h": 203133}, {"role": "num", "xml": "<p:sp><p:nvSpPr><p:cNvPr id=\"0\" name=\"UULA TOC Num\"></p:cNvPr><p:cNvSpPr txBox=\"1\"/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x=\"5784722\" y=\"1164304\"/><a:ext cx=\"502118\" cy=\"369332\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom><a:noFill/></p:spPr><p:txBody><a:bodyPr wrap=\"square\" lIns=\"0\" tIns=\"0\" rIns=\"0\" bIns=\"0\" rtlCol=\"0\"><a:spAutoFit/></a:bodyPr><a:lstStyle><a:defPPr><a:defRPr lang=\"en-US\"/></a:defPPr><a:lvl1pPr algn=\"r\" rtl=\"1\"><a:lnSpc><a:spcPct val=\"120000\"/></a:lnSpc><a:defRPr sz=\"1650\" b=\"1\"><a:latin typeface=\"Avenir Next Arabic\" panose=\"020B0503020202020204\" pitchFamily=\"34\" charset=\"-78\"/><a:cs typeface=\"Avenir Next Arabic\" panose=\"020B0503020202020204\" pitchFamily=\"34\" charset=\"-78\"/></a:defRPr></a:lvl1pPr><a:lvl2pPr marL=\"457200\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl2pPr><a:lvl3pPr marL=\"914400\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl3pPr><a:lvl4pPr marL=\"1371600\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl4pPr><a:lvl5pPr marL=\"1828800\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl5pPr><a:lvl6pPr marL=\"2286000\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl6pPr><a:lvl7pPr marL=\"2743200\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl7pPr><a:lvl8pPr marL=\"3200400\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl8pPr><a:lvl9pPr marL=\"3657600\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl9pPr></a:lstStyle><a:p><a:pPr algn=\"ctr\"/><a:r><a:rPr lang=\"en-US\" sz=\"2000\" dirty=\"0\"><a:solidFill><a:schemeClr val=\"bg1\"><a:lumMod val=\"75000\"/></a:schemeClr></a:solidFill><a:latin typeface=\"UULA Sans\" panose=\"00000300000000000000\" pitchFamily=\"2\" charset=\"-78\"/><a:cs typeface=\"UULA Sans\" panose=\"00000300000000000000\" pitchFamily=\"2\" charset=\"-78\"/></a:rPr><a:t>01</a:t></a:r></a:p></p:txBody></p:sp>", "x": 5784722, "dy": 22860, "w": 502118, "h": 369332}, {"role": "page", "xml": "<p:sp><p:nvSpPr><p:cNvPr id=\"0\" name=\"UULA TOC Page\"></p:cNvPr><p:cNvSpPr txBox=\"1\"/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x=\"593470\" y=\"1229223\"/><a:ext cx=\"342954\" cy=\"203133\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom><a:noFill/></p:spPr><p:txBody><a:bodyPr wrap=\"square\" lIns=\"0\" tIns=\"0\" rIns=\"0\" bIns=\"0\" rtlCol=\"0\"><a:spAutoFit/></a:bodyPr><a:lstStyle><a:defPPr><a:defRPr lang=\"en-US\"/></a:defPPr><a:lvl1pPr algn=\"r\" rtl=\"1\"><a:lnSpc><a:spcPct val=\"120000\"/></a:lnSpc><a:defRPr sz=\"1650\" b=\"1\"><a:latin typeface=\"Avenir Next Arabic\" panose=\"020B0503020202020204\" pitchFamily=\"34\" charset=\"-78\"/><a:cs typeface=\"Avenir Next Arabic\" panose=\"020B0503020202020204\" pitchFamily=\"34\" charset=\"-78\"/></a:defRPr></a:lvl1pPr><a:lvl2pPr marL=\"457200\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl2pPr><a:lvl3pPr marL=\"914400\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl3pPr><a:lvl4pPr marL=\"1371600\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl4pPr><a:lvl5pPr marL=\"1828800\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl5pPr><a:lvl6pPr marL=\"2286000\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl6pPr><a:lvl7pPr marL=\"2743200\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl7pPr><a:lvl8pPr marL=\"3200400\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl8pPr><a:lvl9pPr marL=\"3657600\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl9pPr></a:lstStyle><a:p><a:pPr algn=\"ctr\"/><a:r><a:rPr lang=\"en-US\" sz=\"1100\" b=\"0\" dirty=\"0\"><a:latin typeface=\"UULA Sans\" panose=\"00000300000000000000\" pitchFamily=\"2\" charset=\"-78\"/><a:cs typeface=\"UULA Sans\" panose=\"00000300000000000000\" pitchFamily=\"2\" charset=\"-78\"/></a:rPr><a:t>17</a:t></a:r></a:p></p:txBody></p:sp>", "x": 593470, "dy": 87779, "w": 342954, "h": 203133}], "tocUnit": [{"role": "box", "xml": "<p:sp><p:nvSpPr><p:cNvPr id=\"0\" name=\"UULA TOC Box\"></p:cNvPr><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x=\"464283\" y=\"1808978\"/><a:ext cx=\"5948919\" cy=\"1033463\"/></a:xfrm><a:prstGeom prst=\"roundRect\"><a:avLst><a:gd name=\"adj\" fmla=\"val 9664\"/></a:avLst></a:prstGeom><a:solidFill><a:schemeClr val=\"bg1\"><a:lumMod val=\"95000\"/></a:schemeClr></a:solidFill><a:ln><a:noFill/></a:ln></p:spPr><p:style><a:lnRef idx=\"2\"><a:schemeClr val=\"accent1\"><a:shade val=\"50000\"/></a:schemeClr></a:lnRef><a:fillRef idx=\"1\"><a:schemeClr val=\"accent1\"/></a:fillRef><a:effectRef idx=\"0\"><a:schemeClr val=\"accent1\"/></a:effectRef><a:fontRef idx=\"minor\"><a:schemeClr val=\"lt1\"/></a:fontRef></p:style><p:txBody><a:bodyPr rtlCol=\"0\" anchor=\"ctr\"/><a:lstStyle/><a:p><a:pPr algn=\"ctr\"/><a:endParaRPr lang=\"en-US\" dirty=\"0\"/></a:p></p:txBody></p:sp>", "x": 464283, "dy": 0, "w": 5948919, "h": 1033463}, {"role": "page", "xml": "<p:sp><p:nvSpPr><p:cNvPr id=\"0\" name=\"UULA TOC Page\"></p:cNvPr><p:cNvSpPr txBox=\"1\"/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x=\"593470\" y=\"1887584\"/><a:ext cx=\"342954\" cy=\"812530\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom><a:noFill/></p:spPr><p:txBody><a:bodyPr wrap=\"square\" lIns=\"0\" tIns=\"0\" rIns=\"0\" bIns=\"0\" rtlCol=\"0\"><a:spAutoFit/></a:bodyPr><a:lstStyle><a:defPPr><a:defRPr lang=\"en-US\"/></a:defPPr><a:lvl1pPr algn=\"r\" rtl=\"1\"><a:lnSpc><a:spcPct val=\"120000\"/></a:lnSpc><a:defRPr sz=\"1650\" b=\"1\"><a:latin typeface=\"Avenir Next Arabic\" panose=\"020B0503020202020204\" pitchFamily=\"34\" charset=\"-78\"/><a:cs typeface=\"Avenir Next Arabic\" panose=\"020B0503020202020204\" pitchFamily=\"34\" charset=\"-78\"/></a:defRPr></a:lvl1pPr><a:lvl2pPr marL=\"457200\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl2pPr><a:lvl3pPr marL=\"914400\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl3pPr><a:lvl4pPr marL=\"1371600\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl4pPr><a:lvl5pPr marL=\"1828800\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl5pPr><a:lvl6pPr marL=\"2286000\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl6pPr><a:lvl7pPr marL=\"2743200\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl7pPr><a:lvl8pPr marL=\"3200400\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl8pPr><a:lvl9pPr marL=\"3657600\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl9pPr></a:lstStyle><a:p><a:pPr algn=\"ctr\"/><a:endParaRPr lang=\"en-US\" sz=\"1100\" dirty=\"0\"><a:latin typeface=\"UULA Sans\" panose=\"00000300000000000000\" pitchFamily=\"2\" charset=\"-78\"/><a:cs typeface=\"UULA Sans\" panose=\"00000300000000000000\" pitchFamily=\"2\" charset=\"-78\"/></a:endParaRPr></a:p><a:p><a:pPr algn=\"ctr\"/><a:r><a:rPr lang=\"en-US\" sz=\"1100\" b=\"0\" dirty=\"0\"><a:latin typeface=\"UULA Sans\" panose=\"00000300000000000000\" pitchFamily=\"2\" charset=\"-78\"/><a:cs typeface=\"UULA Sans\" panose=\"00000300000000000000\" pitchFamily=\"2\" charset=\"-78\"/></a:rPr><a:t>17</a:t></a:r></a:p><a:p><a:pPr algn=\"ctr\"/><a:r><a:rPr lang=\"en-US\" sz=\"1100\" b=\"0\" dirty=\"0\"><a:latin typeface=\"UULA Sans\" panose=\"00000300000000000000\" pitchFamily=\"2\" charset=\"-78\"/><a:cs typeface=\"UULA Sans\" panose=\"00000300000000000000\" pitchFamily=\"2\" charset=\"-78\"/></a:rPr><a:t>21</a:t></a:r></a:p><a:p><a:pPr algn=\"ctr\"/><a:r><a:rPr lang=\"en-US\" sz=\"1100\" b=\"0\" dirty=\"0\"><a:latin typeface=\"UULA Sans\" panose=\"00000300000000000000\" pitchFamily=\"2\" charset=\"-78\"/><a:cs typeface=\"UULA Sans\" panose=\"00000300000000000000\" pitchFamily=\"2\" charset=\"-78\"/></a:rPr><a:t>41</a:t></a:r><a:endParaRPr lang=\"ar-KW\" sz=\"1100\" b=\"0\" dirty=\"0\"><a:latin typeface=\"UULA Sans\" panose=\"00000300000000000000\" pitchFamily=\"2\" charset=\"-78\"/><a:cs typeface=\"UULA Sans\" panose=\"00000300000000000000\" pitchFamily=\"2\" charset=\"-78\"/></a:endParaRPr></a:p></p:txBody></p:sp>", "x": 593470, "dy": 78606, "w": 342954, "h": 812530}, {"role": "name", "xml": "<p:sp><p:nvSpPr><p:cNvPr id=\"0\" name=\"UULA TOC Name\"></p:cNvPr><p:cNvSpPr txBox=\"1\"/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x=\"3173498\" y=\"1887584\"/><a:ext cx=\"2487676\" cy=\"812530\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom><a:noFill/></p:spPr><p:txBody><a:bodyPr wrap=\"square\" lIns=\"0\" tIns=\"0\" rIns=\"0\" bIns=\"0\" rtlCol=\"0\"><a:spAutoFit/></a:bodyPr><a:lstStyle><a:defPPr><a:defRPr lang=\"en-US\"/></a:defPPr><a:lvl1pPr marL=\"0\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl1pPr><a:lvl2pPr marL=\"457200\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl2pPr><a:lvl3pPr marL=\"914400\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl3pPr><a:lvl4pPr marL=\"1371600\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl4pPr><a:lvl5pPr marL=\"1828800\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl5pPr><a:lvl6pPr marL=\"2286000\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl6pPr><a:lvl7pPr marL=\"2743200\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl7pPr><a:lvl8pPr marL=\"3200400\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl8pPr><a:lvl9pPr marL=\"3657600\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl9pPr></a:lstStyle><a:p><a:pPr algn=\"r\" rtl=\"1\"><a:lnSpc><a:spcPct val=\"120000\"/></a:lnSpc></a:pPr><a:r><a:rPr lang=\"ar-KW\" sz=\"1100\" b=\"1\" dirty=\"0\"><a:latin typeface=\"UULA Sans\" panose=\"00000300000000000000\" pitchFamily=\"2\" charset=\"-78\"/><a:cs typeface=\"UULA Sans\" panose=\"00000300000000000000\" pitchFamily=\"2\" charset=\"-78\"/></a:rPr><a:t>اسم الوحدة</a:t></a:r></a:p><a:p><a:pPr algn=\"r\" rtl=\"1\"><a:lnSpc><a:spcPct val=\"120000\"/></a:lnSpc></a:pPr><a:r><a:rPr lang=\"ar-KW\" sz=\"1100\" dirty=\"0\"><a:latin typeface=\"UULA Sans\" panose=\"00000300000000000000\" pitchFamily=\"2\" charset=\"-78\"/><a:cs typeface=\"UULA Sans\" panose=\"00000300000000000000\" pitchFamily=\"2\" charset=\"-78\"/></a:rPr><a:t>اسم الدرس الأول</a:t></a:r></a:p><a:p><a:pPr algn=\"r\" rtl=\"1\"><a:lnSpc><a:spcPct val=\"120000\"/></a:lnSpc></a:pPr><a:r><a:rPr lang=\"ar-KW\" sz=\"1100\" dirty=\"0\"><a:latin typeface=\"UULA Sans\" panose=\"00000300000000000000\" pitchFamily=\"2\" charset=\"-78\"/><a:cs typeface=\"UULA Sans\" panose=\"00000300000000000000\" pitchFamily=\"2\" charset=\"-78\"/></a:rPr><a:t>اسم الدرس الثاني</a:t></a:r></a:p><a:p><a:pPr algn=\"r\" rtl=\"1\"><a:lnSpc><a:spcPct val=\"120000\"/></a:lnSpc></a:pPr><a:r><a:rPr lang=\"ar-KW\" sz=\"1100\" dirty=\"0\"><a:latin typeface=\"UULA Sans\" panose=\"00000300000000000000\" pitchFamily=\"2\" charset=\"-78\"/><a:cs typeface=\"UULA Sans\" panose=\"00000300000000000000\" pitchFamily=\"2\" charset=\"-78\"/></a:rPr><a:t>اسم الدرس الثالث</a:t></a:r></a:p></p:txBody></p:sp>", "x": 3173498, "dy": 78606, "w": 2487676, "h": 812530}, {"role": "num", "xml": "<p:sp><p:nvSpPr><p:cNvPr id=\"0\" name=\"UULA TOC Num\"></p:cNvPr><p:cNvSpPr txBox=\"1\"/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x=\"5784722\" y=\"1884486\"/><a:ext cx=\"502118\" cy=\"369332\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom><a:noFill/></p:spPr><p:txBody><a:bodyPr wrap=\"square\" lIns=\"0\" tIns=\"0\" rIns=\"0\" bIns=\"0\" rtlCol=\"0\"><a:spAutoFit/></a:bodyPr><a:lstStyle><a:defPPr><a:defRPr lang=\"en-US\"/></a:defPPr><a:lvl1pPr algn=\"r\" rtl=\"1\"><a:lnSpc><a:spcPct val=\"120000\"/></a:lnSpc><a:defRPr sz=\"1650\" b=\"1\"><a:latin typeface=\"Avenir Next Arabic\" panose=\"020B0503020202020204\" pitchFamily=\"34\" charset=\"-78\"/><a:cs typeface=\"Avenir Next Arabic\" panose=\"020B0503020202020204\" pitchFamily=\"34\" charset=\"-78\"/></a:defRPr></a:lvl1pPr><a:lvl2pPr marL=\"457200\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl2pPr><a:lvl3pPr marL=\"914400\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl3pPr><a:lvl4pPr marL=\"1371600\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl4pPr><a:lvl5pPr marL=\"1828800\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl5pPr><a:lvl6pPr marL=\"2286000\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl6pPr><a:lvl7pPr marL=\"2743200\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl7pPr><a:lvl8pPr marL=\"3200400\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl8pPr><a:lvl9pPr marL=\"3657600\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl9pPr></a:lstStyle><a:p><a:pPr algn=\"ctr\" rtl=\"0\"/><a:r><a:rPr lang=\"en-US\" sz=\"2000\" dirty=\"0\"><a:solidFill><a:schemeClr val=\"bg1\"><a:lumMod val=\"75000\"/></a:schemeClr></a:solidFill><a:latin typeface=\"UULA Sans\" panose=\"00000300000000000000\" pitchFamily=\"2\" charset=\"-78\"/><a:cs typeface=\"UULA Sans\" panose=\"00000300000000000000\" pitchFamily=\"2\" charset=\"-78\"/></a:rPr><a:t>02</a:t></a:r></a:p></p:txBody></p:sp>", "x": 5784722, "dy": 75508, "w": 502118, "h": 369332}], "tocAns": [{"role": "box", "xml": "<p:sp><p:nvSpPr><p:cNvPr id=\"0\" name=\"UULA TOC Box\"></p:cNvPr><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x=\"469428\" y=\"6652042\"/><a:ext cx=\"5948919\" cy=\"873839\"/></a:xfrm><a:prstGeom prst=\"roundRect\"><a:avLst><a:gd name=\"adj\" fmla=\"val 12532\"/></a:avLst></a:prstGeom><a:solidFill><a:srgbClr val=\"1F71DE\"/></a:solidFill><a:ln><a:noFill/></a:ln></p:spPr><p:style><a:lnRef idx=\"2\"><a:schemeClr val=\"accent1\"><a:shade val=\"50000\"/></a:schemeClr></a:lnRef><a:fillRef idx=\"1\"><a:schemeClr val=\"accent1\"/></a:fillRef><a:effectRef idx=\"0\"><a:schemeClr val=\"accent1\"/></a:effectRef><a:fontRef idx=\"minor\"><a:schemeClr val=\"lt1\"/></a:fontRef></p:style><p:txBody><a:bodyPr rtlCol=\"0\" anchor=\"ctr\"/><a:lstStyle/><a:p><a:pPr marL=\"0\" marR=\"0\" lvl=\"0\" indent=\"0\" algn=\"ctr\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" fontAlgn=\"auto\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:lnSpc><a:spcPct val=\"100000\"/></a:lnSpc><a:spcBef><a:spcPts val=\"0\"/></a:spcBef><a:spcAft><a:spcPts val=\"0\"/></a:spcAft><a:buClrTx/><a:buSzTx/><a:buFontTx/><a:buNone/><a:tabLst/><a:defRPr/></a:pPr><a:endParaRPr kumimoji=\"0\" lang=\"en-US\" sz=\"1800\" b=\"0\" i=\"0\" u=\"none\" strike=\"noStrike\" kern=\"1200\" cap=\"none\" spc=\"0\" normalizeH=\"0\" baseline=\"0\" noProof=\"0\" dirty=\"0\"><a:ln><a:noFill/></a:ln><a:solidFill><a:prstClr val=\"white\"/></a:solidFill><a:effectLst/><a:uLnTx/><a:uFillTx/><a:latin typeface=\"Calibri\" panose=\"020F0502020204030204\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:endParaRPr></a:p></p:txBody></p:sp>", "x": 469428, "dy": 0, "w": 5948919, "h": 873839}, {"role": "page", "xml": "<p:sp><p:nvSpPr><p:cNvPr id=\"0\" name=\"UULA TOC Page\"></p:cNvPr><p:cNvSpPr txBox=\"1\"/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x=\"598615\" y=\"6819381\"/><a:ext cx=\"342954\" cy=\"203133\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom><a:noFill/></p:spPr><p:txBody><a:bodyPr wrap=\"square\" lIns=\"0\" tIns=\"0\" rIns=\"0\" bIns=\"0\" rtlCol=\"0\"><a:spAutoFit/></a:bodyPr><a:lstStyle><a:defPPr><a:defRPr lang=\"en-US\"/></a:defPPr><a:lvl1pPr algn=\"r\" rtl=\"1\"><a:lnSpc><a:spcPct val=\"120000\"/></a:lnSpc><a:defRPr sz=\"1650\" b=\"1\"><a:latin typeface=\"Avenir Next Arabic\" panose=\"020B0503020202020204\" pitchFamily=\"34\" charset=\"-78\"/><a:cs typeface=\"Avenir Next Arabic\" panose=\"020B0503020202020204\" pitchFamily=\"34\" charset=\"-78\"/></a:defRPr></a:lvl1pPr><a:lvl2pPr marL=\"457200\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl2pPr><a:lvl3pPr marL=\"914400\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl3pPr><a:lvl4pPr marL=\"1371600\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl4pPr><a:lvl5pPr marL=\"1828800\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl5pPr><a:lvl6pPr marL=\"2286000\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl6pPr><a:lvl7pPr marL=\"2743200\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl7pPr><a:lvl8pPr marL=\"3200400\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl8pPr><a:lvl9pPr marL=\"3657600\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl9pPr></a:lstStyle><a:p><a:pPr marL=\"0\" marR=\"0\" lvl=\"0\" indent=\"0\" algn=\"ctr\" defTabSz=\"457200\" rtl=\"1\" eaLnBrk=\"1\" fontAlgn=\"auto\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:lnSpc><a:spcPct val=\"120000\"/></a:lnSpc><a:spcBef><a:spcPts val=\"0\"/></a:spcBef><a:spcAft><a:spcPts val=\"0\"/></a:spcAft><a:buClrTx/><a:buSzTx/><a:buFontTx/><a:buNone/><a:tabLst/><a:defRPr/></a:pPr><a:r><a:rPr kumimoji=\"0\" lang=\"en-US\" sz=\"1100\" b=\"0\" i=\"0\" u=\"none\" strike=\"noStrike\" kern=\"1200\" cap=\"none\" spc=\"0\" normalizeH=\"0\" baseline=\"0\" noProof=\"0\" dirty=\"0\"><a:ln><a:noFill/></a:ln><a:solidFill><a:schemeClr val=\"bg1\"/></a:solidFill><a:effectLst/><a:uLnTx/><a:uFillTx/><a:latin typeface=\"UULA Sans\" panose=\"00000300000000000000\" pitchFamily=\"2\" charset=\"-78\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"UULA Sans\" panose=\"00000300000000000000\" pitchFamily=\"2\" charset=\"-78\"/><a:hlinkClick r:id=\"\" action=\"ppaction://noaction\"></a:hlinkClick></a:rPr><a:t>113</a:t></a:r><a:endParaRPr kumimoji=\"0\" lang=\"ar-KW\" sz=\"1100\" b=\"0\" i=\"0\" u=\"none\" strike=\"noStrike\" kern=\"1200\" cap=\"none\" spc=\"0\" normalizeH=\"0\" baseline=\"0\" noProof=\"0\" dirty=\"0\"><a:ln><a:noFill/></a:ln><a:solidFill><a:schemeClr val=\"bg1\"/></a:solidFill><a:effectLst/><a:uLnTx/><a:uFillTx/><a:latin typeface=\"UULA Sans\" panose=\"00000300000000000000\" pitchFamily=\"2\" charset=\"-78\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"UULA Sans\" panose=\"00000300000000000000\" pitchFamily=\"2\" charset=\"-78\"/></a:endParaRPr></a:p></p:txBody></p:sp>", "x": 598615, "dy": 167339, "w": 342954, "h": 203133}, {"role": "name", "xml": "<p:sp><p:nvSpPr><p:cNvPr id=\"0\" name=\"UULA TOC Name\"></p:cNvPr><p:cNvSpPr txBox=\"1\"/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x=\"1070756\" y=\"6777666\"/><a:ext cx=\"4597483\" cy=\"609398\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom><a:noFill/></p:spPr><p:txBody><a:bodyPr wrap=\"square\" lIns=\"0\" tIns=\"0\" rIns=\"0\" bIns=\"0\" rtlCol=\"0\"><a:spAutoFit/></a:bodyPr><a:lstStyle><a:defPPr><a:defRPr lang=\"en-US\"/></a:defPPr><a:lvl1pPr marL=\"0\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl1pPr><a:lvl2pPr marL=\"457200\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl2pPr><a:lvl3pPr marL=\"914400\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl3pPr><a:lvl4pPr marL=\"1371600\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl4pPr><a:lvl5pPr marL=\"1828800\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl5pPr><a:lvl6pPr marL=\"2286000\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl6pPr><a:lvl7pPr marL=\"2743200\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl7pPr><a:lvl8pPr marL=\"3200400\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl8pPr><a:lvl9pPr marL=\"3657600\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl9pPr></a:lstStyle><a:p><a:pPr marL=\"0\" marR=\"0\" lvl=\"0\" indent=\"0\" algn=\"r\" defTabSz=\"457200\" rtl=\"1\" eaLnBrk=\"1\" fontAlgn=\"auto\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:lnSpc><a:spcPct val=\"120000\"/></a:lnSpc><a:spcBef><a:spcPts val=\"0\"/></a:spcBef><a:spcAft><a:spcPts val=\"0\"/></a:spcAft><a:buClrTx/><a:buSzTx/><a:buFontTx/><a:buNone/><a:tabLst/><a:defRPr/></a:pPr><a:r><a:rPr kumimoji=\"0\" lang=\"ar-KW\" sz=\"1100\" b=\"1\" i=\"0\" u=\"none\" strike=\"noStrike\" kern=\"1200\" cap=\"none\" spc=\"0\" normalizeH=\"0\" baseline=\"0\" noProof=\"0\" dirty=\"0\"><a:ln><a:noFill/></a:ln><a:solidFill><a:schemeClr val=\"bg1\"/></a:solidFill><a:effectLst/><a:uLnTx/><a:uFillTx/><a:latin typeface=\"UULA Sans\" panose=\"00000300000000000000\" pitchFamily=\"2\" charset=\"-78\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"UULA Sans\" panose=\"00000300000000000000\" pitchFamily=\"2\" charset=\"-78\"/></a:rPr><a:t>الأجوبة</a:t></a:r><a:endParaRPr kumimoji=\"0\" lang=\"en-US\" sz=\"1100\" b=\"1\" i=\"0\" u=\"none\" strike=\"noStrike\" kern=\"1200\" cap=\"none\" spc=\"0\" normalizeH=\"0\" baseline=\"0\" noProof=\"0\" dirty=\"0\"><a:ln><a:noFill/></a:ln><a:solidFill><a:schemeClr val=\"bg1\"/></a:solidFill><a:effectLst/><a:uLnTx/><a:uFillTx/><a:latin typeface=\"UULA Sans\" panose=\"00000300000000000000\" pitchFamily=\"2\" charset=\"-78\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"UULA Sans\" panose=\"00000300000000000000\" pitchFamily=\"2\" charset=\"-78\"/></a:endParaRPr></a:p><a:p><a:pPr marL=\"0\" marR=\"0\" lvl=\"0\" indent=\"0\" algn=\"r\" defTabSz=\"457200\" rtl=\"1\" eaLnBrk=\"1\" fontAlgn=\"auto\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:lnSpc><a:spcPct val=\"120000\"/></a:lnSpc><a:spcBef><a:spcPts val=\"0\"/></a:spcBef><a:spcAft><a:spcPts val=\"0\"/></a:spcAft><a:buClrTx/><a:buSzTx/><a:buFontTx/><a:buNone/><a:tabLst/><a:defRPr/></a:pPr><a:r><a:rPr lang=\"ar-KW\" sz=\"1100\" dirty=\"0\"><a:solidFill><a:schemeClr val=\"bg1\"/></a:solidFill><a:latin typeface=\"UULA Sans\" panose=\"00000300000000000000\" pitchFamily=\"2\" charset=\"-78\"/><a:cs typeface=\"UULA Sans\" panose=\"00000300000000000000\" pitchFamily=\"2\" charset=\"-78\"/></a:rPr><a:t>جمعنا لك الأجوبة لجميع أسئلة المذكرة علشان تقدر تتأكد من حلك أثناء المذاكرة.</a:t></a:r></a:p><a:p><a:pPr marL=\"0\" marR=\"0\" lvl=\"0\" indent=\"0\" algn=\"r\" defTabSz=\"457200\" rtl=\"1\" eaLnBrk=\"1\" fontAlgn=\"auto\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:lnSpc><a:spcPct val=\"120000\"/></a:lnSpc><a:spcBef><a:spcPts val=\"0\"/></a:spcBef><a:spcAft><a:spcPts val=\"0\"/></a:spcAft><a:buClrTx/><a:buSzTx/><a:buFontTx/><a:buNone/><a:tabLst/><a:defRPr/></a:pPr><a:r><a:rPr lang=\"ar-KW\" sz=\"1100\" dirty=\"0\"><a:solidFill><a:schemeClr val=\"bg1\"/></a:solidFill><a:latin typeface=\"UULA Sans\" panose=\"00000300000000000000\" pitchFamily=\"2\" charset=\"-78\"/><a:cs typeface=\"UULA Sans\" panose=\"00000300000000000000\" pitchFamily=\"2\" charset=\"-78\"/></a:rPr><a:t>افتح آخر صفحات المذكرة لتجد أجوبة كل درس.  </a:t></a:r><a:endParaRPr kumimoji=\"0\" lang=\"ar-KW\" sz=\"1100\" i=\"0\" u=\"none\" strike=\"noStrike\" kern=\"1200\" cap=\"none\" spc=\"0\" normalizeH=\"0\" baseline=\"0\" noProof=\"0\" dirty=\"0\"><a:ln><a:noFill/></a:ln><a:solidFill><a:schemeClr val=\"bg1\"/></a:solidFill><a:effectLst/><a:uLnTx/><a:uFillTx/><a:latin typeface=\"UULA Sans\" panose=\"00000300000000000000\" pitchFamily=\"2\" charset=\"-78\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"UULA Sans\" panose=\"00000300000000000000\" pitchFamily=\"2\" charset=\"-78\"/></a:endParaRPr></a:p></p:txBody></p:sp>", "x": 1070756, "dy": 125624, "w": 4597483, "h": 609398}, {"role": "num", "xml": "<p:sp><p:nvSpPr><p:cNvPr id=\"0\" name=\"UULA TOC Num\"></p:cNvPr><p:cNvSpPr txBox=\"1\"/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x=\"5789867\" y=\"6692355\"/><a:ext cx=\"502118\" cy=\"369332\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom><a:noFill/></p:spPr><p:txBody><a:bodyPr wrap=\"square\" lIns=\"0\" tIns=\"0\" rIns=\"0\" bIns=\"0\" rtlCol=\"0\"><a:spAutoFit/></a:bodyPr><a:lstStyle><a:defPPr><a:defRPr lang=\"en-US\"/></a:defPPr><a:lvl1pPr algn=\"r\" rtl=\"1\"><a:lnSpc><a:spcPct val=\"120000\"/></a:lnSpc><a:defRPr sz=\"1650\" b=\"1\"><a:latin typeface=\"Avenir Next Arabic\" panose=\"020B0503020202020204\" pitchFamily=\"34\" charset=\"-78\"/><a:cs typeface=\"Avenir Next Arabic\" panose=\"020B0503020202020204\" pitchFamily=\"34\" charset=\"-78\"/></a:defRPr></a:lvl1pPr><a:lvl2pPr marL=\"457200\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl2pPr><a:lvl3pPr marL=\"914400\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl3pPr><a:lvl4pPr marL=\"1371600\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl4pPr><a:lvl5pPr marL=\"1828800\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl5pPr><a:lvl6pPr marL=\"2286000\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl6pPr><a:lvl7pPr marL=\"2743200\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl7pPr><a:lvl8pPr marL=\"3200400\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl8pPr><a:lvl9pPr marL=\"3657600\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl9pPr></a:lstStyle><a:p><a:pPr marL=\"0\" marR=\"0\" lvl=\"0\" indent=\"0\" algn=\"ctr\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" fontAlgn=\"auto\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:lnSpc><a:spcPct val=\"120000\"/></a:lnSpc><a:spcBef><a:spcPts val=\"0\"/></a:spcBef><a:spcAft><a:spcPts val=\"0\"/></a:spcAft><a:buClrTx/><a:buSzTx/><a:buFontTx/><a:buNone/><a:tabLst/><a:defRPr/></a:pPr><a:r><a:rPr kumimoji=\"0\" lang=\"en-US\" sz=\"2000\" b=\"1\" i=\"0\" u=\"none\" strike=\"noStrike\" kern=\"1200\" cap=\"none\" spc=\"0\" normalizeH=\"0\" baseline=\"0\" noProof=\"0\" dirty=\"0\"><a:ln><a:noFill/></a:ln><a:solidFill><a:schemeClr val=\"bg1\"/></a:solidFill><a:effectLst/><a:uLnTx/><a:uFillTx/><a:latin typeface=\"UULA Sans\" panose=\"00000300000000000000\" pitchFamily=\"2\" charset=\"-78\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"UULA Sans\" panose=\"00000300000000000000\" pitchFamily=\"2\" charset=\"-78\"/></a:rPr><a:t>06</a:t></a:r></a:p></p:txBody></p:sp>", "x": 5789867, "dy": 40313, "w": 502118, "h": 369332}], "tocAnsShort": [{"role": "box", "xml": "<p:sp><p:nvSpPr><p:cNvPr id=\"0\" name=\"UULA TOC Box\"></p:cNvPr><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x=\"469428\" y=\"7779497\"/><a:ext cx=\"5948919\" cy=\"493724\"/></a:xfrm><a:prstGeom prst=\"roundRect\"><a:avLst><a:gd name=\"adj\" fmla=\"val 23842\"/></a:avLst></a:prstGeom><a:solidFill><a:srgbClr val=\"1F71DE\"/></a:solidFill><a:ln><a:noFill/></a:ln></p:spPr><p:style><a:lnRef idx=\"2\"><a:schemeClr val=\"accent1\"><a:shade val=\"50000\"/></a:schemeClr></a:lnRef><a:fillRef idx=\"1\"><a:schemeClr val=\"accent1\"/></a:fillRef><a:effectRef idx=\"0\"><a:schemeClr val=\"accent1\"/></a:effectRef><a:fontRef idx=\"minor\"><a:schemeClr val=\"lt1\"/></a:fontRef></p:style><p:txBody><a:bodyPr rtlCol=\"0\" anchor=\"ctr\"/><a:lstStyle/><a:p><a:pPr marL=\"0\" marR=\"0\" lvl=\"0\" indent=\"0\" algn=\"ctr\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" fontAlgn=\"auto\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:lnSpc><a:spcPct val=\"100000\"/></a:lnSpc><a:spcBef><a:spcPts val=\"0\"/></a:spcBef><a:spcAft><a:spcPts val=\"0\"/></a:spcAft><a:buClrTx/><a:buSzTx/><a:buFontTx/><a:buNone/><a:tabLst/><a:defRPr/></a:pPr><a:endParaRPr kumimoji=\"0\" lang=\"en-US\" sz=\"1800\" b=\"0\" i=\"0\" u=\"none\" strike=\"noStrike\" kern=\"1200\" cap=\"none\" spc=\"0\" normalizeH=\"0\" baseline=\"0\" noProof=\"0\" dirty=\"0\"><a:ln><a:noFill/></a:ln><a:solidFill><a:schemeClr val=\"bg1\"/></a:solidFill><a:effectLst/><a:uLnTx/><a:uFillTx/><a:latin typeface=\"Calibri\" panose=\"020F0502020204030204\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:endParaRPr></a:p></p:txBody></p:sp>", "x": 469428, "dy": 0, "w": 5948919, "h": 493724}, {"role": "page", "xml": "<p:sp><p:nvSpPr><p:cNvPr id=\"0\" name=\"UULA TOC Page\"></p:cNvPr><p:cNvSpPr txBox=\"1\"/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x=\"598615\" y=\"7946834\"/><a:ext cx=\"342954\" cy=\"203133\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom><a:noFill/></p:spPr><p:txBody><a:bodyPr wrap=\"square\" lIns=\"0\" tIns=\"0\" rIns=\"0\" bIns=\"0\" rtlCol=\"0\"><a:spAutoFit/></a:bodyPr><a:lstStyle><a:defPPr><a:defRPr lang=\"en-US\"/></a:defPPr><a:lvl1pPr algn=\"r\" rtl=\"1\"><a:lnSpc><a:spcPct val=\"120000\"/></a:lnSpc><a:defRPr sz=\"1650\" b=\"1\"><a:latin typeface=\"Avenir Next Arabic\" panose=\"020B0503020202020204\" pitchFamily=\"34\" charset=\"-78\"/><a:cs typeface=\"Avenir Next Arabic\" panose=\"020B0503020202020204\" pitchFamily=\"34\" charset=\"-78\"/></a:defRPr></a:lvl1pPr><a:lvl2pPr marL=\"457200\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl2pPr><a:lvl3pPr marL=\"914400\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl3pPr><a:lvl4pPr marL=\"1371600\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl4pPr><a:lvl5pPr marL=\"1828800\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl5pPr><a:lvl6pPr marL=\"2286000\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl6pPr><a:lvl7pPr marL=\"2743200\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl7pPr><a:lvl8pPr marL=\"3200400\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl8pPr><a:lvl9pPr marL=\"3657600\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl9pPr></a:lstStyle><a:p><a:pPr marL=\"0\" marR=\"0\" lvl=\"0\" indent=\"0\" algn=\"ctr\" defTabSz=\"457200\" rtl=\"1\" eaLnBrk=\"1\" fontAlgn=\"auto\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:lnSpc><a:spcPct val=\"120000\"/></a:lnSpc><a:spcBef><a:spcPts val=\"0\"/></a:spcBef><a:spcAft><a:spcPts val=\"0\"/></a:spcAft><a:buClrTx/><a:buSzTx/><a:buFontTx/><a:buNone/><a:tabLst/><a:defRPr/></a:pPr><a:r><a:rPr kumimoji=\"0\" lang=\"en-US\" sz=\"1100\" b=\"0\" i=\"0\" u=\"none\" strike=\"noStrike\" kern=\"1200\" cap=\"none\" spc=\"0\" normalizeH=\"0\" baseline=\"0\" noProof=\"0\" dirty=\"0\"><a:ln><a:noFill/></a:ln><a:solidFill><a:schemeClr val=\"bg1\"/></a:solidFill><a:effectLst/><a:uLnTx/><a:uFillTx/><a:latin typeface=\"UULA Sans\" panose=\"00000300000000000000\" pitchFamily=\"2\" charset=\"-78\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"UULA Sans\" panose=\"00000300000000000000\" pitchFamily=\"2\" charset=\"-78\"/><a:hlinkClick r:id=\"\" action=\"ppaction://noaction\"></a:hlinkClick></a:rPr><a:t>113</a:t></a:r><a:endParaRPr kumimoji=\"0\" lang=\"ar-KW\" sz=\"1100\" b=\"0\" i=\"0\" u=\"none\" strike=\"noStrike\" kern=\"1200\" cap=\"none\" spc=\"0\" normalizeH=\"0\" baseline=\"0\" noProof=\"0\" dirty=\"0\"><a:ln><a:noFill/></a:ln><a:solidFill><a:schemeClr val=\"bg1\"/></a:solidFill><a:effectLst/><a:uLnTx/><a:uFillTx/><a:latin typeface=\"UULA Sans\" panose=\"00000300000000000000\" pitchFamily=\"2\" charset=\"-78\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"UULA Sans\" panose=\"00000300000000000000\" pitchFamily=\"2\" charset=\"-78\"/></a:endParaRPr></a:p></p:txBody></p:sp>", "x": 598615, "dy": 167337, "w": 342954, "h": 203133}, {"role": "name", "xml": "<p:sp><p:nvSpPr><p:cNvPr id=\"0\" name=\"UULA TOC Name\"></p:cNvPr><p:cNvSpPr txBox=\"1\"/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x=\"3180563\" y=\"7905119\"/><a:ext cx=\"2487676\" cy=\"203133\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom><a:noFill/></p:spPr><p:txBody><a:bodyPr wrap=\"square\" lIns=\"0\" tIns=\"0\" rIns=\"0\" bIns=\"0\" rtlCol=\"0\"><a:spAutoFit/></a:bodyPr><a:lstStyle><a:defPPr><a:defRPr lang=\"en-US\"/></a:defPPr><a:lvl1pPr marL=\"0\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl1pPr><a:lvl2pPr marL=\"457200\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl2pPr><a:lvl3pPr marL=\"914400\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl3pPr><a:lvl4pPr marL=\"1371600\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl4pPr><a:lvl5pPr marL=\"1828800\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl5pPr><a:lvl6pPr marL=\"2286000\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl6pPr><a:lvl7pPr marL=\"2743200\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl7pPr><a:lvl8pPr marL=\"3200400\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl8pPr><a:lvl9pPr marL=\"3657600\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl9pPr></a:lstStyle><a:p><a:pPr marL=\"0\" marR=\"0\" lvl=\"0\" indent=\"0\" algn=\"r\" defTabSz=\"457200\" rtl=\"1\" eaLnBrk=\"1\" fontAlgn=\"auto\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:lnSpc><a:spcPct val=\"120000\"/></a:lnSpc><a:spcBef><a:spcPts val=\"0\"/></a:spcBef><a:spcAft><a:spcPts val=\"0\"/></a:spcAft><a:buClrTx/><a:buSzTx/><a:buFontTx/><a:buNone/><a:tabLst/><a:defRPr/></a:pPr><a:r><a:rPr kumimoji=\"0\" lang=\"ar-KW\" sz=\"1100\" b=\"1\" i=\"0\" u=\"none\" strike=\"noStrike\" kern=\"1200\" cap=\"none\" spc=\"0\" normalizeH=\"0\" baseline=\"0\" noProof=\"0\" dirty=\"0\"><a:ln><a:noFill/></a:ln><a:solidFill><a:schemeClr val=\"bg1\"/></a:solidFill><a:effectLst/><a:uLnTx/><a:uFillTx/><a:latin typeface=\"UULA Sans\" panose=\"00000300000000000000\" pitchFamily=\"2\" charset=\"-78\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"UULA Sans\" panose=\"00000300000000000000\" pitchFamily=\"2\" charset=\"-78\"/></a:rPr><a:t>الأجوبة</a:t></a:r></a:p></p:txBody></p:sp>", "x": 3180563, "dy": 125622, "w": 2487676, "h": 203133}, {"role": "num", "xml": "<p:sp><p:nvSpPr><p:cNvPr id=\"0\" name=\"UULA TOC Num\"></p:cNvPr><p:cNvSpPr txBox=\"1\"/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x=\"5789867\" y=\"7819808\"/><a:ext cx=\"502118\" cy=\"369332\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom><a:noFill/></p:spPr><p:txBody><a:bodyPr wrap=\"square\" lIns=\"0\" tIns=\"0\" rIns=\"0\" bIns=\"0\" rtlCol=\"0\"><a:spAutoFit/></a:bodyPr><a:lstStyle><a:defPPr><a:defRPr lang=\"en-US\"/></a:defPPr><a:lvl1pPr algn=\"r\" rtl=\"1\"><a:lnSpc><a:spcPct val=\"120000\"/></a:lnSpc><a:defRPr sz=\"1650\" b=\"1\"><a:latin typeface=\"Avenir Next Arabic\" panose=\"020B0503020202020204\" pitchFamily=\"34\" charset=\"-78\"/><a:cs typeface=\"Avenir Next Arabic\" panose=\"020B0503020202020204\" pitchFamily=\"34\" charset=\"-78\"/></a:defRPr></a:lvl1pPr><a:lvl2pPr marL=\"457200\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl2pPr><a:lvl3pPr marL=\"914400\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl3pPr><a:lvl4pPr marL=\"1371600\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl4pPr><a:lvl5pPr marL=\"1828800\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl5pPr><a:lvl6pPr marL=\"2286000\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl6pPr><a:lvl7pPr marL=\"2743200\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl7pPr><a:lvl8pPr marL=\"3200400\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl8pPr><a:lvl9pPr marL=\"3657600\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl9pPr></a:lstStyle><a:p><a:pPr marL=\"0\" marR=\"0\" lvl=\"0\" indent=\"0\" algn=\"ctr\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" fontAlgn=\"auto\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:lnSpc><a:spcPct val=\"120000\"/></a:lnSpc><a:spcBef><a:spcPts val=\"0\"/></a:spcBef><a:spcAft><a:spcPts val=\"0\"/></a:spcAft><a:buClrTx/><a:buSzTx/><a:buFontTx/><a:buNone/><a:tabLst/><a:defRPr/></a:pPr><a:r><a:rPr kumimoji=\"0\" lang=\"en-US\" sz=\"2000\" b=\"1\" i=\"0\" u=\"none\" strike=\"noStrike\" kern=\"1200\" cap=\"none\" spc=\"0\" normalizeH=\"0\" baseline=\"0\" noProof=\"0\" dirty=\"0\"><a:ln><a:noFill/></a:ln><a:solidFill><a:schemeClr val=\"bg1\"/></a:solidFill><a:effectLst/><a:uLnTx/><a:uFillTx/><a:latin typeface=\"UULA Sans\" panose=\"00000300000000000000\" pitchFamily=\"2\" charset=\"-78\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"UULA Sans\" panose=\"00000300000000000000\" pitchFamily=\"2\" charset=\"-78\"/></a:rPr><a:t>06</a:t></a:r></a:p></p:txBody></p:sp>", "x": 5789867, "dy": 40311, "w": 502118, "h": 369332}], "tocSub": [{"role": "box", "xml": "<p:sp><p:nvSpPr><p:cNvPr id=\"0\" name=\"UULA TOC Box\"></p:cNvPr><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x=\"457203\" y=\"1153701\"/><a:ext cx=\"5939997\" cy=\"1784481\"/></a:xfrm><a:prstGeom prst=\"roundRect\"><a:avLst><a:gd name=\"adj\" fmla=\"val 9004\"/></a:avLst></a:prstGeom><a:solidFill><a:schemeClr val=\"bg1\"><a:lumMod val=\"95000\"/></a:schemeClr></a:solidFill><a:ln><a:noFill/></a:ln></p:spPr><p:style><a:lnRef idx=\"2\"><a:schemeClr val=\"accent1\"><a:shade val=\"50000\"/></a:schemeClr></a:lnRef><a:fillRef idx=\"1\"><a:schemeClr val=\"accent1\"/></a:fillRef><a:effectRef idx=\"0\"><a:schemeClr val=\"accent1\"/></a:effectRef><a:fontRef idx=\"minor\"><a:schemeClr val=\"lt1\"/></a:fontRef></p:style><p:txBody><a:bodyPr rtlCol=\"0\" anchor=\"ctr\"/><a:lstStyle/><a:p><a:pPr marL=\"0\" marR=\"0\" lvl=\"0\" indent=\"0\" algn=\"ctr\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" fontAlgn=\"auto\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:lnSpc><a:spcPct val=\"100000\"/></a:lnSpc><a:spcBef><a:spcPts val=\"0\"/></a:spcBef><a:spcAft><a:spcPts val=\"0\"/></a:spcAft><a:buClrTx/><a:buSzTx/><a:buFontTx/><a:buNone/><a:tabLst/><a:defRPr/></a:pPr><a:endParaRPr kumimoji=\"0\" lang=\"en-US\" sz=\"1800\" b=\"0\" i=\"0\" u=\"none\" strike=\"noStrike\" kern=\"1200\" cap=\"none\" spc=\"0\" normalizeH=\"0\" baseline=\"0\" noProof=\"0\" dirty=\"0\"><a:ln><a:noFill/></a:ln><a:solidFill><a:prstClr val=\"white\"/></a:solidFill><a:effectLst/><a:uLnTx/><a:uFillTx/><a:latin typeface=\"Calibri\" panose=\"020F0502020204030204\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:endParaRPr></a:p></p:txBody></p:sp>", "x": 457203, "dy": 0, "w": 5939997, "h": 1784481}, {"role": "name", "xml": "<p:sp><p:nvSpPr><p:cNvPr id=\"0\" name=\"UULA TOC Name\"></p:cNvPr><p:cNvSpPr txBox=\"1\"/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x=\"1828801\" y=\"1232309\"/><a:ext cx=\"3832374\" cy=\"1523494\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom><a:noFill/></p:spPr><p:txBody><a:bodyPr wrap=\"square\" lIns=\"0\" tIns=\"0\" rIns=\"0\" bIns=\"0\" rtlCol=\"0\"><a:spAutoFit/></a:bodyPr><a:lstStyle><a:defPPr><a:defRPr lang=\"en-US\"/></a:defPPr><a:lvl1pPr algn=\"r\" rtl=\"1\"><a:lnSpc><a:spcPct val=\"120000\"/></a:lnSpc><a:defRPr sz=\"1100\" b=\"1\"><a:latin typeface=\"Avenir Next Arabic\" panose=\"020B0503020202020204\" pitchFamily=\"34\" charset=\"-78\"/><a:cs typeface=\"Avenir Next Arabic\" panose=\"020B0503020202020204\" pitchFamily=\"34\" charset=\"-78\"/></a:defRPr></a:lvl1pPr><a:lvl2pPr marL=\"457200\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl2pPr><a:lvl3pPr marL=\"914400\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl3pPr><a:lvl4pPr marL=\"1371600\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl4pPr><a:lvl5pPr marL=\"1828800\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl5pPr><a:lvl6pPr marL=\"2286000\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl6pPr><a:lvl7pPr marL=\"2743200\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl7pPr><a:lvl8pPr marL=\"3200400\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl8pPr><a:lvl9pPr marL=\"3657600\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl9pPr></a:lstStyle><a:p><a:pPr marL=\"0\" marR=\"0\" lvl=\"0\" indent=\"0\" algn=\"r\" defTabSz=\"457200\" rtl=\"1\" eaLnBrk=\"1\" fontAlgn=\"auto\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:lnSpc><a:spcPct val=\"120000\"/></a:lnSpc><a:spcBef><a:spcPts val=\"0\"/></a:spcBef><a:spcAft><a:spcPts val=\"0\"/></a:spcAft><a:buClrTx/><a:buSzTx/><a:buFontTx/><a:buNone/><a:tabLst/><a:defRPr/></a:pPr><a:r><a:rPr kumimoji=\"0\" lang=\"ar-SA\" sz=\"1100\" b=\"1\" i=\"0\" u=\"none\" strike=\"noStrike\" kern=\"1200\" cap=\"none\" spc=\"0\" normalizeH=\"0\" baseline=\"0\" noProof=\"0\" dirty=\"0\"><a:ln><a:noFill/></a:ln><a:solidFill><a:prstClr val=\"black\"/></a:solidFill><a:effectLst/><a:uLnTx/><a:uFillTx/><a:latin typeface=\"UULA Sans\" panose=\"00000300000000000000\" pitchFamily=\"2\" charset=\"-78\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"UULA Sans\" panose=\"00000300000000000000\" pitchFamily=\"2\" charset=\"-78\"/></a:rPr><a:t>مشكلة التلوث </a:t></a:r></a:p><a:p><a:pPr marL=\"0\" marR=\"0\" lvl=\"0\" indent=\"0\" algn=\"r\" defTabSz=\"457200\" rtl=\"1\" eaLnBrk=\"1\" fontAlgn=\"auto\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:lnSpc><a:spcPct val=\"120000\"/></a:lnSpc><a:spcBef><a:spcPts val=\"0\"/></a:spcBef><a:spcAft><a:spcPts val=\"0\"/></a:spcAft><a:buClrTx/><a:buSzTx/><a:buFontTx/><a:buNone/><a:tabLst/><a:defRPr/></a:pPr><a:r><a:rPr kumimoji=\"0\" lang=\"ar-KW\" sz=\"1100\" b=\"0\" i=\"0\" u=\"none\" strike=\"noStrike\" kern=\"1200\" cap=\"none\" spc=\"0\" normalizeH=\"0\" baseline=\"0\" noProof=\"0\" dirty=\"0\"><a:ln><a:noFill/></a:ln><a:solidFill><a:prstClr val=\"black\"/></a:solidFill><a:effectLst/><a:uLnTx/><a:uFillTx/><a:latin typeface=\"UULA Sans\" panose=\"00000300000000000000\" pitchFamily=\"2\" charset=\"-78\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"UULA Sans\" panose=\"00000300000000000000\" pitchFamily=\"2\" charset=\"-78\"/></a:rPr><a:t>مفهوم التلوث البيئي</a:t></a:r></a:p><a:p><a:pPr><a:defRPr/></a:pPr><a:r><a:rPr lang=\"ar-KW\" b=\"0\" dirty=\"0\"><a:solidFill><a:prstClr val=\"black\"/></a:solidFill><a:latin typeface=\"UULA Sans\" panose=\"00000300000000000000\" pitchFamily=\"2\" charset=\"-78\"/><a:cs typeface=\"UULA Sans\" panose=\"00000300000000000000\" pitchFamily=\"2\" charset=\"-78\"/></a:rPr><a:t>أنواع  التلوث </a:t></a:r><a:endParaRPr lang=\"en-AU\" b=\"0\" dirty=\"0\"><a:solidFill><a:prstClr val=\"black\"/></a:solidFill><a:latin typeface=\"UULA Sans\" panose=\"00000300000000000000\" pitchFamily=\"2\" charset=\"-78\"/><a:cs typeface=\"UULA Sans\" panose=\"00000300000000000000\" pitchFamily=\"2\" charset=\"-78\"/></a:endParaRPr></a:p><a:p><a:pPr lvl=\"1\" algn=\"r\" rtl=\"1\"><a:defRPr/></a:pPr><a:r><a:rPr lang=\"ar-KW\" sz=\"1100\" dirty=\"0\"><a:solidFill><a:prstClr val=\"black\"/></a:solidFill><a:latin typeface=\"UULA Sans\" panose=\"00000300000000000000\" pitchFamily=\"2\" charset=\"-78\"/><a:cs typeface=\"UULA Sans\" panose=\"00000300000000000000\" pitchFamily=\"2\" charset=\"-78\"/></a:rPr><a:t>التلوث الهوائي</a:t></a:r><a:endParaRPr lang=\"en-AU\" sz=\"1100\" dirty=\"0\"><a:solidFill><a:prstClr val=\"black\"/></a:solidFill><a:latin typeface=\"UULA Sans\" panose=\"00000300000000000000\" pitchFamily=\"2\" charset=\"-78\"/><a:cs typeface=\"UULA Sans\" panose=\"00000300000000000000\" pitchFamily=\"2\" charset=\"-78\"/></a:endParaRPr></a:p><a:p><a:pPr lvl=\"1\" algn=\"r\" rtl=\"1\"><a:defRPr/></a:pPr><a:r><a:rPr lang=\"ar-KW\" sz=\"1100\" b=\"0\" dirty=\"0\"><a:solidFill><a:prstClr val=\"black\"/></a:solidFill><a:latin typeface=\"UULA Sans\" panose=\"00000300000000000000\" pitchFamily=\"2\" charset=\"-78\"/><a:cs typeface=\"UULA Sans\" panose=\"00000300000000000000\" pitchFamily=\"2\" charset=\"-78\"/></a:rPr><a:t>التلوث المائي</a:t></a:r></a:p><a:p><a:pPr lvl=\"1\" algn=\"r\" rtl=\"1\"><a:defRPr/></a:pPr><a:r><a:rPr lang=\"ar-KW\" sz=\"1100\" b=\"0\" dirty=\"0\"><a:solidFill><a:prstClr val=\"black\"/></a:solidFill><a:latin typeface=\"UULA Sans\" panose=\"00000300000000000000\" pitchFamily=\"2\" charset=\"-78\"/><a:cs typeface=\"UULA Sans\" panose=\"00000300000000000000\" pitchFamily=\"2\" charset=\"-78\"/></a:rPr><a:t>التلوث الضوضائي</a:t></a:r></a:p><a:p><a:pPr><a:defRPr/></a:pPr><a:r><a:rPr lang=\"ar-KW\" b=\"0\" dirty=\"0\"><a:solidFill><a:prstClr val=\"black\"/></a:solidFill><a:latin typeface=\"UULA Sans\" panose=\"00000300000000000000\" pitchFamily=\"2\" charset=\"-78\"/><a:cs typeface=\"UULA Sans\" panose=\"00000300000000000000\" pitchFamily=\"2\" charset=\"-78\"/></a:rPr><a:t>التلوث البيئي مشكلة عالمية</a:t></a:r></a:p><a:p><a:pPr><a:defRPr/></a:pPr><a:r><a:rPr lang=\"ar-KW\" b=\"0\" dirty=\"0\"><a:solidFill><a:prstClr val=\"black\"/></a:solidFill><a:latin typeface=\"UULA Sans\" panose=\"00000300000000000000\" pitchFamily=\"2\" charset=\"-78\"/><a:cs typeface=\"UULA Sans\" panose=\"00000300000000000000\" pitchFamily=\"2\" charset=\"-78\"/></a:rPr><a:t>كارثة الكويت البيئية </a:t></a:r></a:p></p:txBody></p:sp>", "x": 1828801, "dy": 78608, "w": 3832374, "h": 1523494}, {"role": "num", "xml": "<p:sp><p:nvSpPr><p:cNvPr id=\"0\" name=\"UULA TOC Num\"></p:cNvPr><p:cNvSpPr txBox=\"1\"/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x=\"5784722\" y=\"1229211\"/><a:ext cx=\"502118\" cy=\"369332\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom><a:noFill/></p:spPr><p:txBody><a:bodyPr wrap=\"square\" lIns=\"0\" tIns=\"0\" rIns=\"0\" bIns=\"0\" rtlCol=\"0\"><a:spAutoFit/></a:bodyPr><a:lstStyle><a:defPPr><a:defRPr lang=\"en-US\"/></a:defPPr><a:lvl1pPr algn=\"r\" rtl=\"1\"><a:lnSpc><a:spcPct val=\"120000\"/></a:lnSpc><a:defRPr sz=\"1650\" b=\"1\"><a:latin typeface=\"Avenir Next Arabic\" panose=\"020B0503020202020204\" pitchFamily=\"34\" charset=\"-78\"/><a:cs typeface=\"Avenir Next Arabic\" panose=\"020B0503020202020204\" pitchFamily=\"34\" charset=\"-78\"/></a:defRPr></a:lvl1pPr><a:lvl2pPr marL=\"457200\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl2pPr><a:lvl3pPr marL=\"914400\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl3pPr><a:lvl4pPr marL=\"1371600\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl4pPr><a:lvl5pPr marL=\"1828800\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl5pPr><a:lvl6pPr marL=\"2286000\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl6pPr><a:lvl7pPr marL=\"2743200\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl7pPr><a:lvl8pPr marL=\"3200400\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl8pPr><a:lvl9pPr marL=\"3657600\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl9pPr></a:lstStyle><a:p><a:pPr marL=\"0\" marR=\"0\" lvl=\"0\" indent=\"0\" algn=\"ctr\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" fontAlgn=\"auto\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:lnSpc><a:spcPct val=\"120000\"/></a:lnSpc><a:spcBef><a:spcPts val=\"0\"/></a:spcBef><a:spcAft><a:spcPts val=\"0\"/></a:spcAft><a:buClrTx/><a:buSzTx/><a:buFontTx/><a:buNone/><a:tabLst/><a:defRPr/></a:pPr><a:r><a:rPr kumimoji=\"0\" lang=\"en-US\" sz=\"2000\" b=\"1\" i=\"0\" u=\"none\" strike=\"noStrike\" kern=\"1200\" cap=\"none\" spc=\"0\" normalizeH=\"0\" baseline=\"0\" noProof=\"0\" dirty=\"0\"><a:ln><a:noFill/></a:ln><a:solidFill><a:prstClr val=\"white\"><a:lumMod val=\"75000\"/></a:prstClr></a:solidFill><a:effectLst/><a:uLnTx/><a:uFillTx/><a:latin typeface=\"UULA Sans\" panose=\"00000300000000000000\" pitchFamily=\"2\" charset=\"-78\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"UULA Sans\" panose=\"00000300000000000000\" pitchFamily=\"2\" charset=\"-78\"/></a:rPr><a:t>01</a:t></a:r></a:p></p:txBody></p:sp>", "x": 5784722, "dy": 75510, "w": 502118, "h": 369332}, {"role": "page", "xml": "<p:sp><p:nvSpPr><p:cNvPr id=\"0\" name=\"UULA TOC Page\"></p:cNvPr><p:cNvSpPr txBox=\"1\"/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x=\"628571\" y=\"1232309\"/><a:ext cx=\"342954\" cy=\"1625060\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom><a:noFill/></p:spPr><p:txBody><a:bodyPr wrap=\"square\" lIns=\"0\" tIns=\"0\" rIns=\"0\" bIns=\"0\" rtlCol=\"0\"><a:spAutoFit/></a:bodyPr><a:lstStyle><a:defPPr><a:defRPr lang=\"en-US\"/></a:defPPr><a:lvl1pPr algn=\"r\" rtl=\"1\"><a:lnSpc><a:spcPct val=\"120000\"/></a:lnSpc><a:defRPr sz=\"1650\" b=\"1\"><a:latin typeface=\"Avenir Next Arabic\" panose=\"020B0503020202020204\" pitchFamily=\"34\" charset=\"-78\"/><a:cs typeface=\"Avenir Next Arabic\" panose=\"020B0503020202020204\" pitchFamily=\"34\" charset=\"-78\"/></a:defRPr></a:lvl1pPr><a:lvl2pPr marL=\"457200\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl2pPr><a:lvl3pPr marL=\"914400\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl3pPr><a:lvl4pPr marL=\"1371600\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl4pPr><a:lvl5pPr marL=\"1828800\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl5pPr><a:lvl6pPr marL=\"2286000\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl6pPr><a:lvl7pPr marL=\"2743200\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl7pPr><a:lvl8pPr marL=\"3200400\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl8pPr><a:lvl9pPr marL=\"3657600\" algn=\"l\" defTabSz=\"457200\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl9pPr></a:lstStyle><a:p><a:pPr marL=\"0\" marR=\"0\" lvl=\"0\" indent=\"0\" algn=\"ctr\" defTabSz=\"457200\" rtl=\"1\" eaLnBrk=\"1\" fontAlgn=\"auto\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:lnSpc><a:spcPct val=\"120000\"/></a:lnSpc><a:spcBef><a:spcPts val=\"0\"/></a:spcBef><a:spcAft><a:spcPts val=\"0\"/></a:spcAft><a:buClrTx/><a:buSzTx/><a:buFontTx/><a:buNone/><a:tabLst/><a:defRPr/></a:pPr><a:endParaRPr kumimoji=\"0\" lang=\"en-US\" sz=\"1100\" b=\"1\" i=\"0\" u=\"none\" strike=\"noStrike\" kern=\"1200\" cap=\"none\" spc=\"0\" normalizeH=\"0\" baseline=\"0\" noProof=\"0\" dirty=\"0\"><a:ln><a:noFill/></a:ln><a:solidFill><a:prstClr val=\"black\"/></a:solidFill><a:effectLst/><a:uLnTx/><a:uFillTx/><a:latin typeface=\"UULA Sans\" panose=\"00000300000000000000\" pitchFamily=\"2\" charset=\"-78\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"UULA Sans\" panose=\"00000300000000000000\" pitchFamily=\"2\" charset=\"-78\"/></a:endParaRPr></a:p><a:p><a:pPr marL=\"0\" marR=\"0\" lvl=\"0\" indent=\"0\" algn=\"ctr\" defTabSz=\"457200\" rtl=\"1\" eaLnBrk=\"1\" fontAlgn=\"auto\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:lnSpc><a:spcPct val=\"120000\"/></a:lnSpc><a:spcBef><a:spcPts val=\"0\"/></a:spcBef><a:spcAft><a:spcPts val=\"0\"/></a:spcAft><a:buClrTx/><a:buSzTx/><a:buFontTx/><a:buNone/><a:tabLst/><a:defRPr/></a:pPr><a:r><a:rPr kumimoji=\"0\" lang=\"en-US\" sz=\"1100\" b=\"0\" i=\"0\" u=\"none\" strike=\"noStrike\" kern=\"1200\" cap=\"none\" spc=\"0\" normalizeH=\"0\" baseline=\"0\" noProof=\"0\" dirty=\"0\"><a:ln><a:noFill/></a:ln><a:solidFill><a:prstClr val=\"black\"/></a:solidFill><a:effectLst/><a:uLnTx/><a:uFillTx/><a:latin typeface=\"UULA Sans\" panose=\"00000300000000000000\" pitchFamily=\"2\" charset=\"-78\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"UULA Sans\" panose=\"00000300000000000000\" pitchFamily=\"2\" charset=\"-78\"/></a:rPr><a:t>1</a:t></a:r></a:p><a:p><a:pPr algn=\"ctr\"><a:defRPr/></a:pPr><a:r><a:rPr lang=\"en-US\" sz=\"1100\" b=\"0\" dirty=\"0\"><a:solidFill><a:prstClr val=\"black\"/></a:solidFill><a:latin typeface=\"UULA Sans\" panose=\"00000300000000000000\" pitchFamily=\"2\" charset=\"-78\"/><a:cs typeface=\"UULA Sans\" panose=\"00000300000000000000\" pitchFamily=\"2\" charset=\"-78\"/></a:rPr><a:t>2</a:t></a:r></a:p><a:p><a:pPr algn=\"ctr\"><a:defRPr/></a:pPr><a:endParaRPr lang=\"en-US\" sz=\"1100\" b=\"0\" dirty=\"0\"><a:solidFill><a:prstClr val=\"black\"/></a:solidFill><a:latin typeface=\"UULA Sans\" panose=\"00000300000000000000\" pitchFamily=\"2\" charset=\"-78\"/><a:cs typeface=\"UULA Sans\" panose=\"00000300000000000000\" pitchFamily=\"2\" charset=\"-78\"/></a:endParaRPr></a:p><a:p><a:pPr algn=\"ctr\"><a:defRPr/></a:pPr><a:r><a:rPr lang=\"en-US\" sz=\"1100\" b=\"0\" dirty=\"0\"><a:solidFill><a:prstClr val=\"black\"/></a:solidFill><a:latin typeface=\"UULA Sans\" panose=\"00000300000000000000\" pitchFamily=\"2\" charset=\"-78\"/><a:cs typeface=\"UULA Sans\" panose=\"00000300000000000000\" pitchFamily=\"2\" charset=\"-78\"/></a:rPr><a:t>6</a:t></a:r></a:p><a:p><a:pPr algn=\"ctr\"><a:defRPr/></a:pPr><a:r><a:rPr lang=\"en-US\" sz=\"1100\" b=\"0\" dirty=\"0\"><a:solidFill><a:prstClr val=\"black\"/></a:solidFill><a:latin typeface=\"UULA Sans\" panose=\"00000300000000000000\" pitchFamily=\"2\" charset=\"-78\"/><a:cs typeface=\"UULA Sans\" panose=\"00000300000000000000\" pitchFamily=\"2\" charset=\"-78\"/></a:rPr><a:t>8</a:t></a:r></a:p><a:p><a:pPr algn=\"ctr\"><a:defRPr/></a:pPr><a:r><a:rPr lang=\"en-US\" sz=\"1100\" b=\"0\" dirty=\"0\"><a:solidFill><a:prstClr val=\"black\"/></a:solidFill><a:latin typeface=\"UULA Sans\" panose=\"00000300000000000000\" pitchFamily=\"2\" charset=\"-78\"/><a:cs typeface=\"UULA Sans\" panose=\"00000300000000000000\" pitchFamily=\"2\" charset=\"-78\"/></a:rPr><a:t>9</a:t></a:r></a:p><a:p><a:pPr algn=\"ctr\"><a:defRPr/></a:pPr><a:r><a:rPr lang=\"en-US\" sz=\"1100\" b=\"0\" dirty=\"0\"><a:solidFill><a:prstClr val=\"black\"/></a:solidFill><a:latin typeface=\"UULA Sans\" panose=\"00000300000000000000\" pitchFamily=\"2\" charset=\"-78\"/><a:cs typeface=\"UULA Sans\" panose=\"00000300000000000000\" pitchFamily=\"2\" charset=\"-78\"/></a:rPr><a:t>11</a:t></a:r></a:p></p:txBody></p:sp>", "x": 628571, "dy": 78608, "w": 342954, "h": 1625060}], "tocHead": [{"role": "head", "xml": "<p:sp><p:nvSpPr><p:cNvPr id=\"0\" name=\"UULA TOC Head\"></p:cNvPr><p:cNvSpPr txBox=\"1\"/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x=\"457204\" y=\"544787\"/><a:ext cx=\"5939997\" cy=\"338554\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom><a:noFill/></p:spPr><p:txBody><a:bodyPr wrap=\"square\" lIns=\"0\" tIns=\"0\" rIns=\"0\" bIns=\"0\" rtlCol=\"0\"><a:spAutoFit/></a:bodyPr><a:lstStyle><a:defPPr><a:defRPr lang=\"en-US\"/></a:defPPr><a:lvl1pPr marL=\"285750\" indent=\"-285750\" algn=\"just\" defTabSz=\"456834\" rtl=\"1\"><a:buFont typeface=\"Wingdings\" panose=\"05000000000000000000\" pitchFamily=\"2\" charset=\"2\"/><a:buChar char=\"§\"/><a:defRPr sz=\"1400\"><a:latin typeface=\"Cairo\" panose=\"00000500000000000000\" pitchFamily=\"2\" charset=\"-78\"/><a:cs typeface=\"Cairo\" panose=\"00000500000000000000\" pitchFamily=\"2\" charset=\"-78\"/></a:defRPr></a:lvl1pPr></a:lstStyle><a:p><a:pPr marL=\"0\" indent=\"0\" algn=\"r\" rtl=\"0\"><a:buNone/></a:pPr><a:r><a:rPr lang=\"ar-KW\" sz=\"2200\" b=\"1\" dirty=\"0\"><a:ln w=\"25400\"><a:noFill/></a:ln><a:latin typeface=\"UULA Sans\" panose=\"00000300000000000000\" pitchFamily=\"2\" charset=\"-78\"/><a:cs typeface=\"UULA Sans\" panose=\"00000300000000000000\" pitchFamily=\"2\" charset=\"-78\"/></a:rPr><a:t>قائمة المحتوى</a:t></a:r><a:endParaRPr lang=\"ar-EG\" sz=\"2200\" b=\"1\" dirty=\"0\"><a:ln w=\"25400\"><a:noFill/></a:ln><a:latin typeface=\"UULA Sans\" panose=\"00000300000000000000\" pitchFamily=\"2\" charset=\"-78\"/><a:cs typeface=\"UULA Sans\" panose=\"00000300000000000000\" pitchFamily=\"2\" charset=\"-78\"/></a:endParaRPr></a:p></p:txBody></p:sp>", "x": 457204, "dy": 0, "w": 5939997, "h": 338554, "y": 544787}]};
 </script>
 <script>// UULA Restyle — XML engine: turns one slide (a single-slide package from slide.exportAsBase64)
 // into the UULA study-guide style, and builds the ready templates. No Office.js here.
@@ -1428,10 +1466,12 @@ function picX(name, rId, x, y, w, h, o) {
   return '<p:pic><p:nvPicPr><p:cNvPr id="' + nid() + '" name="' + esc(name) + '"' + (o.descr ? ' descr="' + esc(o.descr) + '"' : '') + '>' + (o.link ? '<a:hlinkClick r:id="' + o.link + '"/>' : '') + '</p:cNvPr><p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr><p:blipFill' + (o.crop ? ' rotWithShape="1"' : '') + '><a:blip r:embed="' + rId + '"/>' + (o.crop ? '<a:srcRect l="' + (o.crop.l || 0) + '" r="' + (o.crop.r || 0) + '"/><a:stretch/>' : '<a:stretch><a:fillRect/></a:stretch>') + '</p:blipFill><p:spPr><a:xfrm><a:off x="' + Math.round(x) + '" y="' + Math.round(y) + '"/><a:ext cx="' + Math.round(w) + '" cy="' + Math.round(h) + '"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom>' + (o.border ? '<a:ln w="6350"><a:solidFill><a:srgbClr val="D9D9D9"/></a:solidFill></a:ln>' : '') + '</p:spPr></p:pic>';
 }
 function pillX(term, x, y, w) {
-  return '<p:sp><p:nvSpPr><p:cNvPr id="' + nid() + '" name="UULA Definition Pill"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="' + Math.round(x) + '" y="' + Math.round(y) + '"/><a:ext cx="' + Math.round(w) + '" cy="254000"/></a:xfrm><a:prstGeom prst="roundRect"><a:avLst><a:gd name="adj" fmla="val 50000"/></a:avLst></a:prstGeom><a:solidFill><a:srgbClr val="1F71DE"/></a:solidFill><a:ln><a:noFill/></a:ln></p:spPr><p:txBody><a:bodyPr wrap="none" lIns="0" tIns="0" rIns="0" bIns="0" rtlCol="0" anchor="ctr"><a:noAutofit/></a:bodyPr><a:lstStyle/>'
+  return '<p:sp><p:nvSpPr><p:cNvPr id="' + nid() + '" name="UULA Definition Pill"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="' + Math.round(x) + '" y="' + Math.round(y) + '"/><a:ext cx="' + Math.round(w) + '" cy="' + SG.pill.h + '"/></a:xfrm><a:prstGeom prst="roundRect"><a:avLst><a:gd name="adj" fmla="val 50000"/></a:avLst></a:prstGeom><a:solidFill><a:srgbClr val="' + SG.pill.color + '"/></a:solidFill><a:ln><a:solidFill><a:srgbClr val="' + SG.pill.color + '"/></a:solidFill></a:ln></p:spPr><p:txBody><a:bodyPr wrap="none" lIns="0" tIns="0" rIns="0" bIns="0" rtlCol="0" anchor="ctr"><a:noAutofit/></a:bodyPr><a:lstStyle/>'
     + pX(term, { algn: 'ctr', b: 1, c: 'FFFFFF' }) + '</p:txBody></p:sp>';
 }
-const pillW = term => Math.max(75.6, term.length * 6 + 24) * PT;
+// p.32: 959944 for a short term, else as wide as the term; a Latin term (English) puts the box on the left
+const pillW = term => Math.max(SG.pill.w, (term.length * 6 + 24) * PT);
+const pillLtr = term => /[A-Za-z]/.test(term) && !/[\u0600-\u06FF]/.test(term);
 // «بصيغة أخرى» (SG 4.4 p.42): one rounded box holding the text, as wide as its text, its right edge at `right`;
 // the star inside it on the right. The heading «ممكن أن يأتي السؤال بصيغة أخرى:» is regular, the other wording
 // after it bold only when it is two words or less. Returns { box, star, w, h, lines }.
@@ -1642,6 +1682,9 @@ function restyle(pkg, opts) {
     t0.textContent = t0.textContent.slice(Math.min(t0.textContent.length, m[0].length)).replace(/^\s+/, '');
     t.pill = { term, w: pillW(term) };
   }
+  // p.32: the short terms of a page share one width (the widest of them); a long term keeps its own
+  { const shortP = live.filter(x => x.pill && x.pill.w <= (W - 2 * M) * SG.pill.longFrac);
+    const pw = Math.max(0, ...shortP.map(x => x.pill.w)); shortP.forEach(x => { x.pill.w = pw; }); }
 
   // 5) containers (a free text starting with ملاحظة / نشاط / قال تعالى … gets its own container)
   for (const t of live.filter(x => !x.drop && x.kind === 'text' && !x.box && !x.boxText && !['lesson', 'chapter'].includes(x.role))) {
@@ -1906,11 +1949,16 @@ function layoutPass(plan, heights, mode) {
       }
       let bottomNow;
       if (it.pill) {
-        const pw = it.pill.w, long = pw > (x1 - x0) / 3;
-        pos[it.pill.idx] = { x: x + w - pw, y: Math.round(y), w: pw, h: 254000 };
-        if (long) pos[it.idx] = { x, y: Math.round(y + 254000 + 4 * PT), w };
-        else pos[it.idx] = { x, y: Math.round(y + 1.5 * PT), w: Math.max(40 * PT, w - pw - 8 * PT) };
-        bottomNow = y + Math.max(254000, (long ? 254000 + 4 * PT : 1.5 * PT) + hOf(it, pos[it.idx].w));
+        // p.32: beside the box 100800 away (one line in the middle of its height, more on its top), or under it
+        // when the term is longer than a third of the line; the box on the right (on the left for English)
+        const P = SG.pill, pw = it.pill.w, long = pw > (x1 - x0) * P.longFrac, ltr = pillLtr(it.pill.term);
+        pos[it.pill.idx] = { x: ltr ? x : x + w - pw, y: Math.round(y), w: pw, h: P.h };
+        if (long) pos[it.idx] = { x, y: Math.round(y + P.h + P.underGap), w };
+        else {
+          const tw = Math.max(40 * PT, w - pw - P.gap), th = hOf(it, tw);
+          pos[it.idx] = { x: ltr ? x + pw + P.gap : x, y: Math.round(th <= 1.3 * ROW ? y + (P.h - th) / 2 : y), w: tw };
+        }
+        bottomNow = y + Math.max(P.h, (long ? P.h + P.underGap : 0) + hOf(it, pos[it.idx].w));
       } else {
         const p = { x: Math.round(x), y: Math.round(y), w: Math.round(w) };
         if (['pic', 'group', 'qr', 'icon', 'object', 'chip', 'shape', 'ink'].includes(it.kind)) p.h = Math.round(it.g0.h * (w / (it.g0.w || w)));
@@ -2153,7 +2201,8 @@ function applyRole(pkg, role, opt) {
         const ic = frag(doc, picX('UULA ' + B.name + ' Icon', rels.image(B.icon), role === 'other' ? bx + bw - 18 * PT : Math.max(tx + tw + 2 * PT, W - 47 * PT), role === 'other' ? top + 2 * PT : top + ROW - 2 * PT, iconW(B.icon), iconH(B.icon)));
         spTree.insertBefore(ic, t.el.nextSibling); rec.iconEl = ic;
       }
-      if (B.line) { const ln = frag(doc, lineX(W - 40 * PT, top + ROW + 17 * PT, Math.max(ROW, est - 17 * PT), B.line)); spTree.insertBefore(ln, t.el.nextSibling); rec.lineEl = ln; }
+      // p.57: the green line only from three lines of text (up to two: no line)
+      if (B.line && est >= SG.box.quote.lineMinLines * 169277 * 0.85) { const ln = frag(doc, lineX(W - 40 * PT, top + ROW + 17 * PT, Math.max(ROW, est - 17 * PT), B.line)); spTree.insertBefore(ln, t.el.nextSibling); rec.lineEl = ln; }
       rec.boxEl = box;
       // the pane puts the object on the grid and moves what is under it (with the real heights)
     }
@@ -2232,7 +2281,8 @@ function spaceFlags(pkg) {
   const doc = parseXml(pkg.files.slide);
   return topItems(doc).map(el => {
     const c = core(el), n = cnvOf(c), name = n ? n.getAttribute('name') || '' : '';
-    const ps = desc(c, 'a', 'p').filter(p => desc(p, 'a', 't').some(t => t.textContent.trim()));
+    // a paragraph that is only an equation (m:t, no a:t) counts too: a math question often starts with Q and a formula
+    const ps = desc(c, 'a', 'p').filter(p => desc(p, 'a', 't').some(t => t.textContent.trim()) || desc(p, 'm', 't').some(t => t.textContent.trim()));
     const p = ps[0], tx = p ? desc(p, 'a', 't').map(x => x.textContent).join('') : '';
     const rs = p ? desc(p, 'a', 'r').filter(r => (kid(r, 't', 'a') || {}).textContent && kid(r, 't', 'a').textContent.trim()) : [];
     const rp = rs[0] && kid(rs[0], 'rPr', 'a'), clr = rp && desc(rp, 'a', 'srgbClr')[0];
@@ -2709,7 +2759,7 @@ function wrapBox(pkg, type) {
     icon = frag(doc, picX('UULA ' + B.name + ' Icon', rels.image(B.icon), small ? x1 + 6 * PT : besideR ? x1 - 16 * PT : W - 47 * PT, small ? top + 2 * PT : top + ROW - 2 * PT, iconW(B.icon), iconH(B.icon)));
     spTree.appendChild(icon);
   }
-  if (B.line) { line = frag(doc, lineX(W - 40 * PT, top + ROW + 17 * PT, Math.max(ROW, (y1 - y0) - 17 * PT), B.line)); spTree.appendChild(line); }
+  if (B.line && (y1 - y0) >= SG.box.quote.lineMinLines * 169277 * 0.85) { line = frag(doc, lineX(W - 40 * PT, top + ROW + 17 * PT, Math.max(ROW, (y1 - y0) - 17 * PT), B.line)); spTree.appendChild(line); }
   markNames(doc);
   const order = topItems(doc);
   return { xml: serialize(doc), rels, W, H, small, minH: B.grad ? 68 * PT : 0,
@@ -3168,7 +3218,9 @@ const USUB = (() => {
     // other rule of their own (no exceptions pages), so their pages are the shared tools + the verse and hadith tools
     { id: 'quran', pages: '26', ar: 'القرآن الكريم', short: 'القرآن', en: 'Quran', col: '2AB672' },
     { id: 'social', pages: '26', ar: 'الاجتماعيات', en: 'Social studies', col: 'C45A11' },
-    { id: 'ksa', pages: '138–139', ar: 'التحصيلي والقدرات (KSA)', short: 'KSA', en: 'KSA', col: '006C35' }
+    { id: 'ksa', pages: '138–139', ar: 'التحصيلي والقدرات (KSA)', short: 'KSA', en: 'KSA', col: '006C35' },
+    // «عام» (Zaher 2026-12-21): not a subject — the booklet's general pages (the table of contents, SG 4.4 p.16–19)
+    { id: 'general', pages: '16–19', ar: 'عام', en: 'General', col: '595959', general: true },
   ];
 
   // ---------- the buttons of each subject ----------
@@ -3238,10 +3290,11 @@ const USUB = (() => {
       tip: ['● ← ﴿ الآية ﴾ بخط AGA Arabesque، و۝ ← فاصل الآيات · ص26–28', '● → ﴿ verse ﴾ in AGA Arabesque, ۝ → the verse separator · p.26–28'] },
     { id: 'iHonor', ar: 'رموز إسلامية', en: 'Honorifics', sign: 'ﷺ', op: { honorifics: true }, symbols: true,
       tip: ['● «صلى الله عليه وسلم» «رضي الله عنه» «عزّ وجلّ» ← رمزها بخط AGA Arabesque · ص28', '● «ﷺ» «رضي الله عنه» «عزّ وجلّ» → their AGA Arabesque symbol · p.28'] },
+    { id: 'aHalves', ar: 'شطرا البيت', en: 'Verse halves', sign: '⫼', poem: true, tip: ['● الأبيات ← الشطران في عمودين متساويين حول منتصف الصفحة، وبينهما Tab واحد · ص50', '● verses → the two halves in two equal columns about the centre, one tab between · p.50'] },
     { id: 'aVerse', ar: 'بيت شعر', en: 'Verse', sign: 'ب', op: S.arabic.verse, tip: ['● ← البيت أسود عريض · ثم جدول المفردات وتحته الشرح بسطر · ص103', '● → the verse black bold · then the words table, the explanation a row under it · p.103'] },
-    { id: 'aRuqaa', ar: 'خط رقعة', en: 'Ruqaa', sign: 'ر', op: SG.ruqaa, tip: ['● ← Aref Ruqaa 16 · المرحلة المتوسطة فقط · ص27', '● → Aref Ruqaa 16 · intermediate only · p.27'] },
-    { id: 'aNaskh', ar: 'خط نسخ', en: 'Naskh', sign: 'ن', op: SG.naskh, tip: ['● ← Traditional Arabic 16 · المرحلة المتوسطة فقط · ص27', '● → Traditional Arabic 16 · intermediate only · p.27'] },
-    { id: 'iQuran', ar: 'آية', en: 'Verse', sign: '﴿', op: SG.quran, tip: ['● ← KFGQPC HAFS Uthmanic Script 13 · تباعد 1 في سطر مستقل · ص25 وص112', '● → KFGQPC HAFS Uthmanic Script 13 · spacing 1 on its own line · p.25, p.112'] },
+    { id: 'aRuqaa', ar: 'خط رقعة', en: 'Ruqaa', sign: 'ر', op: SG.ruqaa, tip: ['● ← Aref Ruqaa 16 · ص29', '● → Aref Ruqaa 16 · p.29'] },
+    { id: 'aNaskh', ar: 'خط نسخ', en: 'Naskh', sign: 'ن', op: SG.naskh, tip: ['● ← Traditional Arabic 16 · ص30', '● → Traditional Arabic 16 · p.30'] },
+    { id: 'iQuran', ar: 'آية', en: 'Verse', sign: '﴿', op: Object.assign({ verse: true }, SG.quran, { lnSpc: undefined }), tip: ['● ← خط المصحف 13 · في الخانة الخضراء: تباعد 1.5 لسطرين فأكثر وبجانب الكتاب · خارجها التباعد كما هو · ص25', '● → Mushaf font 13 · in the green box: spacing 1.5 for 2+ lines, by the book · outside: spacing kept · p.25'] },
     { id: 'iMarks', ar: 'علامات « »', en: 'Marks « »', sign: '«', op: { marks: true }, tip: ['● ← علامتا الحديث « » بخط Times New Roman · ص26', '● → the hadith marks « » in Times New Roman · p.26'] }
   ];
 
@@ -3434,6 +3487,19 @@ const USUB = (() => {
     if (!sel.length) throw new Error('nosel');
     let count = 0;
     for (const el of sel) {
+      // p.37: «الخيار الصحيح» on an O box with no text (a picture's choice): its bullet becomes the blue filled dot
+      if (op === SG.choices.correct && !paras(el).some(p => desc(p, 'a', 't').some(x => x.textContent.trim()))) {
+        const P = SG.choices.picCorrect;
+        for (const p of paras(el)) {
+          const pPr = kidsA(p, 'pPr')[0]; if (!pPr || !kidsA(pPr, 'buChar').length) continue;
+          kidsA(pPr, 'buClrTx').concat(kidsA(pPr, 'buClr')).forEach(x => pPr.removeChild(x));
+          pPr.insertBefore(U.frag(doc, '<a:buClr><a:srgbClr val="' + P.color + '"/></a:buClr>'), kidsA(pPr, 'buSzPct')[0] || kidsA(pPr, 'buFont')[0]);
+          kidsA(pPr, 'buFont')[0].setAttribute('typeface', P.font);
+          kidsA(pPr, 'buChar')[0].setAttribute('char', P.char);
+          count++;
+        }
+        continue;
+      }
       // «علامات « »» on a box whose hadith has no quotes yet: « at its start, » at its end (Zaher 2026-12-21)
       if (op.marks) {
         const ps = paras(el).filter(p => runsOf(p).some(r => ((kidsA(r, 't')[0] || {}).textContent || '').trim()));
@@ -3477,6 +3543,12 @@ const USUB = (() => {
           const t = kidsA(r, 't')[0]; if (!t) continue;
           const text = t.textContent;
           if (op.digits) { const v = op.digits === 'ar' ? toAr(text) : toEn(text); if (v !== text) { t.textContent = v; count++; } continue; }
+          if (op.blank && new RegExp('[' + SG.answerLine.wrongChecks + ']').test(text)) {
+            // p.38: √ and ✓ become the guide's mark (Wingdings U+F0FC), not underlined
+            const one = new RegExp('^[' + SG.answerLine.wrongChecks + ']$'), C = SG.answerLine.check;
+            splitRun(r, text.split(new RegExp('([' + SG.answerLine.wrongChecks + '])')).filter(x => x).map(x => one.test(x) ? { text: C.char, style: { sym: C.font } } : { text: x, style: null }));
+            count++; continue;
+          }
           if (op.blank) {
             // p.37–38: the blank where the answer goes is underlined: between the brackets when the question has
             // them («صح وخطأ»، «اكتب المصطلح»), else the blank itself (tabs or long spaces, «أكمل»)
@@ -3485,7 +3557,7 @@ const USUB = (() => {
             const out = parts.map(x => {
               if (x === '(') depth++; else if (x === ')') depth = Math.max(0, depth - 1);
               const on = isBlank(x) && (!brackets || depth > 0);
-              return { text: x, style: on ? { u: 'sng' } : null };
+              return { text: x, style: on ? { u: 'sng', color: SG.answerLine.color } : null };
             });
             if (!out.some(x => x.style)) continue;
             // the pieces with the same look go back together
@@ -3523,7 +3595,50 @@ const USUB = (() => {
         n.setAttribute('name', 'UULA:' + pin + ' ' + base + ' #ursel');
       }
     }
+    if (op.verse) count += verseBox(pkg, doc, sel);
+    // p.39: the answer box lies in front of its question (Bring to Front): a box with blue text over a selected question
+    if (op.blank) {
+      const geo = el => U.geomOf(el, pkg), tree = U.spTreeOf(doc);
+      const blue = el => { const rs = desc(el, 'a', 'r'); const b = rs.filter(r => desc(r, 'a', 'srgbClr').some(c => /^1F71D[CDE]$/i.test(c.getAttribute('val') || ''))); return rs.length && b.length * 2 >= rs.length; };
+      for (const el of topItems(doc).filter(e => blue(e) && !sel.includes(e))) {
+        const g = geo(el); if (!g) continue;
+        if (sel.some(q => { const h = geo(q); return h && g.x < h.x + h.w && g.x + g.w > h.x && g.y < h.y + h.h && g.y + g.h > h.y; })) tree.appendChild(el);
+      }
+    }
     return { xml: UR.serialize(doc), count };
+  }
+  // SG 4.4 p.25 (خط المصحف): a verse inside the green box («نص مقتطف»): line spacing 1.5 when it runs over two lines or
+  // more (one line may stay at 1), its box on the top edge of the green box and its text right by the green book.
+  // Outside the green box the spacing of the text it is in stays as it is (never raised to 1.5).
+  function verseBox(pkg, doc, sel) {
+    const Q = SG.quran, all = topItems(doc).map(el => ({ el, c: core(el), g: U.geomOf(el, pkg) })).filter(t => t.g);
+    const green = all.filter(t => t.c.localName === 'sp' && desc(t.c, 'a', 'srgbClr').slice(0, 2).some(x => /^(E1EFD8|E2F0D9)$/i.test(x.getAttribute('val'))) && t.g.w > pkg.slideW * 0.5 && !desc(t.c, 'a', 't').some(x => x.textContent.trim()));
+    let n = 0;
+    for (const el of sel) {
+      const g = U.geomOf(el, pkg); if (!g) continue;
+      const cy = g.y + g.h / 2, cx = g.x + g.w / 2;
+      const box = green.find(t => t.el !== el && cy > t.g.y && cy < t.g.y + t.g.h && cx > t.g.x && cx < t.g.x + t.g.w);
+      if (!box) continue;
+      // two lines or more: more than one paragraph with text, or a box taller than one line of 13pt
+      const ps = paras(el).filter(p => desc(p, 'a', 't').some(x => x.textContent.trim()));
+      const multi = ps.length > 1 || g.h > Q.sz / 100 * UR.PT * 1.2 * 1.6;
+      for (const p of paras(el)) {
+        let pPr = kidsA(p, 'pPr')[0];
+        if (!pPr) { pPr = mk(doc, 'pPr'); p.insertBefore(pPr, p.firstChild); }
+        kidsA(pPr, 'lnSpc').forEach(x => pPr.removeChild(x));
+        const ls = mk(doc, 'lnSpc'), pc = mk(doc, 'spcPct'); pc.setAttribute('val', String(multi ? Q.lnSpcBox : Q.lnSpc)); ls.appendChild(pc);
+        pPr.insertBefore(ls, pPr.firstChild);
+      }
+      if (multi) {
+        // p.25 (outside the slide): the text box on the top edge of the green box, its text starting by the book
+        const off = kid(U.xfrmOf(core(el)), 'off', 'a'), ext = kid(U.xfrmOf(core(el)), 'ext', 'a');
+        off.setAttribute('y', String(Math.round(box.g.y)));
+        const icon = all.find(t => t.c.localName === 'pic' && t.g.w < 30 * UR.PT && t.g.y >= box.g.y - UR.PT && t.g.y < box.g.y + box.g.h / 2 && t.g.x > g.x);
+        if (icon) { const right = icon.g.x - Q.iconGap; if (right > g.x + 40 * UR.PT) ext.setAttribute('cx', String(Math.round(right - g.x))); }
+      }
+      n++;
+    }
+    return n;
   }
 
   // the line between the essay outline and the essay (English, p.106): one row under the selection,
@@ -3551,7 +3666,8 @@ const USUB = (() => {
   // in a row (equal slots of the content block, from the reading side) or in a column (the whole block, one under
   // the other), from the top of the first option. A letter or number written before an option goes.
   const LABEL = /^\s*(?:[ⓐ-ⓩⒶ-Ⓩ]|[(]?[a-hA-Hأبجدهـوز][).\-]|[(]?\d{1,2}[).\-])\s*/;
-  function options(pkg, layout) {
+  function options(pkg, layout, bullet) {
+    if (layout === 'pics') return picOptions(pkg);
     const doc = UR.parseXml(pkg.files.slide);
     const C = SG.choices, W = pkg.slideW, M = UR.M, ROW = UR.ROW;
     const top = topItems(doc).map(el => ({ el, c: core(el), n: cnvOf(core(el)), g: U.geomOf(el, pkg) }));
@@ -3581,7 +3697,15 @@ const USUB = (() => {
     }
     const n = opts.length;
     const block = W - 2 * M;
-    const slotW = layout === 'row' ? block / n : block;
+    let slotW = layout === 'row' ? block / n : block;
+    // p.35–36: a row of 2, 3 or 4 answers sits on the guide lines of the «Multiple Choice» slides (from under the
+    // question's text, the last one to the margin); other counts: equal slots of the content block
+    const k0 = W / 6858000, use = layout === 'row' && C.use[n];
+    const slot = k => {
+      if (!use) return { x: rtl ? M + block - (k + 1) * slotW : M + k * slotW, w: slotW };
+      const r = C.guides[use[k]] * k0, l = k + 1 < n ? C.guides[use[k + 1]] * k0 : M;
+      return { x: rtl ? l : W - r, w: r - l };
+    };
     let y = y0;
     opts.forEach((el, k) => {
       // the paragraph: hanging O bullet in the text's colour, from the reading side, line spacing 1
@@ -3595,8 +3719,10 @@ const USUB = (() => {
         pPr.appendChild(U.frag(doc, '<a:spcAft><a:spcPts val="0"/></a:spcAft>'));
         pPr.appendChild(mk(doc, 'buClrTx'));
         pPr.appendChild(U.frag(doc, '<a:buSzPct val="100000"/>'));
-        pPr.appendChild(U.frag(doc, '<a:buFont typeface="' + C.bullet.font + '"/>'));
-        pPr.appendChild(U.frag(doc, '<a:buChar char="' + C.bullet.char + '"/>'));
+        // the square ▪ of the booklet's points (Wingdings §, p.22), or the O of the options (p.33)
+        const B = bullet === 'dot' ? { font: 'Wingdings" pitchFamily="2" charset="2', char: '§' } : C.bullet;
+        pPr.appendChild(U.frag(doc, '<a:buFont typeface="' + B.font + '"/>'));
+        pPr.appendChild(U.frag(doc, '<a:buChar char="' + B.char + '"/>'));
         p.insertBefore(pPr, p.firstChild);
         const t0 = desc(p, 'a', 't').find(x => x.textContent.trim());
         if (t0 && LABEL.test(t0.textContent)) t0.textContent = t0.textContent.replace(LABEL, '');
@@ -3609,7 +3735,8 @@ const USUB = (() => {
         [...bp.children].filter(x => /Autofit$|AutoFit$/.test(x.localName)).forEach(x => bp.removeChild(x));
         bp.appendChild(mk(doc, 'spAutoFit'));
       }
-      const x = layout === 'row' ? (rtl ? M + block - (k + 1) * slotW : M + k * slotW) : M;
+      const sl = layout === 'row' ? slot(k) : { x: M, w: block }, x = sl.x;
+      slotW = sl.w;
       const c = core(el);
       const h = Math.max(C.lineH, Math.round(U.estimateText(c, slotW)));
       for (const xf of desc(el, 'a', 'xfrm').filter(xf => !/chOff/.test([...xf.children].map(z => z.localName).join()))) {
@@ -3621,6 +3748,120 @@ const USUB = (() => {
       desc(el, 'p', 'cNvPr').forEach(nv => nv.setAttribute('name', 'UULA Choice ' + (k + 1) + ' #ursel'));
     });
     return { xml: UR.serialize(doc), count: n };
+  }
+
+  // ---------- a follow-up question inside an answer (p.44, every subject) ----------
+  // The first paragraph is the main answer (bold blue, blue ▪); each next one a follow-up: red Q, its words up to
+  // «:» (or «؟») bold red, the rest its answer in regular blue. The box is a solution (hidden with the solutions).
+  function followUp(pkg) {
+    const doc = UR.parseXml(pkg.files.slide), F = SG.followUp;
+    const sel = topItems(doc).filter(el => { const n = cnvOf(core(el)); return n && / #ursel$/.test(n.getAttribute('name') || ''); });
+    if (!sel.length) throw new Error('nosel');
+    let count = 0;
+    const txt = r => (kidsA(r, 't')[0] || {}).textContent || '';
+    for (const el of sel) {
+      const ps = paras(el).filter(p => runsOf(p).some(r => txt(r).trim()));
+      if (!ps.length) continue;
+      ps.forEach((p, k) => {
+        let pPr = kidsA(p, 'pPr')[0];
+        if (!pPr) { pPr = mk(doc, 'pPr'); p.insertBefore(pPr, p.firstChild); }
+        [...pPr.children].filter(x => /^bu/.test(x.localName)).forEach(x => pPr.removeChild(x));
+        pPr.setAttribute('marL', String(F.marL)); pPr.setAttribute('indent', String(F.indent));
+        const B = k === 0 ? F.dot : F.q, col = k === 0 ? F.blue : F.red;
+        const tail = kidsA(pPr, 'tabLst')[0] || kidsA(pPr, 'defRPr')[0] || null;
+        [U.frag(doc, '<a:buClr><a:srgbClr val="' + col + '"/></a:buClr>'), U.frag(doc, '<a:buSzPct val="100000"/>'),
+          U.frag(doc, '<a:buFont typeface="' + B.font + '"' + (k === 0 ? ' pitchFamily="2" charset="2"' : '') + '/>'), U.frag(doc, '<a:buChar char="' + B.char + '"/>')]
+          .forEach(x => pPr.insertBefore(x, tail));
+        if (k === 0) { for (const r of runsOf(p)) styleRPr(rPrOf(r), { color: F.blue, b: true }); return; }
+        // the follow-up's words, up to the first «:» or «؟»: bold red; after it: regular blue
+        let head = true;
+        for (const r of runsOf(p)) {
+          const t = txt(r);
+          if (!head) { styleRPr(rPrOf(r), { color: F.blue, b: false }); continue; }
+          const m = t.match(/[:：؟?]/);
+          if (!m) { styleRPr(rPrOf(r), { color: F.red, b: true }); continue; }
+          head = false;
+          const cut = m.index + 1;
+          splitRun(r, [{ text: t.slice(0, cut), style: { color: F.red, b: true } }, { text: t.slice(cut), style: { color: F.blue, b: false } }].filter(x => x.text));
+        }
+      });
+      const n = cnvOf(core(el));
+      const base = (n.getAttribute('name') || '').replace(/ #ursel$/, '').replace(/^UULA:[a-z]+\s*/, '');
+      n.setAttribute('name', 'UULA:answer ' + base + ' #ursel');
+      count++;
+    }
+    return { xml: UR.serialize(doc), count };
+  }
+
+  // ---------- the two halves of a verse in two columns (p.50, Arabic) ----------
+  // Each paragraph «first half <tabs / 3+ spaces / …> second half»: one tab between them, a tab stop where the second
+  // column starts, and the box on the template's columns (from the right column's edge to the left one's).
+  function poemCols(pkg) {
+    const doc = UR.parseXml(pkg.files.slide), P = SG.poetry, k0 = pkg.slideW / 6858000;
+    const sel = topItems(doc).filter(el => { const n = cnvOf(core(el)); return n && / #ursel$/.test(n.getAttribute('name') || ''); });
+    if (!sel.length) throw new Error('nosel');
+    const SEP = /[\t]+[\t \u00A0]*|[ \u00A0]{3,}[\t \u00A0]*|\s*(?:\.{3,}|…)\s*/;
+    let count = 0;
+    for (const el of sel) {
+      let any = false;
+      for (const p of paras(el)) {
+        const rs = runsOf(p).filter(r => kidsA(r, 't')[0]);
+        let cut = false;
+        for (const r of rs) {
+          const t = kidsA(r, 't')[0];
+          if (cut) { if (/^[\t \u00A0]*$/.test(t.textContent)) { t.textContent = ''; continue; } t.textContent = t.textContent.replace(/^[\t \u00A0]+/, ''); break; }
+          const m = t.textContent.match(SEP);
+          if (!m || !t.textContent.slice(0, m.index).trim() && r === rs[0]) continue;
+          t.textContent = t.textContent.slice(0, m.index).replace(/\s+$/, '') + '\t' + t.textContent.slice(m.index + m[0].length);
+          cut = true;
+          if (t.textContent.endsWith('\t')) continue; else break;
+        }
+        if (!cut) continue;
+        let pPr = kidsA(p, 'pPr')[0];
+        if (!pPr) { pPr = mk(doc, 'pPr'); p.insertBefore(pPr, p.firstChild); }
+        pPr.setAttribute('marL', '0'); pPr.setAttribute('indent', '0'); pPr.setAttribute('algn', 'r'); pPr.setAttribute('rtl', '1');
+        kidsA(pPr, 'tabLst').forEach(x => pPr.removeChild(x));
+        const tl = U.frag(doc, '<a:tabLst><a:tab pos="' + Math.round((P.right - P.half2) * k0) + '" algn="l"/></a:tabLst>');
+        const after = [...pPr.children].find(x => x.localName === 'defRPr' || x.localName === 'extLst') || null;
+        pPr.insertBefore(tl, after);
+        any = true;
+      }
+      if (!any) continue;
+      count++;
+      for (const xf of desc(el, 'a', 'xfrm').slice(0, 1)) {
+        const off = kidsA(xf, 'off')[0], ext = kidsA(xf, 'ext')[0];
+        off.setAttribute('x', String(Math.round(P.left * k0))); ext.setAttribute('cx', String(Math.round((P.right - P.left) * k0)));
+      }
+    }
+    return { xml: UR.serialize(doc), count };
+  }
+
+  // ---------- choices that are pictures (p.37, every subject) ----------
+  // Two or more pictures side by side: an empty box with the O bullet centred under each, one row under the lowest
+  // one. One picture (several graphs in one image): four O boxes evenly under it. The correct one is marked after
+  // with «الخيار الصحيح» (a blue filled dot, SG.choices.picCorrect).
+  function picOptions(pkg) {
+    const doc = UR.parseXml(pkg.files.slide);
+    const C = SG.choices, G = SG.spacing.row;
+    const sel = topItems(doc).map(el => ({ el, c: core(el), n: cnvOf(core(el)), g: U.geomOf(el, pkg) }))
+      .filter(t => t.n && t.g && / #ursel$/.test(t.n.getAttribute('name') || '') && (t.c.localName === 'pic' || t.c.localName === 'grpSp' || t.c.localName === 'graphicFrame'));
+    if (!sel.length) throw new Error('nosel');
+    const bottom = Math.max(...sel.map(t => t.g.y + t.g.h)), y = Math.round(bottom + G);
+    // the centres, from the right (Arabic) — the bullets are only marks, so the reading side does not change them
+    let cx;
+    if (sel.length === 1) { const g = sel[0].g; cx = [0, 1, 2, 3].map(k => g.x + g.w * (2 * k + 1) / 8); }
+    else cx = sel.map(t => t.g.x + t.g.w / 2);
+    cx.sort((a, b) => b - a);
+    const bw = 469992, tree = U.spTreeOf(doc);
+    let id = U.maxId(doc);
+    cx.forEach((c, k) => {
+      id++;
+      const xml = '<p:sp><p:nvSpPr><p:cNvPr id="' + id + '" name="UULA Choice ' + (k + 1) + '"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="' + Math.round(c - bw / 2) + '" y="' + y + '"/><a:ext cx="' + bw + '" cy="' + C.lineH + '"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></p:spPr>'
+        + '<p:txBody><a:bodyPr wrap="square" lIns="0" tIns="0" rIns="0" bIns="0" rtlCol="0"><a:spAutoFit/></a:bodyPr><a:lstStyle/><a:p><a:pPr marL="' + C.marL + '" indent="' + C.indent + '" algn="ctr" rtl="1"><a:lnSpc><a:spcPct val="100000"/></a:lnSpc><a:spcBef><a:spcPts val="0"/></a:spcBef><a:spcAft><a:spcPts val="0"/></a:spcAft><a:buClrTx/><a:buSzPct val="100000"/><a:buFont typeface="' + C.bullet.font + '"/><a:buChar char="' + C.bullet.char + '"/></a:pPr>'
+        + '<a:r><a:rPr lang="ar-SA" sz="1100" dirty="0"><a:solidFill><a:srgbClr val="000000"/></a:solidFill><a:latin typeface="UULA Sans"/><a:cs typeface="UULA Sans"/></a:rPr><a:t> </a:t></a:r></a:p></p:txBody></p:sp>';
+      tree.appendChild(U.frag(doc, xml));
+    });
+    return { xml: UR.serialize(doc), count: cx.length };
   }
 
   // the line under the answer (p.37–38, every subject): in the selected question, the blank (tabs or long spaces,
@@ -3711,14 +3952,15 @@ const USUB = (() => {
     pValues: ['v = 20 m/s'], cFormula: ['H2O'], cBold: ['H2O'], sGivens: ['x = 5 cm'], sHead: ['استكشف'],
     aHarakat: ['اكتب النص المشكول هنا'], iAnswer: ['اكتب الإجابة الأساسية هنا'], iEvidence: ['اكتب الشرح والدليل هنا'],
     eQuestion: ['Write the translation here'], eAnswer: ['Write the translation here'], eChoice: ['Write the translation here'],
-    iBrackets: ['اكتب نص الآية هنا'], iQuran: ['اكتب نص الآية هنا'], aVerse: ['اكتب بيت الشعر هنا'],
+    iBrackets: ['اكتب نص الآية هنا'], iQuran: ['اكتب نص الآية هنا'], aVerse: ['اكتب بيت الشعر هنا'], aHalves: ['الشطر الأول من البيت\t\tالشطر الثاني من البيت'],
     iMarks: ['"اكتب نص الحديث هنا"'],
     // p.33–34: a row holds two or three options (half or a third of the block); a column any number
-    oRow: ['الخيار الأول', 'الخيار الثاني', 'الخيار الثالث'], oCol: ['الخيار الأول', 'الخيار الثاني', 'الخيار الثالث', 'الخيار الرابع'], qBlank: ['اكتب السؤال هنا\t\t(\t\t\t)'],
+    bCols: ['هذا مثال على نقطة قصيرة', 'هذا مثال على نقطة قصيرة', 'هذا مثال على نقطة قصيرة'],
+    oRow: ['الخيار الأول', 'الخيار الثاني', 'الخيار الثالث'], oCol: ['الخيار الأول', 'الخيار الثاني', 'الخيار الثالث', 'الخيار الرابع'], qParts: ['الذي لا ينتمي هو:', 'السبب:'], qFollow: ['الإجابة الأساسية', 'فسر: إجابة السؤال التابع'], qBlank: ['اكتب السؤال هنا\t\t(\t\t\t)'],
     aWords: ['المفردة: معناها\tالمفردة: معناها', 'المفردة: معناها\tالمفردة: معناها'],
     dModel: ['النموذج الأول'], dQuestion: ['السؤال الأول']
   };
-  const NO_SAMPLE = ['cSpace', 'mDigitsAr', 'mDigitsEn', 'oCorrect', 'iHonor'];
+  const NO_SAMPLE = ['oPics', 'cSpace', 'mDigitsAr', 'mDigitsEn', 'oCorrect', 'iHonor'];
   function sample(it) {
     if (!it || NO_SAMPLE.includes(it.id)) return null;
     if (SAMPLE[it.id]) return SAMPLE[it.id];
@@ -3938,14 +4180,20 @@ const USUB = (() => {
   const GENERAL = [
     { id: 'oRow', ar: 'خيارات أفقية', en: 'Options in a row', sign: 'O', choices: 'row', tip: ['● الخيارات ← صف بنقاط O: نصف الكتلة لخيارين، ثلث لثلاثة · ص33–35', '● options → a row with O bullets: half the block for 2, a third for 3 · p.33–35'] },
     { id: 'oCol', ar: 'خيارات عمودية', en: 'Options in a column', sign: 'O', choices: 'column', tip: ['● الخيارات ← تحت بعضها بنقاط O · ص34', '● options → one under the other with O bullets · p.34'] },
-    { id: 'oCorrect', ar: 'الخيار الصحيح', en: 'Correct option', sign: 'O', op: SG.choices.correct, tip: ['● ← أزرق عريض، والـO معه · ص35', '● → blue bold, its O too · p.35'] }
+    // p.22 «معالجة المحتوى ذات نقط متعددة»: short points in a row (equal slots of the block), long ones one per line («نقاط مرقّمة»)
+    { id: 'bCols', ar: 'نقاط بأعمدة', en: 'Bullet columns', sign: '▪▪', choices: 'row', bullet: 'dot', tip: ['● نقاط قصيرة ← صف واحد بخانات متساوية ▪ · ○ ＋ ثلاث نقاط · ص22', '● short points → one row of equal slots ▪ · ○ ＋ three points · p.22'] },
+    { id: 'oPics', ar: 'خيارات صور', en: 'Picture options', sign: 'O', choices: 'pics', tip: ['● الصور ← O تحت كل صورة (صورة واحدة ← 4) · ثم «الخيار الصحيح» ← نقطة زرقاء · ص37', '● pictures → an O under each (one picture → 4) · then «Correct option» → a blue dot · p.37'] },
+    { id: 'oCorrect', ar: 'الخيار الصحيح', en: 'Correct option', sign: 'O', op: SG.choices.correct, tip: ['● ← أزرق عريض، والـO معه · خيار صورة ← نقطة زرقاء · ص35، ص37', '● → blue bold, its O too · a picture\'s O → a blue dot · p.35, p.37'] },
+    { id: 'qFollow', ar: 'سؤال تابع', en: 'Follow-up', sign: 'Q', followUp: true, tip: ['● الإجابة ← الأولى أزرق عريض ▪، وبعدها Q أحمر عريض حتى «:» وإجابته أزرق عادي · ص44', '● the answer → first bold blue ▪, then a red bold Q up to «:», its answer regular blue · p.44'] },
+    // p.33: the parts of one question (not questions of their own) — black ▪ under the Q's text
+    { id: 'qParts', ar: 'أجزاء السؤال', en: 'Question parts', sign: '▪', choices: 'column', bullet: 'dot', tip: ['● أجزاء مترابطة من سؤال واحد ← نقاط سوداء ▪ تحت Q · ○ ＋ جزآن · ص33', '● linked parts of one question → black ▪ under the Q · ○ ＋ two parts · p.33'] }
   ];
 
   // a style that only colours, bolds, slants or changes the font can go on the text range selected inside a box
   const rangeOk = op => op && !op.tag && !op.only && !op.digits && !op.marks && !op.space && !op.lnSpc && !op.algn && op.rtl == null && ['color', 'b', 'i', 'font', 'sz'].some(k => op[k] != null);
 
 
-  return { LIST, ITEMS, GENERAL, SECTION, PICS, DOCS, item, sample, symbols, insertAt, wrapRange, honorRange, hasHonorific: t => HONOR().test(t || ''), pics, unusedCells, wordsTable, ksaAnswers, apply, addLine, options, rangeOk, HARAKAT, latinPieces, toAr, toEn };
+  return { LIST, ITEMS, GENERAL, SECTION, PICS, DOCS, item, sample, symbols, insertAt, wrapRange, honorRange, hasHonorific: t => HONOR().test(t || ''), pics, unusedCells, wordsTable, ksaAnswers, apply, addLine, options, picOptions, followUp, poemCols, rangeOk, HARAKAT, latinPieces, toAr, toEn };
 })();
 if (typeof module !== 'undefined') module.exports = USUB;
 </script>
@@ -3954,6 +4202,9 @@ if (typeof module !== 'undefined') module.exports = USUB;
 const URT = (() => {
 'use strict';
 const { PT, ROW, M, C } = UR;
+// SG 4.4 p.22: a «row» of the guide is one line of its Grid page (85040 EMU) — the gaps of the templates count in those
+// (Zaher 2026-12-21: «التأكيد على هذه التعليمات كلها»; they counted in ROW = 2 of them before, so every gap was double)
+const G = SG.spacing.row;
 const U = UR.util;
 const T = (t, o) => [t, o || {}];
 
@@ -4018,6 +4269,13 @@ function spec(id, W) {
       { cells: [txt(U.pX('الوحدة 1 / اسم الوحدة', { b: 1, c: C.chapter }))], y: 22.6 * PT },
       { cells: [txt(U.pX('(1 – 1) اسم الدرس', { sz: 2200, b: 1, c: C.lesson }))], y: 42.7 * PT }
     ], gap: 0 };
+    // «قائمة المحتوى» (SG 4.4 p.16–19, «عام» page): the guide's own boxes (src/toc.js), 3 rows of the guide between boxes
+    case 'tocHead': { const h = UTOC.tocHead[0]; return { fixed: true, gap: 0, rows: [{ y: h.y, cells: [{ t: 'raw', xml: h.xml, x: h.x, w: h.w, h: h.h, role: 'head' }] }] }; }
+    case 'tocOne': case 'tocUnit': case 'tocAns': case 'tocAnsShort': case 'tocSub': {
+      const num = String(OPT.tocNum || 1).padStart(2, '0');
+      return { gap: 3, rows: [{ side: true, cells: UTOC[id].map(c => ({ t: 'raw', role: c.role, x: c.x, w: c.w, h: c.h, dy: c.dy,
+        xml: c.role === 'num' ? c.xml.replace(/<a:t>\d+<\/a:t>/, '<a:t>' + num + '</a:t>') : c.xml })) }] };
+    }
     case 'topic': return { gap: 3, rows: [{ cells: [txt(P.topic('عنوان الموضوع'))] }] };
     case 'body': return { gap: 1, rows: [{ cells: [txt(P.body('اكتب الفقرة هنا. النص بحجم 11 والكلمات المهمة يمكن جعلها غامقة.'))] }] };
     case 'bullets': return { gap: 1, rows: [{ cells: [txt(P.dot('النقطة الأولى') + P.dot('النقطة الثانية') + P.dot('النقطة الثالثة'))] }] };
@@ -4027,13 +4285,13 @@ function spec(id, W) {
     }
     case 'pill': return { gap: 1, rows: [{ side: true, cells: [{ t: 'pill', term: 'المصطلح' }, txt(P.body('اكتب التعريف هنا بجانب الكبسولة.'), { pillText: true })] }] };
     case 'qhead': return { gap: 3, rows: [{ cells: [txt(P.qhead('أجب عن الأسئلة التالية:'))] }] };
-    case 'question': return { gap: 1, rows: [{ cells: [txt(P.q('اكتب نص السؤال هنا؟'))] }] };
-    case 'qa': return { gap: 1, rows: [{ cells: [txt(P.q('اكتب نص السؤال هنا؟'))] }, { gap: 0, cells: [txt(P.a('اكتب الإجابة هنا.'))] }] };
+    case 'question': return { gap: 3, rows: [{ cells: [txt(P.q('اكتب نص السؤال هنا؟'))] }] };
+    case 'qa': return { gap: 3, rows: [{ cells: [txt(P.q('اكتب نص السؤال هنا؟'))] }, { gap: 0, cells: [txt(P.a('اكتب الإجابة هنا.'))] }] };
     case 'answer': return { gap: 0, rows: [{ cells: [txt(P.a('اكتب الإجابة هنا.'))] }] };
     // a subject button pressed with nothing selected (Zaher 2026-12-21): a body text box with its sample text, under the
     // last object; the button's own conversion then styles it (USUB.sample)
     case 'subjSample': return { gap: OPT.sampleGap || 1, rows: [{ cells: [txt((OPT.sample || ['اكتب النص هنا']).map(t => P.body(t)).join(''))] }] };
-    case 'qqr': return { gap: 1, rows: [{ side: true, cells: [
+    case 'qqr': return { gap: 3, rows: [{ side: true, cells: [
       { t: 'pic', key: 'qr', w: 40.4 * PT, h: 46.7 * PT, x: M, name: 'QR' },
       txt(P.q('اكتب نص السؤال هنا؟') + P.a('اكتب الإجابة هنا.'), { x: 86.5 * PT, w: CW - 50.5 * PT })
     ] }] };
@@ -4055,7 +4313,7 @@ function spec(id, W) {
     }
     // the booklet's example heading (MA12S2, 2026-12): red bold «مثال 1 & حاول أن تحل 1 ، أوجد:», the width of the content
     // (no QR picture: Zaher 2026-12-21 «احذف الكيو ار»)
-    case 'exHead': return { gap: 2, rows: [{ cells: [txt(U.pX('مثال 1 & حاول أن تحل 1 ، أوجد:', { b: 1, c: C.qhead }))] }] };
+    case 'exHead': return { gap: 3, rows: [{ cells: [txt(U.pX('مثال 1 & حاول أن تحل 1 ، أوجد:', { b: 1, c: C.qhead }))] }] };
     // two columns as the booklet: the example on the right, «حاول أن تحل» on the left, a thin blue line (4472C4, 0.5pt)
     // in the middle of the page between them, from the top of the questions to the bottom of the solutions
     case 'cols2': {
@@ -4066,7 +4324,7 @@ function spec(id, W) {
         { gap: 0, side: true, cells: [txt(P.a('اكتب الحل هنا.'), { x: W / 2 + 12 * PT, w: cw }), txt(P.a('اكتب الحل هنا.'), { x: M, w: cw })] }
       ] };
     }
-    case 'problem': return { gap: 1, rows: [
+    case 'problem': return { gap: 3, rows: [
       { cells: [txt(P.q('اكتب نص المسألة هنا؟'))] },
       { gap: 0, cells: [txt(P.runs([T('المعطيات: '), T('اكتب المعطيات هنا', { c: C.givens })], { marL: 182880 }))] },
       { gap: 0, cells: [txt(P.runs([T('القانون: '), T('اكتب القانون هنا', { c: C.formula, b: 1 })], { marL: 182880 }))] },
@@ -4089,7 +4347,8 @@ function spec(id, W) {
       { gap: 0, cells: [txt(P.src('المصدر'), { w: CW - 15 * PT })] }
     ] };
     // a definition: the same green box, book and line as a quote; the term in bold, then its meaning
-    case 'def': return { gap: 1, box: { fill: 'E1EFD8', icon: 'book', line: '2AB672', name: 'Definition' }, rows: [
+    case 'def': return { gap: 1, box: { fill: 'E1EFD8', icon: 'book', name: 'Definition' },   // two lines: no green line (p.57)
+ rows: [
       { cells: [txt(P.bold('المصطلح'), { w: CW - 15 * PT })] },
       { gap: 0, cells: [txt(P.body('اكتب نص التعريف هنا.'), { w: CW - 15 * PT })] }
     ] };
@@ -4209,28 +4468,31 @@ function place(id, W, top, built, heights) {
   const boxK = built.shapes.findIndex(x => x.role === 'box');
   const pTop = box && box.practice && practiceAtTop(top);         // «تدرب وتفوق» at the top of a page: from the page edge
   if (pTop) top = 0;
-  let y = top + (box && !box.small && !box.exact ? ROW : 0) + (pTop ? SG.practice.hTop - SG.practice.h : 0);
+  let y = top + (box && !box.small && !box.exact ? G * SG.spacing.containerTop : 0) + (pTop ? SG.practice.hTop - SG.practice.h : 0);
   if (s.snap) y = U.snapUp(y);
   if (box && box.small) y = top + 4 * PT;
   const x1 = box && box.icon && !box.small ? W - M - 15 * PT : W - M;
   let bottom = y;
   s.rows.forEach((r, ri) => {
     if (s.fixed) y = r.y;
-    else if (ri > 0) { y = bottom + (r.gap != null ? r.gap : 1) * ROW; if (s.snap) y = U.snapUp(y); }   // on the page grid, as the UULA spacing rules
+    else if (ri > 0) { y = bottom + (r.gap != null ? r.gap : 1) * G; if (s.snap) y = U.snapUp(y); }   // on the page grid, as the UULA spacing rules
     let rb = y;
     let pillW = 0;
     r.cells.forEach((c, ci) => {
       const k = built.shapes.findIndex(x => x.role === 'cell' && x.row === ri && x.cell === ci);
       const yy = y + (c.dy || 0);
       if (c.t === 'pill') {
+        // p.32: the page's short terms share one width (OPT.pillW: the widest pill already on the slide)
         pillW = U.pillW(c.term);
-        out[k] = { x: x1 - pillW, y: yy, w: pillW, h: 254000 };
-        rb = Math.max(rb, yy + 254000);
+        if (OPT.pillW && pillW <= (x1 - M) * SG.pill.longFrac) pillW = Math.max(pillW, Math.min(OPT.pillW, (x1 - M) * SG.pill.longFrac));
+        out[k] = { x: x1 - pillW, y: yy, w: pillW, h: SG.pill.h };
+        rb = Math.max(rb, yy + SG.pill.h);
       } else if (c.t === 'text') {
         let x = c.x != null ? c.x : M, w = c.w != null ? c.w : (x1 - M);
-        if (c.pillText) { w = Math.max(40 * PT, x1 - pillW - 8 * PT - x); }
+        if (c.pillText) { w = Math.max(40 * PT, x1 - pillW - SG.pill.gap - x); }
         const h = hOf(k, ROW);
-        out[k] = { x, y: yy + (c.pillText ? 1.5 * PT : 0), w };
+        // beside the pill: one line in the middle of its height, more lines on its top (p.32)
+        out[k] = { x, y: yy + (c.pillText && h <= 1.3 * ROW ? (SG.pill.h - h) / 2 : 0), w };
         rb = Math.max(rb, yy + h);
       } else if (c.t === 'raw') {
         out[k] = { x: c.x, y: yy, w: c.w, h: c.h };
@@ -4253,16 +4515,16 @@ function place(id, W, top, built, heights) {
   if (dk >= 0) out[dk] = { x: Math.round(W / 2), y: top, w: 0, h: Math.max(ROW, bottom + 4 * ROW - top) };
   if (box) {
     const bk = boxK;
-    let h = box.small ? (bottom - top + 4 * PT) : (bottom + 2 * ROW - top);
+    let h = box.small ? (bottom - top + 4 * PT) : (bottom + G * SG.spacing.containerBottom - top);
     if (box.h) h = box.exact ? box.h : Math.max(box.h, h);
     if (pTop) h = SG.practice.hTop;
     const sk = built.shapes.findIndex(x => x.role === 'sep');
     if (sk >= 0) out[sk] = { x: 0, y: top + h - SG.practice.sep.h - 2603, w: W, h: SG.practice.sep.h };   // as p.56: its bottom 2603 EMU above the box's
     out[bk] = box.small ? { x: M, y: top, w: CW, h } : { x: 0, y: top, w: W, h };
     const ik = built.shapes.findIndex(x => x.role === 'icon');
-    if (ik >= 0) out[ik] = box.small ? { x: W - M - 18 * PT, y: top + 2 * PT } : { x: W - 47 * PT, y: top + ROW - 2 * PT };
+    if (ik >= 0) out[ik] = box.small ? { x: W - M - 18 * PT, y: top + 2 * PT } : { x: W - 47 * PT, y: top + G - 2 * PT };
     const lk = built.shapes.findIndex(x => x.role === 'line');
-    if (lk >= 0) out[lk] = { x: W - 40 * PT, y: top + ROW + 17 * PT, w: 0, h: Math.max(ROW, bottom - (top + ROW + 17 * PT)) };
+    if (lk >= 0) out[lk] = { x: W - 40 * PT, y: top + G + 17 * PT, w: 0, h: Math.max(ROW, bottom - (top + G + 17 * PT)) };
     bottom = top + h;
   }
   return { pos: out, bottom };
@@ -4272,7 +4534,7 @@ function place(id, W, top, built, heights) {
 function freeTop(pkg, gapRows, fixed) {
   const doc = UR.parseXml(pkg.files.slide);
   const W = pkg.slideW, H = pkg.slideH;
-  let low = null, hasHeader = false;
+  let low = null, hasHeader = false, lowName = '';
   for (const el of U.topItems(doc)) {
     const c = U.core(el), n = U.cnvOf(c), name = n ? n.getAttribute('name') || '' : '';
     if (/^UULA (Footer|Watermark)|^CustomPageNumber_/.test(name)) continue;
@@ -4282,11 +4544,16 @@ function freeTop(pkg, gapRows, fixed) {
     if (g.x + g.w <= 0 || g.x >= W || g.y >= H - UR.FOOT * 0.6) continue;        // outside the slide / in the footer
     if (g.w > W * 0.85 && g.h > H * 0.6) continue;                               // background picture
     if (g.y < 75 * PT && g.y + g.h < 75 * PT) hasHeader = true;
+    if (low == null || g.y + g.h > low) lowName = name;
     low = low == null ? g.y + g.h : Math.max(low, g.y + g.h);
   }
   if (fixed) return { top: 0, empty: low == null };
   if (low == null) return { top: Math.round(22.6 * PT), empty: true };
-  return { top: Math.round(low + gapRows * ROW), empty: false };
+  // SG 4.4 p.22: three rows after the lesson name and around a subtitle, never fewer
+  if (/^UULA (header|topic|lesson)|UULA:(lesson|topic)/.test(lowName)) gapRows = Math.max(gapRows, SG.spacing.aroundSubtitle);
+  // on the guide's grid lines (the 50% rule of p.22: a text less than half a row past a line ends on it)
+  const end = UR.Y0 + Math.max(0, Math.ceil((low - UR.Y0 - 0.3 * PT) / G - SG.spacing.overflowRow)) * G;
+  return { top: Math.round(end + gapRows * G), empty: false };
 }
 
 // put a template on a slide package; returns the new slide XML + what is needed to refine it later
@@ -4308,6 +4575,9 @@ function dirFor(pkg) {
   return low && !/[\u0600-\u06FF]/.test(low.t) ? 'ltr' : 'rtl';
 }
 function apply(pkg, id) {
+  // the next unit number of «قائمة المحتوى»: one more than the highest on this slide
+  if (id === 'pill' || id === 'laws') OPT.pillW = Math.max(0, ...[...pkg.files.slide.matchAll(/name="UULA Definition Pill"[\s\S]*?<a:ext cx="(\d+)"/g)].map(m => +m[1]));
+  if (/^toc/.test(id)) OPT.tocNum = 1 + Math.max(0, ...[...pkg.files.slide.matchAll(/name="UULA TOC Num[^"]*"[\s\S]*?<a:t>(\d+)<\/a:t>/g)].map(m => +m[1]));
   if (id === 'mcq' || id === 'mcqV') OPT.dirNow = dirFor(pkg);
   const s = spec(id, pkg.slideW); if (!s) throw new Error('template?');
   const doc = UR.parseXml(pkg.files.slide);
@@ -6777,6 +7047,9 @@ function iconHtml(id, col) {
   const box = (fill, line, t) => '<i class="ic"><b style="width:13px;height:11px;background:#' + fill + ';border:1px solid #' + line + ';font-size:8px;line-height:10px;color:#555">' + (t || '') + '</b></i>';
   const tbl = (head, col1) => '<i class="ic"><svg viewBox="0 0 14 12" width="14" height="12"><rect x=".5" y=".5" width="13" height="11" fill="#fff" stroke="#9aa3ad"/>' + (head ? '<rect x=".5" y=".5" width="13" height="3.5" fill="#' + head + '"/>' : '') + (col1 ? '<rect x="9.5" y="4" width="4" height="7.5" fill="#' + col1 + '"/>' : '') + '<path d="M.5 4h13M.5 7.7h13M5 .5v11M9.5 .5v11" stroke="#9aa3ad" stroke-width=".6"/></svg></i>';
   switch (id) {
+    case 'tocHead': return g('Aa', '1F71DE', ';font-size:11px');
+    case 'tocOne': case 'tocAnsShort': return '<i class="ic"><svg viewBox="0 0 16 10" width="16" height="10"><rect x=".5" y="1.5" width="15" height="7" rx="1.6" fill="#F2F2F2" stroke="#BFBFBF" stroke-width=".7"/><path d="M3 5h1.5M7 5h5" stroke="#595959" stroke-width="1.1" stroke-linecap="round"/><path d="M13.6 5h.6" stroke="#A6A6A6" stroke-width="1.6" stroke-linecap="round"/></svg></i>';
+    case 'tocUnit': case 'tocSub': case 'tocAns': return '<i class="ic"><svg viewBox="0 0 16 13" width="16" height="13"><rect x=".5" y=".5" width="15" height="12" rx="2" fill="#F2F2F2" stroke="#BFBFBF" stroke-width=".7"/><path d="M7 3.5h5M7 6.5h5M7 9.5h5M3 3.5h1.5M3 6.5h1.5M3 9.5h1.5" stroke="#595959" stroke-width="1" stroke-linecap="round"/></svg></i>';
     case 'chapter': return g('Aa', 'A6A6A6', ';font-size:9px');
     case 'lesson': case 'header': return g('Aa', '1F71DE', ';font-size:12px');
     case 'topic': return g('Aa', '000000', ';font-size:11px');
@@ -7556,7 +7829,9 @@ function setMcqDir(v, store) {
 function buildRoleList() {
   const host = $('roles'); host.innerHTML = '';
   $('subjLbl').textContent = subjName(subject);
+  // «عام» shows only its own cards (the general pages of the booklet), the subjects never show them
   const fits = x => !x.only || x.only.includes(subject);
+  const cardFits = g => subject === 'general' ? !!(g.only && g.only.includes('general')) : fits(g);
   const btn = it => it.s ? subjBtn(USUB.item(it.s)) : it.ref ? (ITEM[it.ref] ? mergedBtn(ITEM[it.ref]) : null) : it.sign ? subjBtn(it) : mergedBtn(it);
   const fill = (tg, r) => {
     // the direction and letters buttons first, at the right (Zaher 2026-12-15), then the buttons, all in one row
@@ -7567,7 +7842,7 @@ function buildRoleList() {
     if (cols.length > 4 || cols.includes('28px')) tg.style.gridTemplateColumns = cols.join(' ');
   };
   for (const g of MERGED) {
-    if (!fits(g)) continue;
+    if (!cardFits(g)) continue;
     const { d, grid } = groupCard('obj', g.g, L(g.title[0], g.title[1]));
     d.querySelector('.gt').title = L(g.full[0], g.full[1]);
     const own = g.sec ? subjRows(g.sec) : [];
@@ -7614,8 +7889,9 @@ function buildRoleList() {
 const SCI = ['math', 'physics', 'chemistry', 'science', 'ksa'];
 // p.26: the subjects whose booklets carry verses and hadiths
 const VERSES = ['islamic', 'quran', 'arabic', 'social'];
-// «آية» and «علامات « »»: not in Math, Physics, Chemistry, English (Zaher 2026-12-21)
+// p.26: the verse and hadith marks are in every subject (Zaher approved 2026-12-21; NO_MATH kept for reference)
 const NO_MATH = ['science', 'arabic', 'islamic', 'quran', 'social', 'ksa'];
+const RUQAA = ['arabic', 'islamic', 'quran'];   // Ruqaa / Naskh (SG p.29–30; Zaher 2026-12-21: Arabic, Islamic, Quran)
 const MERGED = [
   // p.22–32 Basic Text & Spacing
   { g: 'نصوص', ge: 'Text', sec: 'text', title: ['النص', 'Text'], full: ['Basic Text & Spacing · ص22–32', 'Basic Text & Spacing · p.22–32'], items: [
@@ -7623,10 +7899,10 @@ const MERGED = [
     { id: 'topic', ar: 'عنوان موضوع', en: 'Topic heading', col: '000000', role: 'topic', tpl: 'topic' },
     { id: 'body', ar: 'فقرة شرح', en: 'Paragraph', col: 'FFFFFF', role: 'body', tpl: 'body' },
     { id: 'bullets', ar: 'نقاط مرقّمة', en: 'Bullet list', col: 'FFFFFF', role: 'bullets', tpl: 'bullets' },
-    { id: 'cols', ar: 'نقاط بأعمدة', en: 'Bullet columns', col: 'FFFFFF', tpl: 'cols' },
+    { s: 'bCols' },                                                                               // p.22: short points in a row (insert or convert)
     { id: 'pill', ar: 'كبسولة تعريف', en: 'Term pill', col: '1F71DE', tpl: 'pill' },
-    { s: 'iQuran', only: NO_MATH }, { s: 'iMarks', only: NO_MATH }, { s: 'iBrackets', only: VERSES }, { s: 'iHonor', only: VERSES },                                   // p.25–26: every booklet with a verse or a hadith
-    { s: 'aRuqaa', only: ['arabic'] }, { s: 'aNaskh', only: ['arabic'] }] },   // p.27: Arabic, intermediate
+    { s: 'iQuran' }, { s: 'iMarks' }, { s: 'iBrackets' }, { s: 'iHonor', only: VERSES },                                   // p.25–26: every booklet with a verse or a hadith
+    { s: 'aRuqaa', only: RUQAA }, { s: 'aNaskh', only: RUQAA }] },   // p.29–30
   // p.33–45 Question & Answer (in Basic Text & Spacing), p.47–48 Questions and Formulas
   { g: 'أسئلة', ge: 'Questions', sec: 'questions', title: ['الأسئلة', 'Questions'], full: ['Question & Answer · ص33–45 · Questions and Formulas · ص47–48', 'Question & Answer · p.33–45 · Questions and Formulas · p.47–48'], rows: [
     { label: 'مقالي', le: 'Essay', items: [
@@ -7634,12 +7910,13 @@ const MERGED = [
       { id: 'question', ar: 'سؤال', en: 'Question', col: 'FF0000', role: 'question', tpl: 'question' },
       { id: 'problem', ar: 'مسألة', en: 'Problem', col: '00B050', tpl: 'problem' },
       { id: 'answer', ar: 'حل السؤال', en: 'Solution', col: '1F71DE', role: 'answer', tpl: 'answer' },
-      { id: 'other', ar: 'صيغة أخرى', en: 'Other form', role: 'other', tpl: 'other' },             // p.42
-      { s: 'qBlank' }] },                                                                           // p.37–38
+      { id: 'other', ar: 'صيغة أخرى', en: 'Other form', role: 'other', tpl: 'other' }] },          // p.42
+    // p.33, p.37–38, p.44: the parts of a question and its answer
+    { label: 'أجزاء', le: 'Parts', items: [{ s: 'qParts' }, { s: 'qBlank' }, { s: 'qFollow' }] },
     // p.33–36: multiple choice with the O bullet (the objective tables «ظلل…» are a Math / KSA row, subjRows)
-    { label: 'موضوعي', le: 'Objective', items: USUB.GENERAL.map(x => ({ s: x.id })) }] },
+    { label: 'موضوعي', le: 'Objective', items: USUB.GENERAL.filter(x => !['bCols', 'qParts', 'qFollow'].includes(x.id)).map(x => ({ s: x.id })) }] },
   // p.50 Arabic poetry
-  { g: 'شعر', ge: 'Poetry', title: ['الشعر', 'Poetry'], full: ['تنسيق أبيات الشعر العربي · ص50', 'Arabic poetry · p.50'], only: ['arabic'], items: [{ s: 'aVerse' }, { s: 'aWords' }] },
+  { g: 'شعر', ge: 'Poetry', title: ['الشعر', 'Poetry'], full: ['تنسيق أبيات الشعر العربي · ص50', 'Arabic poetry · p.50'], only: ['arabic'], items: [{ s: 'aVerse' }, { s: 'aHalves' }, { s: 'aWords' }] },
   // p.52–54 Images
   { g: 'صور', ge: 'Images', title: ['الصور', 'Images'], full: ['الصور · ص52–54', 'Images · p.52–54'], items: USUB.PICS.map(x => ({ s: x.id })).concat([
     { id: 'qrPic', ar: 'صورة QR', en: 'QR picture', col: '1F71DE', tpl: 'qrPic' }]) },   // also here (Zaher 2026-12-21)
@@ -7664,6 +7941,15 @@ const MERGED = [
     { s: 'tUnused' }] },                                                                          // p.77
   // p.83–94 Design Guidelines by Document Type: the exams
   { g: 'ملفات', ge: 'Documents', title: ['أنواع الملفات', 'Document types'], full: ['Design Guidelines by Document Type · ص83–94', 'Design Guidelines by Document Type · p.83–94'], items: USUB.DOCS.map(x => ({ s: x.id })) },
+  // «عام» (Zaher 2026-12-21): SG 4.4 p.16–19 Table of Contents — the guide's own boxes (src/toc.js, «انسخ المربعات من هذا القسم»),
+  // 3 rows of the guide between boxes; the unit number goes on by itself
+  { g: 'فهرس', ge: 'Contents', title: ['قائمة المحتوى', 'Table of Contents'], full: ['Table of Contents · ص16–19', 'Table of Contents · p.16–19'], only: ['general'], items: [
+    { id: 'tocHead', ar: 'العنوان', en: 'Heading', col: '1F71DE', tpl: 'tocHead' },
+    { id: 'tocOne', ar: 'وحدة بدرس واحد', en: 'One-lesson unit', col: 'A6A6A6', tpl: 'tocOne' },
+    { id: 'tocUnit', ar: 'وحدة ودروس', en: 'Unit + lessons', col: 'A6A6A6', tpl: 'tocUnit' },
+    { id: 'tocSub', ar: 'عناوين فرعية', en: 'Sub-headings', col: 'A6A6A6', tpl: 'tocSub' },
+    { id: 'tocAns', ar: 'الأجوبة', en: 'Answers', col: 'A6A6A6', tpl: 'tocAns' },
+    { id: 'tocAnsShort', ar: 'الأجوبة مختصر', en: 'Answers (short)', col: 'A6A6A6', tpl: 'tocAnsShort' }] },
   // p.147–152 QR Guide
   { g: 'QR', ge: 'QR', title: ['QR', 'QR'], full: ['تعليمات الكيو آر / QR Guide · ص147–152', 'QR Guide · p.147–152'], items: [
     { id: 'qrPic', ar: 'صورة QR', en: 'QR picture', col: '1F71DE', tpl: 'qrPic' },
@@ -7694,6 +7980,12 @@ const SHORT_TIP = {
   grid: ['● صور ← شبكة بمقاسها · ○ ← شبكة جديدة', '● pictures → grid at their size · ○ → new grid'],
   cancelled: ['● ← إطار معلّق فوقه · ○ ← إطار بعرض الصفحة', '● → suspended frame over it · ○ → page-wide frame'],
   exHead: ['＋ «مثال 1 & حاول أن تحل 1 ، أوجد:» أحمر عريض', '＋ red bold «Example 1 & Try 1, find:»'],
+  tocHead: ['＋ «قائمة المحتوى» أعلى الصفحة كالدليل', '＋ «Table of contents» at the top of the page, as the guide'],
+  tocOne: ['＋ مربع سطر واحد: الوحدة والدرس بنفس الاسم، الرقم يكمل وحده', '＋ one-line box: unit and lesson of the same name; the number goes on by itself'],
+  tocUnit: ['＋ مربع وحدة ودروسها وأرقام صفحاتها، الرقم يكمل وحده', '＋ a unit box with its lessons and pages; the number goes on by itself'],
+  tocSub: ['＋ عناوين فرعية تحت الدرس (فقط بطلب المعلم، ص18)', '＋ sub-headings under a lesson (only when the teacher asks, p.18)'],
+  tocAns: ['＋ مربع «الأجوبة» (ملفات KSA، عند الطلب فقط)', '＋ the «Answers» box (KSA files, on request only)'],
+  tocAnsShort: ['＋ «الأجوبة» مختصر لتوفير مساحة', '＋ short «Answers» box, to save room'],
   cols2: ['● أعمدة (2، 3، 4) ← خط أزرق 0.5pt في كل فراغ بينها · ○ ← مثال | حاول أن تحل · ص66–67', '● columns (2, 3, 4) → a blue 0.5 pt line in every gap · ○ → example | try · p.66–67'],
   suspNote: ['＋ «ملاحظة: التمرين الموضوعي n معلق» فوق جدول الحل (الأرقام الناقصة منه)', '＋ «Note: exercise n suspended» above the answer table (its missing numbers)'],
   match: ['● جدول قديم ← تصميم التوصيل · ○ ＋ «اختر من القائمة (2)…» + جدول (1) | (2)', '● old table → matching design · ○ ＋ «Choose from list (2)…» + (1) | (2) table'],
@@ -8307,6 +8599,7 @@ function setSubject(v, store) {
   subject = v;
   if (store) keepOpt('urSubject', v);
   buildRoleList(); lock();
+  $('spM').hidden = subject !== 'math';   // «مساحة الحل»: Math only (SG 4.4 p.126)
 }
 function subjIcon(it) {
   const o = it.op || {}, col = o.color || (it.line && it.line.color) || '333333';
@@ -8329,7 +8622,7 @@ function subjBtn(it) {
 function subjMenu(o) { $('subjMenu').hidden = !o; $('subjBtn').setAttribute('aria-expanded', String(o)); }
 $('subjBtn').addEventListener('click', e => {
   e.stopPropagation();
-  $('subjMenu').innerHTML = USUB.LIST.map(x => '<button type="button" role="menuitemradio" data-subj="' + x.id + '" aria-checked="' + (x.id === subject) + '">' + L(x.ar, x.en) + '</button>').join('');
+  $('subjMenu').innerHTML = USUB.LIST.map(x => (x.general ? '<hr style="margin:4px 0;border:0;border-top:1px solid #e1e4e8">' : '') + '<button type="button" role="menuitemradio" data-subj="' + x.id + '" aria-checked="' + (x.id === subject) + '">' + L(x.ar, x.en) + '</button>').join('');
   subjMenu($('subjMenu').hidden);
 });
 $('subjMenu').addEventListener('click', e => { const b = e.target.closest('button[data-subj]'); if (!b) return; subjMenu(false); setSubject(b.dataset.subj, true); say(L('المادة: ', 'Subject: ') + subjName(subject)); });
@@ -8510,7 +8803,7 @@ async function subjPress(id, btn, force) {
       rels = t.rels;
     }
     let r;
-    try { r = range ? (it.symbols ? USUB.honorRange(pkg, range.start, range.length) : USUB.wrapRange(pkg, range.start, range.length, it.op.brackets ? 'verse' : 'hadith')) : pick ? USUB.insertAt(pkg, mode.none ? 'all' : mode.at, pick.pieces) : it.line ? USUB.addLine(pkg, it.line) : it.pics ? USUB.pics(pkg, it.pics) : it.table ? USUB.unusedCells(pkg, cellSel && cellSel.cells) : it.words ? USUB.wordsTable(pkg) : it.ksaAnswers ? USUB.ksaAnswers(pkg) : it.choices ? USUB.options(pkg, it.choices) : USUB.apply(pkg, it.op, it.pin); }
+    try { r = range ? (it.symbols ? USUB.honorRange(pkg, range.start, range.length) : USUB.wrapRange(pkg, range.start, range.length, it.op.brackets ? 'verse' : 'hadith')) : pick ? USUB.insertAt(pkg, mode.none ? 'all' : mode.at, pick.pieces) : it.line ? USUB.addLine(pkg, it.line) : it.pics ? USUB.pics(pkg, it.pics) : it.table ? USUB.unusedCells(pkg, cellSel && cellSel.cells) : it.words ? USUB.wordsTable(pkg) : it.ksaAnswers ? USUB.ksaAnswers(pkg) : it.followUp ? USUB.followUp(pkg) : it.poem ? USUB.poemCols(pkg) : it.choices ? USUB.options(pkg, it.choices, it.bullet) : USUB.apply(pkg, it.op, it.pin); }
     catch (e) { await clearSel(slideId); slideId = null; if (e.message === 'nosel') return needSel(it); if (e.message === 'notable') { say(L('حدّد جدولًا أولًا !', 'Select a table first!')); return; } if (e.message === 'two') { say(L('حدّد صورتين أو أكثر أولًا !', 'Select two or more pictures first!')); return; } throw e; }
     if (it.symbols && !pick && !r.count) { await clearSel(slideId); slideId = null; again = { at: ts ? (range ? range.start + range.length : ts.start + (ts.length || 0)) : -1 }; return; }
     if (!it.line && !it.choices && !it.pin && !r.count) { await clearSel(slideId); slideId = null; rsay(L('لا يوجد في المحدد ما يتغيّر بـ«' + it.ar + '».', 'Nothing in the selection changes with «' + it.en + '».')); return; }
@@ -8535,6 +8828,8 @@ async function subjPress(id, btn, force) {
     if (sample) { rsay(L('أُضيف «' + it.ar + '» في الأسفل، اكتب فيه.', '«' + it.en + '» was added at the bottom: type in it.')); return; }
     rsay(it.ksaAnswers ? (r.empty ? L('أُضيف جدول أجوبة فارغ: اكتب الحروف واسم الوحدة والدرس', 'An empty answers table was added: type the letters and the names') : L('أُضيف جدول الأجوبة، وفيه ' + r.count + ' من الإجابات', 'Answers table added: ' + r.count + ' answers')) + (r.over ? L('، وتجاوز أسفل الصفحة.', ', and it goes past the bottom.') : '.')
       : it.line ? L('أُضيف الخط الفاصل.', 'The divider line was added.')
+      : it.choices === 'pics' ? L('أُضيفت ' + r.count + ' نقاط O تحت الصور.', r.count + ' O bullets added under the pictures.')
+      : it.choices && it.bullet ? L('رُتّبت ' + r.count + ' نقاط.', r.count + ' points arranged.')
       : it.choices ? L('رُتّبت ' + r.count + ' خيارات بنقاط O.', r.count + ' options arranged with O bullets.')
       : it.pin ? L('تم «' + it.ar + '»، ويُخفى مع الحلول.', '«' + it.en + '» done; it is hidden with the solutions.')
       : L('تم «' + it.ar + '».', '«' + it.en + '» done.'));
@@ -8657,6 +8952,13 @@ async function spaceSlide(id, only) {
         if (f) { rects[k].q = f.q; rects[k].verse = f.verse; } });
     }
     sh.items.forEach((s, k) => { rects[k].pic = s.type === 'Image'; rects[k].pill = /Definition Pill/i.test(s.name || ''); });
+    // SG p.31: no picture beside the lesson name, only a QR code (Arabic: allowed when the teacher asks for it);
+    // a picture beside it starts three rows under it instead (it becomes its own row, rowGap gives the 3 rows)
+    const lessons = rects.filter(r => r.gapAfter === SG.spacing.afterLesson);
+    if (subject !== 'arabic') for (const l of lessons) for (const r of mine) {
+      if (!r.pic || /QR/i.test(sh.items[r.key].name || '') || r.y >= l.y + l.h - PT || r.y + r.h <= l.y + PT) continue;
+      r.y = l.y + l.h + PT;
+    }
     const mv = UR.spacing(mine, W * PT, H * PT, !only, ceil, { math: subject === 'math' });
     objGaps(mine, mv);
     // with a selection, the others stay where they are but still count: a selected object that would land on one of
@@ -8690,7 +8992,14 @@ async function spaceSlide(id, only) {
     }
     rects.forEach(r => { if (r.grow && !(mv[r.key] && mv[r.key].h != null)) sh.items[r.key].height = r.grow; });
     await ctx.sync();
-    return { status: 'ok', moved };
+    // SG p.31: a lesson does not start in the last 20–30% of a page, and a new unit starts on a page of its own —
+    // the tool adds no slides (Zaher's rule), so it only says so
+    const warn = [];
+    const yOf = r => mv[r.key] && mv[r.key].y != null ? mv[r.key].y : r.y;
+    if (!only && lessons.some(l => yOf(l) > (H - 54) * PT * SG.lesson.lowStart)) warn.push('lessonLow');
+    const units = rects.filter(r => /UULA:chapter|^UULA chapter|^UULA unit/i.test(sh.items[r.key].name || ''));
+    if (!only && units.some(u => rects.some(r => r !== u && !r.fixed && yOf(r) + r.h <= yOf(u) + PT && !units.includes(r) && r.y < (H - 54) * PT))) warn.push('unitMid');
+    return { status: 'ok', moved, warn };
   }).then(async r => { await frameTop(id); return r; });
 }
 // distribute: after the gaps are fixed, the whole page is used — the content is cut into bands (objects that overlap in
@@ -8789,7 +9098,7 @@ async function spacingRun(kind) {
   try {
     const ids = await targetIds();
     if (!ids.length) { say(L('حدّد شريحة أولًا.', 'Select a slide first.')); return; }
-    const over = [], skipped = [], spread = [];
+    const over = [], skipped = [], spread = [], warns = [];
     // two or more objects selected: only those are spaced (vertical, distribute and horizontal alike)
     const only = await run(async ctx => { const ss = ctx.presentation.getSelectedShapes(); ss.load('items/id'); await ctx.sync(); return ss.items.map(x => x.id); }).catch(() => []);
     const sel = only.length > 1 ? only : null;
@@ -8797,7 +9106,7 @@ async function spacingRun(kind) {
       prog(k / ids.length); say(L('تنسيق المسافات ', 'Spacing ') + (k + 1) + L(' من ', ' of ') + ids.length + '…');
       try {
         if (kind === 'hv') await alignSlide(ids[k], hMode, scope === 'cur');
-        if (kind === 'v' || kind === 'hv') { const r = await spaceSlide(ids[k], sel); if (r.status === 'big') over.push(ids[k]); }
+        if (kind === 'v' || kind === 'hv') { const r = await spaceSlide(ids[k], sel); if (r.status === 'big') over.push(ids[k]); (r.warn || []).forEach(w => warns.push(w)); }
         else if (kind === 'd') { const r = await distributeSlide(ids[k], sel); if (r.status === 'big') over.push(ids[k]); else if (r.status !== 'ok') skipped.push({ id: ids[k], why: r.status }); else spread.push(r.pts); }
         else await alignSlide(ids[k], hMode, scope === 'cur');
       } catch (e) { line('err', '✗ ' + esc(errText(e))); }
@@ -8812,6 +9121,9 @@ async function spacingRun(kind) {
       const why = { full: L('لا توجد مساحة فارغة', 'no free space'), none: L('فارغة', 'empty') };
       for (const w of ['full', 'none']) { const list = skipped.filter(x => x.why === w).map(x => x.id); if (list.length) line('', '• ' + why[w] + ': ' + slideLinks(list, num)); }
     }
+    // SG p.31 (the tool adds no slides): what the designer has to move by hand
+    if (warns.includes('lessonLow')) toast(L('اسم الدرس في آخر 30% من الصفحة: انقله إلى الصفحة التالية!', 'The lesson name is in the last 30% of the page: move it to the next page!'));
+    else if (warns.includes('unitMid')) toast(L('الوحدة الجديدة تبدأ في صفحة مستقلة!', 'A new unit starts on a page of its own!'));
     say(sel ? L('تم تنسيق المسافات بين ' + sel.length + ' عناصر محددة فقط.', 'Spacing done between the ' + sel.length + ' selected objects only.') : L('تم تنسيق المسافات.', 'Spacing done.'));
   } catch (e) { prog(null); say(L('حدث خطأ: ', 'Error: ') + errText(e)); }
   finally { busy = false; lock(); }
@@ -8819,6 +9131,83 @@ async function spacingRun(kind) {
 $('spV').addEventListener('click', () => spacingRun('v')); // Zaher 2026-12-21: ↕ and ↔ apart again (2026-12-15 they were one)
 $('spH').addEventListener('click', () => spacingRun('h'));
 $('spD').addEventListener('click', () => spacingRun('d'));
+// «مساحة الحل» (Math only, Zaher 2026-12-21; SG 4.4 p.126: Math may leave 5–6 rows, or the teacher's room, between
+// questions instead of 3). A question and its solution stay together as one block — nothing inside a block moves —
+// and the room grows only between the end of one block (its solution) and the next question. A block starts at a
+// band (objects overlapping in height: a question with its figure, two problems side by side) that holds a question:
+// the Q bullet, a red bold headline or «UULA:question», read from the slide's XML (UR.spaceFlags). Every press: each
+// gap = 5 rows if it was less, else one row more. With a selection: only the gaps under the selected questions.
+async function solSpaceSlide(id, only) {
+  const { W, H } = await getSize();
+  let fl = null;
+  try { fl = UR.spaceFlags(await UR.openPackage(await exportSlide(id))); } catch (e) {}
+  if (!fl) return { status: 'none' };
+  return run(async ctx => {
+    const sh = ctx.presentation.slides.getItem(id).shapes;
+    sh.load('items/id,items/name,items/type,items/left,items/top,items/width,items/height'); await ctx.sync();
+    const prac = await practiceKeys(ctx, sh.items, W), pracS = new Set([...prac].map(k => sh.items[k]));
+    const G = SG.spacing.row / PT, Y0 = 22.58, BASE = SG.spacing.mathQuestions[0];
+    const endRow = y => Y0 + Math.max(0, Math.ceil((y - Y0 - 0.3) / G - SG.spacing.overflowRow)) * G;
+    const byOrder = fl.length === sh.items.length && fl.every((f, k) => f.name === (sh.items[k].name || ''));
+    const isQ = (s, k) => { const f = byOrder ? fl[k] : fl.filter(x => x.name === (s.name || '')).length === 1 ? fl.find(x => x.name === (s.name || '')) : null; return !!(f && f.q); };
+    const pracTop = pracS.size ? Math.min(...[...pracS].map(s => s.top)) : Infinity;
+    const fixed = s => pracS.has(s) || /^UULA (Footer|Watermark)|^CustomPageNumber_/.test(s.name || '') || s.top >= H - 54 || s.left + s.width <= 0 || s.left >= W || s.top + s.height <= 0 || (s.width > W * 0.85 && s.height > H * 0.6);
+    const tall = s => s.width < 3 && s.height > H * 0.4 || /^UULA Column Divider/.test(s.name || '');
+    const items = sh.items.map((s, k) => ({ s, k })).filter(o => !fixed(o.s) && !tall(o.s));
+    if (!items.length) return { status: 'none' };
+    // bands, then blocks: a block starts at a band with a question in it
+    const bands = [];
+    for (const o of items.sort((a, b) => a.s.top - b.s.top)) {
+      const b = bands[bands.length - 1];
+      if (b && o.s.top < b.bottom - 0.5) { b.items.push(o); b.bottom = Math.max(b.bottom, o.s.top + o.s.height); }
+      else bands.push({ top: o.s.top, bottom: o.s.top + o.s.height, items: [o] });
+    }
+    const blocks = [];
+    bands.forEach(b => { const q = b.items.some(o => isQ(o.s, o.k)); if (!blocks.length || q) blocks.push({ q, top: b.top, bottom: b.bottom, items: b.items.slice() }); else { const l = blocks[blocks.length - 1]; l.items.push(...b.items); l.bottom = Math.max(l.bottom, b.bottom); } });
+    // the gaps that grow: before every question block but the first one (the lesson name, a frame… above the first
+    // question keep their own gap); with a selection, only the gap under a block that holds a selected object
+    const grow = blocks.map((b, i) => i > 0 && b.q && blocks.slice(0, i).some(x => x.q) && (!only || blocks[i - 1].items.some(o => only.includes(o.s.id))));
+    if (!grow.some(Boolean)) return { status: 'noq' };
+    let shift = 0; const dys = [];
+    blocks.forEach((b, i) => {
+      if (grow[i]) { const prevEnd = endRow(blocks[i - 1].bottom), was = Math.round((b.top - prevEnd) / G), want = was < BASE ? BASE : was + 1;
+        shift = prevEnd + shift + want * G - b.top; }
+      dys.push(shift);
+    });
+    // the content must still fit above the footer (and above «تدرب وتفوق» when it is under the content)
+    const floorY = sh.items.some(s => !pracS.has(s) && !fixed(s) && s.top >= pracTop - 1) ? H - 54 : Math.min(H - 54, pracTop);
+    const low = Math.max(...blocks.map((b, i) => b.bottom + dys[i]));
+    if (low > floorY + 1) return { status: 'big' };
+    const last = blocks[blocks.length - 1];
+    blocks.forEach((b, i) => { if (Math.abs(dys[i]) > 0.1) b.items.forEach(o => { o.s.top = o.s.top + dys[i]; }); });
+    // a column line between two problems grows with the content it runs beside
+    for (const s of sh.items) if (!fixed(s) && tall(s)) {
+      const inside = blocks.map((b, i) => ({ b, d: dys[i] })).filter(x => x.b.top < s.top + s.height - 0.5 && x.b.bottom > s.top + 0.5);
+      if (inside.length) { const d0 = inside[0].d, d1 = inside[inside.length - 1].d; s.top = s.top + d0; s.height = Math.max(1, s.height + d1 - d0); }
+    }
+    await ctx.sync();
+    return { status: 'ok', gaps: grow.filter(Boolean).length, last: last === blocks[0] ? 0 : 1 };
+  });
+}
+async function solSpaceRun() {
+  if (busy || !supported) return;
+  busy = true; lock(); res.innerHTML = '';
+  await snapOp(await targetIds().catch(() => []));
+  try {
+    const ids = await targetIds();
+    if (!ids.length) { say(L('حدّد شريحة أولًا.', 'Select a slide first.')); return; }
+    const only = await run(async ctx => { const ss = ctx.presentation.getSelectedShapes(); ss.load('items/id'); await ctx.sync(); return ss.items.map(x => x.id); }).catch(() => []);
+    const st = [];
+    for (let k = 0; k < ids.length; k++) { prog(k / ids.length); try { st.push(await solSpaceSlide(ids[k], only.length ? only : null)); } catch (e) { line('err', '✗ ' + esc(errText(e))); } }
+    prog(null);
+    if (st.some(r => r.status === 'ok')) say(L('تمت زيادة المساحة بين المسائل (السؤال مع حله كتلة واحدة).', 'More room between the problems (each question stays with its solution).'));
+    else if (st.some(r => r.status === 'big')) toast(L('لا مكان في الشريحة لمسافة أكبر', 'No room left on the slide for a bigger gap') + ' !');
+    else toast(L('لا توجد مسألتان في الشريحة لزيادة المسافة بينهما', 'There are not two questions on the slide to space apart') + ' !');
+  } catch (e) { prog(null); say(L('حدث خطأ: ', 'Error: ') + errText(e)); }
+  finally { busy = false; lock(); }
+}
+$('spM').addEventListener('click', solSpaceRun);
+$('spM').hidden = subject !== 'math';
 
 // ---------- hide / show the solutions ----------
 // an empty grid from a graph picture: the coloured drawing is removed and the grid lines / axes it covered are drawn again
@@ -9365,7 +9754,7 @@ $('wClear').addEventListener('click', () => {
 function lock() {
   $('goBtn').disabled = busy || !supported;
   $('solBtn').disabled = busy || !supported;
-  $('spV').disabled = busy || !supported; $('spH').disabled = busy || !supported;
+  $('spV').disabled = busy || !supported; $('spM').disabled = busy || !supported; $('spH').disabled = busy || !supported;
   document.querySelectorAll('.tbtn').forEach(b => { b.disabled = busy || !supported; });
   undoPaint(); opPaint();
   ['docxBtn', 'numDel', 'wAuto', 'wUntag', 'wClear', 'wMark', 'wUnmark'].forEach(k => { if ($(k)) $(k).disabled = busy || !supported; });

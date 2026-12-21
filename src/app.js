@@ -1232,7 +1232,7 @@ function buildRoleList() {
 const SCI = ['math', 'physics', 'chemistry', 'science', 'ksa'];
 // p.26: the subjects whose booklets carry verses and hadiths
 const VERSES = ['islamic', 'quran', 'arabic', 'social'];
-// «آية» and «علامات « »»: not in Math, Physics, Chemistry, English (Zaher 2026-12-21)
+// p.26: the verse and hadith marks are in every subject (Zaher approved 2026-12-21; NO_MATH kept for reference)
 const NO_MATH = ['science', 'arabic', 'islamic', 'quran', 'social', 'ksa'];
 const RUQAA = ['arabic', 'islamic', 'quran'];   // Ruqaa / Naskh (SG p.29–30; Zaher 2026-12-21: Arabic, Islamic, Quran)
 const MERGED = [
@@ -1244,7 +1244,7 @@ const MERGED = [
     { id: 'bullets', ar: 'نقاط مرقّمة', en: 'Bullet list', col: 'FFFFFF', role: 'bullets', tpl: 'bullets' },
     { s: 'bCols' },                                                                               // p.22: short points in a row (insert or convert)
     { id: 'pill', ar: 'كبسولة تعريف', en: 'Term pill', col: '1F71DE', tpl: 'pill' },
-    { s: 'iQuran', only: NO_MATH }, { s: 'iMarks', only: NO_MATH }, { s: 'iBrackets', only: VERSES }, { s: 'iHonor', only: VERSES },                                   // p.25–26: every booklet with a verse or a hadith
+    { s: 'iQuran' }, { s: 'iMarks' }, { s: 'iBrackets' }, { s: 'iHonor', only: VERSES },                                   // p.25–26: every booklet with a verse or a hadith
     { s: 'aRuqaa', only: RUQAA }, { s: 'aNaskh', only: RUQAA }] },   // p.29–30
   // p.33–45 Question & Answer (in Basic Text & Spacing), p.47–48 Questions and Formulas
   { g: 'أسئلة', ge: 'Questions', sec: 'questions', title: ['الأسئلة', 'Questions'], full: ['Question & Answer · ص33–45 · Questions and Formulas · ص47–48', 'Question & Answer · p.33–45 · Questions and Formulas · p.47–48'], rows: [

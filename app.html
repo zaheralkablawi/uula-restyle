@@ -8452,7 +8452,23 @@ function needSel(it) {
   h.dataset.on = 'need'; h.innerHTML = msg + ' <b>!</b>';
   clearTimeout(needTimer); needTimer = setTimeout(selPaint, 3500);
 }
-$('roles').addEventListener('click', e => { const b = e.target.closest('.tbtn'); if (!b) return; if (b.dataset.sitem) subjPress(b.dataset.sitem, b); else mergedPress(b.dataset.item); });
+// Zaher 2026-12-21: a button pressed with nothing selected inserts, and what it inserted is NOT left selected
+// (he inserts several things one after another, and selects by hand only)
+async function deselectAll() {
+  await run(async ctx => {
+    const s = ctx.presentation.getSelectedSlides(); s.load('items/id'); await ctx.sync();
+    if (!s.items.length) return;
+    ctx.presentation.setSelectedSlides([s.items[0].id]); await ctx.sync();
+    try { ctx.presentation.slides.getItem(s.items[0].id).setSelectedShapes([]); await ctx.sync(); } catch (e) {}
+  }).catch(() => {});
+}
+async function pressFree(fn) {
+  if (busy || !supported) return;
+  await selCheck();
+  const none = document.body.classList.contains('nosel');
+  try { await fn(); } finally { if (none) await deselectAll(); }
+}
+$('roles').addEventListener('click', e => { const b = e.target.closest('.tbtn'); if (!b) return; pressFree(() => b.dataset.sitem ? subjPress(b.dataset.sitem, b) : mergedPress(b.dataset.item)); });
 // the same solution buttons beside «Hide solutions»
 function buildSolRoles() {
   const host = $('solRoles'); if (!host) return; host.innerHTML = '';

@@ -7650,13 +7650,14 @@ const MERGED = [
   { g: 'صور', ge: 'Images', title: ['الصور', 'Images'], full: ['الصور · ص52–54', 'Images · p.52–54'], items: USUB.PICS.map(x => ({ s: x.id })).concat([
     { id: 'qrPic', ar: 'صورة QR', en: 'QR picture', col: '1F71DE', tpl: 'qrPic' }]) },   // also here (Zaher 2026-12-21)
   // p.56–60 Sections & Backgrounds
-  { g: 'إطارات', ge: 'Frames', title: ['الإطارات', 'Frames'], full: ['Sections & Backgrounds · ص56–60', 'Sections & Backgrounds · p.56–60'], items: [
+  { g: 'إطارات', ge: 'Frames', title: ['الإطارات', 'Frames'], full: ['Sections & Backgrounds · ص56–60 · المعلّق ص141–143', 'Sections & Backgrounds · p.56–60 · Cancelled p.141–143'], items: [
     { id: 'note', ar: 'ملاحظة', en: 'Note', role: 'note', tpl: 'note' },
     { id: 'quote', ar: 'نص مقتطف', en: 'Quote', role: 'quote', tpl: 'quote' },
     { id: 'def', ar: 'تعريف', en: 'Definition', role: 'def', tpl: 'def' },
     { id: 'formula', ar: 'قوانين', en: 'Formulas', role: 'formula', tpl: 'formula' },
     { id: 'activity', ar: 'نشاط', en: 'Activity', role: 'activity', tpl: 'activity' },
-    { id: 'mars', ar: 'من المريخ', en: 'From Mars', role: 'mars', tpl: 'mars' }] },
+    { id: 'mars', ar: 'من المريخ', en: 'From Mars', role: 'mars', tpl: 'mars' },
+    { id: 'cancelled', ar: 'معلّق', en: 'Suspended', role: 'cancelled', tpl: 'cancelled' }] },   // p.141–143, in the frames card (Zaher 2026-12-21: «اضف هذه الى الاطارات»)
   // p.66–70 Math & Arabic Symbols: the math grids (blue 0.5pt line between the columns) and the graph grid
   { g: 'رموز', ge: 'Symbols', title: ['الرموز', 'Symbols'], full: ['Math & Arabic Symbols · ص66–70', 'Math & Arabic Symbols · p.66–70'], only: SCI, items: [
     { id: 'cols2', ar: 'أعمدة بفاصل', en: 'Columns + line', col: '4472C4', tpl: 'cols2', only: ['math'] },
@@ -7669,9 +7670,6 @@ const MERGED = [
     { s: 'tUnused' }] },                                                                          // p.77
   // p.83–94 Design Guidelines by Document Type: the exams
   { g: 'ملفات', ge: 'Documents', title: ['أنواع الملفات', 'Document types'], full: ['Design Guidelines by Document Type · ص83–94', 'Design Guidelines by Document Type · p.83–94'], items: USUB.DOCS.map(x => ({ s: x.id })) },
-  // p.141–143 Cancelled Content
-  { g: 'معلق', ge: 'Cancelled', title: ['المعلّق', 'Cancelled'], full: ['Cancelled Content · ص141–143', 'Cancelled Content · p.141–143'], items: [
-    { id: 'cancelled', ar: 'معلّق', en: 'Suspended', role: 'cancelled', tpl: 'cancelled' }] },
   // p.147–152 QR Guide
   { g: 'QR', ge: 'QR', title: ['QR', 'QR'], full: ['تعليمات الكيو آر / QR Guide · ص147–152', 'QR Guide · p.147–152'], items: [
     { id: 'qrPic', ar: 'صورة QR', en: 'QR picture', col: '1F71DE', tpl: 'qrPic' },

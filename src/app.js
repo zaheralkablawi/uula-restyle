@@ -1253,10 +1253,11 @@ const MERGED = [
       { id: 'question', ar: 'سؤال', en: 'Question', col: 'FF0000', role: 'question', tpl: 'question' },
       { id: 'problem', ar: 'مسألة', en: 'Problem', col: '00B050', tpl: 'problem' },
       { id: 'answer', ar: 'حل السؤال', en: 'Solution', col: '1F71DE', role: 'answer', tpl: 'answer' },
+      { s: 'qParts' },                                                                              // p.33: black ▪ parts of one question
       { id: 'other', ar: 'صيغة أخرى', en: 'Other form', role: 'other', tpl: 'other' },             // p.42
       { s: 'qBlank' }] },                                                                           // p.37–38
     // p.33–36: multiple choice with the O bullet (the objective tables «ظلل…» are a Math / KSA row, subjRows)
-    { label: 'موضوعي', le: 'Objective', items: USUB.GENERAL.map(x => ({ s: x.id })) }] },
+    { label: 'موضوعي', le: 'Objective', items: USUB.GENERAL.filter(x => !['bCols', 'qParts'].includes(x.id)).map(x => ({ s: x.id })) }] },
   // p.50 Arabic poetry
   { g: 'شعر', ge: 'Poetry', title: ['الشعر', 'Poetry'], full: ['تنسيق أبيات الشعر العربي · ص50', 'Arabic poetry · p.50'], only: ['arabic'], items: [{ s: 'aVerse' }, { s: 'aWords' }] },
   // p.52–54 Images
@@ -2169,7 +2170,8 @@ async function subjPress(id, btn, force) {
     if (sample) { rsay(L('أُضيف «' + it.ar + '» في الأسفل، اكتب فيه.', '«' + it.en + '» was added at the bottom: type in it.')); return; }
     rsay(it.ksaAnswers ? (r.empty ? L('أُضيف جدول أجوبة فارغ: اكتب الحروف واسم الوحدة والدرس', 'An empty answers table was added: type the letters and the names') : L('أُضيف جدول الأجوبة، وفيه ' + r.count + ' من الإجابات', 'Answers table added: ' + r.count + ' answers')) + (r.over ? L('، وتجاوز أسفل الصفحة.', ', and it goes past the bottom.') : '.')
       : it.line ? L('أُضيف الخط الفاصل.', 'The divider line was added.')
-      : it.choices && it.bullet ? L('رُتّبت ' + r.count + ' نقاط في صف.', r.count + ' points arranged in a row.')
+      : it.choices === 'pics' ? L('أُضيفت ' + r.count + ' نقاط O تحت الصور.', r.count + ' O bullets added under the pictures.')
+      : it.choices && it.bullet ? L('رُتّبت ' + r.count + ' نقاط.', r.count + ' points arranged.')
       : it.choices ? L('رُتّبت ' + r.count + ' خيارات بنقاط O.', r.count + ' options arranged with O bullets.')
       : it.pin ? L('تم «' + it.ar + '»، ويُخفى مع الحلول.', '«' + it.en + '» done; it is hidden with the solutions.')
       : L('تم «' + it.ar + '».', '«' + it.en + '» done.'));
@@ -2292,6 +2294,13 @@ async function spaceSlide(id, only) {
         if (f) { rects[k].q = f.q; rects[k].verse = f.verse; } });
     }
     sh.items.forEach((s, k) => { rects[k].pic = s.type === 'Image'; rects[k].pill = /Definition Pill/i.test(s.name || ''); });
+    // SG p.31: no picture beside the lesson name, only a QR code (Arabic: allowed when the teacher asks for it);
+    // a picture beside it starts three rows under it instead (it becomes its own row, rowGap gives the 3 rows)
+    const lessons = rects.filter(r => r.gapAfter === SG.spacing.afterLesson);
+    if (subject !== 'arabic') for (const l of lessons) for (const r of mine) {
+      if (!r.pic || /QR/i.test(sh.items[r.key].name || '') || r.y >= l.y + l.h - PT || r.y + r.h <= l.y + PT) continue;
+      r.y = l.y + l.h + PT;
+    }
     const mv = UR.spacing(mine, W * PT, H * PT, !only, ceil, { math: subject === 'math' });
     objGaps(mine, mv);
     // with a selection, the others stay where they are but still count: a selected object that would land on one of
@@ -2325,7 +2334,14 @@ async function spaceSlide(id, only) {
     }
     rects.forEach(r => { if (r.grow && !(mv[r.key] && mv[r.key].h != null)) sh.items[r.key].height = r.grow; });
     await ctx.sync();
-    return { status: 'ok', moved };
+    // SG p.31: a lesson does not start in the last 20–30% of a page, and a new unit starts on a page of its own —
+    // the tool adds no slides (Zaher's rule), so it only says so
+    const warn = [];
+    const yOf = r => mv[r.key] && mv[r.key].y != null ? mv[r.key].y : r.y;
+    if (!only && lessons.some(l => yOf(l) > (H - 54) * PT * SG.lesson.lowStart)) warn.push('lessonLow');
+    const units = rects.filter(r => /UULA:chapter|^UULA chapter|^UULA unit/i.test(sh.items[r.key].name || ''));
+    if (!only && units.some(u => rects.some(r => r !== u && !r.fixed && yOf(r) + r.h <= yOf(u) + PT && !units.includes(r) && r.y < (H - 54) * PT))) warn.push('unitMid');
+    return { status: 'ok', moved, warn };
   }).then(async r => { await frameTop(id); return r; });
 }
 // distribute: after the gaps are fixed, the whole page is used — the content is cut into bands (objects that overlap in
@@ -2424,7 +2440,7 @@ async function spacingRun(kind) {
   try {
     const ids = await targetIds();
     if (!ids.length) { say(L('حدّد شريحة أولًا.', 'Select a slide first.')); return; }
-    const over = [], skipped = [], spread = [];
+    const over = [], skipped = [], spread = [], warns = [];
     // two or more objects selected: only those are spaced (vertical, distribute and horizontal alike)
     const only = await run(async ctx => { const ss = ctx.presentation.getSelectedShapes(); ss.load('items/id'); await ctx.sync(); return ss.items.map(x => x.id); }).catch(() => []);
     const sel = only.length > 1 ? only : null;
@@ -2432,7 +2448,7 @@ async function spacingRun(kind) {
       prog(k / ids.length); say(L('تنسيق المسافات ', 'Spacing ') + (k + 1) + L(' من ', ' of ') + ids.length + '…');
       try {
         if (kind === 'hv') await alignSlide(ids[k], hMode, scope === 'cur');
-        if (kind === 'v' || kind === 'hv') { const r = await spaceSlide(ids[k], sel); if (r.status === 'big') over.push(ids[k]); }
+        if (kind === 'v' || kind === 'hv') { const r = await spaceSlide(ids[k], sel); if (r.status === 'big') over.push(ids[k]); (r.warn || []).forEach(w => warns.push(w)); }
         else if (kind === 'd') { const r = await distributeSlide(ids[k], sel); if (r.status === 'big') over.push(ids[k]); else if (r.status !== 'ok') skipped.push({ id: ids[k], why: r.status }); else spread.push(r.pts); }
         else await alignSlide(ids[k], hMode, scope === 'cur');
       } catch (e) { line('err', '✗ ' + esc(errText(e))); }
@@ -2447,6 +2463,9 @@ async function spacingRun(kind) {
       const why = { full: L('لا توجد مساحة فارغة', 'no free space'), none: L('فارغة', 'empty') };
       for (const w of ['full', 'none']) { const list = skipped.filter(x => x.why === w).map(x => x.id); if (list.length) line('', '• ' + why[w] + ': ' + slideLinks(list, num)); }
     }
+    // SG p.31 (the tool adds no slides): what the designer has to move by hand
+    if (warns.includes('lessonLow')) toast(L('اسم الدرس في آخر 30% من الصفحة: انقله إلى الصفحة التالية!', 'The lesson name is in the last 30% of the page: move it to the next page!'));
+    else if (warns.includes('unitMid')) toast(L('الوحدة الجديدة تبدأ في صفحة مستقلة!', 'A new unit starts on a page of its own!'));
     say(sel ? L('تم تنسيق المسافات بين ' + sel.length + ' عناصر محددة فقط.', 'Spacing done between the ' + sel.length + ' selected objects only.') : L('تم تنسيق المسافات.', 'Spacing done.'));
   } catch (e) { prog(null); say(L('حدث خطأ: ', 'Error: ') + errText(e)); }
   finally { busy = false; lock(); }

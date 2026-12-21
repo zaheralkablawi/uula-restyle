@@ -1782,7 +1782,8 @@ function spaceFlags(pkg) {
   const doc = parseXml(pkg.files.slide);
   return topItems(doc).map(el => {
     const c = core(el), n = cnvOf(c), name = n ? n.getAttribute('name') || '' : '';
-    const ps = desc(c, 'a', 'p').filter(p => desc(p, 'a', 't').some(t => t.textContent.trim()));
+    // a paragraph that is only an equation (m:t, no a:t) counts too: a math question often starts with Q and a formula
+    const ps = desc(c, 'a', 'p').filter(p => desc(p, 'a', 't').some(t => t.textContent.trim()) || desc(p, 'm', 't').some(t => t.textContent.trim()));
     const p = ps[0], tx = p ? desc(p, 'a', 't').map(x => x.textContent).join('') : '';
     const rs = p ? desc(p, 'a', 'r').filter(r => (kid(r, 't', 'a') || {}).textContent && kid(r, 't', 'a').textContent.trim()) : [];
     const rp = rs[0] && kid(rs[0], 'rPr', 'a'), clr = rp && desc(rp, 'a', 'srgbClr')[0];

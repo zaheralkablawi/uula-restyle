@@ -1920,6 +1920,7 @@ function setSubject(v, store) {
   subject = v;
   if (store) keepOpt('urSubject', v);
   buildRoleList(); lock();
+  $('spM').hidden = subject !== 'math';   // «مساحة الحل»: Math only (SG 4.4 p.126)
 }
 function subjIcon(it) {
   const o = it.op || {}, col = o.color || (it.line && it.line.color) || '333333';
@@ -2432,6 +2433,83 @@ async function spacingRun(kind) {
 $('spV').addEventListener('click', () => spacingRun('v')); // Zaher 2026-12-21: ↕ and ↔ apart again (2026-12-15 they were one)
 $('spH').addEventListener('click', () => spacingRun('h'));
 $('spD').addEventListener('click', () => spacingRun('d'));
+// «مساحة الحل» (Math only, Zaher 2026-12-21; SG 4.4 p.126: Math may leave 5–6 rows, or the teacher's room, between
+// questions instead of 3). A question and its solution stay together as one block — nothing inside a block moves —
+// and the room grows only between the end of one block (its solution) and the next question. A block starts at a
+// band (objects overlapping in height: a question with its figure, two problems side by side) that holds a question:
+// the Q bullet, a red bold headline or «UULA:question», read from the slide's XML (UR.spaceFlags). Every press: each
+// gap = 5 rows if it was less, else one row more. With a selection: only the gaps under the selected questions.
+async function solSpaceSlide(id, only) {
+  const { W, H } = await getSize();
+  let fl = null;
+  try { fl = UR.spaceFlags(await UR.openPackage(await exportSlide(id))); } catch (e) {}
+  if (!fl) return { status: 'none' };
+  return run(async ctx => {
+    const sh = ctx.presentation.slides.getItem(id).shapes;
+    sh.load('items/id,items/name,items/type,items/left,items/top,items/width,items/height'); await ctx.sync();
+    const prac = await practiceKeys(ctx, sh.items, W), pracS = new Set([...prac].map(k => sh.items[k]));
+    const G = SG.spacing.row / PT, Y0 = 22.58, BASE = SG.spacing.mathQuestions[0];
+    const endRow = y => Y0 + Math.max(0, Math.ceil((y - Y0 - 0.3) / G - SG.spacing.overflowRow)) * G;
+    const byOrder = fl.length === sh.items.length && fl.every((f, k) => f.name === (sh.items[k].name || ''));
+    const isQ = (s, k) => { const f = byOrder ? fl[k] : fl.filter(x => x.name === (s.name || '')).length === 1 ? fl.find(x => x.name === (s.name || '')) : null; return !!(f && f.q); };
+    const pracTop = pracS.size ? Math.min(...[...pracS].map(s => s.top)) : Infinity;
+    const fixed = s => pracS.has(s) || /^UULA (Footer|Watermark)|^CustomPageNumber_/.test(s.name || '') || s.top >= H - 54 || s.left + s.width <= 0 || s.left >= W || s.top + s.height <= 0 || (s.width > W * 0.85 && s.height > H * 0.6);
+    const tall = s => s.width < 3 && s.height > H * 0.4 || /^UULA Column Divider/.test(s.name || '');
+    const items = sh.items.map((s, k) => ({ s, k })).filter(o => !fixed(o.s) && !tall(o.s));
+    if (!items.length) return { status: 'none' };
+    // bands, then blocks: a block starts at a band with a question in it
+    const bands = [];
+    for (const o of items.sort((a, b) => a.s.top - b.s.top)) {
+      const b = bands[bands.length - 1];
+      if (b && o.s.top < b.bottom - 0.5) { b.items.push(o); b.bottom = Math.max(b.bottom, o.s.top + o.s.height); }
+      else bands.push({ top: o.s.top, bottom: o.s.top + o.s.height, items: [o] });
+    }
+    const blocks = [];
+    bands.forEach(b => { const q = b.items.some(o => isQ(o.s, o.k)); if (!blocks.length || q) blocks.push({ q, top: b.top, bottom: b.bottom, items: b.items.slice() }); else { const l = blocks[blocks.length - 1]; l.items.push(...b.items); l.bottom = Math.max(l.bottom, b.bottom); } });
+    // the gaps that grow: before every question block but the first one (the lesson name, a frame… above the first
+    // question keep their own gap); with a selection, only the gap under a block that holds a selected object
+    const grow = blocks.map((b, i) => i > 0 && b.q && blocks.slice(0, i).some(x => x.q) && (!only || blocks[i - 1].items.some(o => only.includes(o.s.id))));
+    if (!grow.some(Boolean)) return { status: 'noq' };
+    let shift = 0; const dys = [];
+    blocks.forEach((b, i) => {
+      if (grow[i]) { const prevEnd = endRow(blocks[i - 1].bottom), was = Math.round((b.top - prevEnd) / G), want = was < BASE ? BASE : was + 1;
+        shift = prevEnd + shift + want * G - b.top; }
+      dys.push(shift);
+    });
+    // the content must still fit above the footer (and above «تدرب وتفوق» when it is under the content)
+    const floorY = sh.items.some(s => !pracS.has(s) && !fixed(s) && s.top >= pracTop - 1) ? H - 54 : Math.min(H - 54, pracTop);
+    const low = Math.max(...blocks.map((b, i) => b.bottom + dys[i]));
+    if (low > floorY + 1) return { status: 'big' };
+    const last = blocks[blocks.length - 1];
+    blocks.forEach((b, i) => { if (Math.abs(dys[i]) > 0.1) b.items.forEach(o => { o.s.top = o.s.top + dys[i]; }); });
+    // a column line between two problems grows with the content it runs beside
+    for (const s of sh.items) if (!fixed(s) && tall(s)) {
+      const inside = blocks.map((b, i) => ({ b, d: dys[i] })).filter(x => x.b.top < s.top + s.height - 0.5 && x.b.bottom > s.top + 0.5);
+      if (inside.length) { const d0 = inside[0].d, d1 = inside[inside.length - 1].d; s.top = s.top + d0; s.height = Math.max(1, s.height + d1 - d0); }
+    }
+    await ctx.sync();
+    return { status: 'ok', gaps: grow.filter(Boolean).length, last: last === blocks[0] ? 0 : 1 };
+  });
+}
+async function solSpaceRun() {
+  if (busy || !supported) return;
+  busy = true; lock(); res.innerHTML = '';
+  await snapOp(await targetIds().catch(() => []));
+  try {
+    const ids = await targetIds();
+    if (!ids.length) { say(L('حدّد شريحة أولًا.', 'Select a slide first.')); return; }
+    const only = await run(async ctx => { const ss = ctx.presentation.getSelectedShapes(); ss.load('items/id'); await ctx.sync(); return ss.items.map(x => x.id); }).catch(() => []);
+    const st = [];
+    for (let k = 0; k < ids.length; k++) { prog(k / ids.length); try { st.push(await solSpaceSlide(ids[k], only.length ? only : null)); } catch (e) { line('err', '✗ ' + esc(errText(e))); } }
+    prog(null);
+    if (st.some(r => r.status === 'ok')) say(L('تمت زيادة المساحة بين المسائل (السؤال مع حله كتلة واحدة).', 'More room between the problems (each question stays with its solution).'));
+    else if (st.some(r => r.status === 'big')) toast(L('لا مكان في الشريحة لمسافة أكبر', 'No room left on the slide for a bigger gap') + ' !');
+    else toast(L('لا توجد مسألتان في الشريحة لزيادة المسافة بينهما', 'There are not two questions on the slide to space apart') + ' !');
+  } catch (e) { prog(null); say(L('حدث خطأ: ', 'Error: ') + errText(e)); }
+  finally { busy = false; lock(); }
+}
+$('spM').addEventListener('click', solSpaceRun);
+$('spM').hidden = subject !== 'math';
 
 // ---------- hide / show the solutions ----------
 // an empty grid from a graph picture: the coloured drawing is removed and the grid lines / axes it covered are drawn again
@@ -2978,7 +3056,7 @@ $('wClear').addEventListener('click', () => {
 function lock() {
   $('goBtn').disabled = busy || !supported;
   $('solBtn').disabled = busy || !supported;
-  $('spV').disabled = busy || !supported; $('spH').disabled = busy || !supported;
+  $('spV').disabled = busy || !supported; $('spM').disabled = busy || !supported; $('spH').disabled = busy || !supported;
   document.querySelectorAll('.tbtn').forEach(b => { b.disabled = busy || !supported; });
   undoPaint(); opPaint();
   ['docxBtn', 'numDel', 'wAuto', 'wUntag', 'wClear', 'wMark', 'wUnmark'].forEach(k => { if ($(k)) $(k).disabled = busy || !supported; });

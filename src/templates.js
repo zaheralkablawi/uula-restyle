@@ -393,7 +393,7 @@ function apply(pkg, id) {
 }
 
 // ---------- a column line between the selected objects (the booklet's two columns, or the work beside its substitution) ----------
-// the line goes in the middle of the widest empty strip between the selected objects, from the top of the highest to the
+// a line goes in the middle of every empty strip between the selected objects (2, 3 or 4 columns), from the top of the highest to the
 // bottom of the lowest; a selected column line is replaced (pressing again puts it right)
 function divider(pkg) {
   const doc = UR.parseXml(pkg.files.slide);
@@ -406,18 +406,19 @@ function divider(pkg) {
   const iv = gs.map(g => [g.x, g.x + g.w]).sort((a, b) => a[0] - b[0]);
   const runs = [iv[0].slice()];
   for (const [a, b] of iv.slice(1)) { const r = runs[runs.length - 1]; if (a <= r[1]) r[1] = Math.max(r[1], b); else runs.push([a, b]); }
-  let best = null;
-  for (let k = 1; k < runs.length; k++) { const w = runs[k][0] - runs[k - 1][1]; if (!best || w > best.w) best = { w, x: (runs[k][0] + runs[k - 1][1]) / 2 }; }
-  if (!best || best.w < 4 * PT) return { count: 0, why: 'gap' };
+  // SG 4.4 p.66–67 (Math grid: 2, 3 or 4 columns): a line in every empty strip between the columns
+  const gaps = [];
+  for (let k = 1; k < runs.length; k++) { const w = runs[k][0] - runs[k - 1][1]; if (w >= 4 * PT) gaps.push({ w, x: (runs[k][0] + runs[k - 1][1]) / 2 }); }
+  if (!gaps.length) return { count: 0, why: 'gap' };
   // two columns of the page: the line in the middle of the page (as the booklet), when the middle is in the empty strip
   const mid = pkg.slideW / 2;
-  if (Math.abs(best.x - mid) < best.w / 2 - 2 * PT) best.x = mid;
+  if (gaps.length === 1 && Math.abs(gaps[0].x - mid) < gaps[0].w / 2 - 2 * PT) gaps[0].x = mid;
   const y0 = Math.min(...gs.map(g => g.y)), y1 = Math.max(...gs.map(g => g.y + g.h));
   for (const el of old) el.parentNode.removeChild(el);
   const tree = U.spTreeOf(doc);
-  tree.appendChild(doc.importNode(UR.parseXml('<w xmlns:a="' + UR.NS.a + '" xmlns:p="' + UR.NS.p + '">' + dividerX(best.x, y0, y1 - y0) + '</w>').documentElement.firstElementChild, true));
+  for (const g of gaps) tree.appendChild(doc.importNode(UR.parseXml('<w xmlns:a="' + UR.NS.a + '" xmlns:p="' + UR.NS.p + '">' + dividerX(g.x, y0, y1 - y0) + '</w>').documentElement.firstElementChild, true));
   for (const n of U.desc(doc, 'p', 'cNvPr')) { const v = n.getAttribute('name') || ''; if (/ #ursel$/.test(v)) n.setAttribute('name', v.replace(/ #ursel$/, '')); }
-  return { xml: UR.serialize(doc), count: 1, replaced: old.length > 0 };
+  return { xml: UR.serialize(doc), count: gaps.length, replaced: old.length > 0 };
 }
 
 // ---------- «ملاحظة: التمرين الموضوعي 10 معلق» above the answer table (the booklet, MA12S2 2026-12) ----------

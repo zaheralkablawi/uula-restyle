@@ -942,7 +942,7 @@ async function dividerPress() {
   try {
     const r = await slideEdit(pkg => URT.divider(pkg), true); if (!r) return;
     if (!r.count) { say(r.why === 'gap' ? L('لا يوجد فراغ بين العناصر المحددة لوضع الخط !', 'There is no gap between the selected objects for the line !') : L('حدّد عنصرين أو أكثر (عمودين) أولًا !', 'Select two or more objects (two columns) first !')); return; }
-    say(r.replaced ? L('نُقل الخط الفاصل إلى وسط الفراغ بين المحدد.', 'The column line moved to the middle of the gap.') : L('وُضع خط فاصل أزرق بين العناصر المحددة.', 'A blue column line was put between the selected objects.'));
+    say(r.count > 1 ? L('وُضعت ' + r.count + ' خطوط فاصلة زرقاء بين الأعمدة المحددة.', r.count + ' blue column lines were put between the selected columns.') : r.replaced ? L('نُقل الخط الفاصل إلى وسط الفراغ بين المحدد.', 'The column line moved to the middle of the gap.') : L('وُضع خط فاصل أزرق بين العناصر المحددة.', 'A blue column line was put between the selected objects.'));
   } catch (e) { say(L('تعذّر: ', 'Could not: ') + errText(e)); }
   finally { busy = false; lock(); }
 }
@@ -1215,7 +1215,7 @@ const MERGED = [
     { id: 'practice', ar: 'تدرب وتفوق', en: 'Practice & excel', col: 'EBE6FE', tpl: 'practice' }] },
   // p.66–70 Math & Arabic Symbols: the math grids (blue 0.5pt line between the columns) and the graph grid
   { g: 'رموز', ge: 'Symbols', title: ['الرموز', 'Symbols'], full: ['Math & Arabic Symbols · ص66–70', 'Math & Arabic Symbols · p.66–70'], only: SCI, items: [
-    { id: 'cols2', ar: 'عمودان بفاصل', en: 'Two columns', col: '4472C4', tpl: 'cols2', only: ['math'] },
+    { id: 'cols2', ar: 'أعمدة بفاصل', en: 'Columns + line', col: '4472C4', tpl: 'cols2', only: ['math'] },
     { id: 'grid', ar: 'شبكة بيانية', en: 'Graph grid', col: 'D3D8E0', tpl: 'grid' }] },
   // p.72–80 Tables
   { g: 'جداول', ge: 'Tables', title: ['الجداول', 'Tables'], full: ['Tables · ص72–80', 'Tables · p.72–80'], items: [
@@ -1254,7 +1254,7 @@ const SHORT_TIP = {
   grid: ['● صور ← شبكة بمقاسها · ○ ← شبكة جديدة', '● pictures → grid at their size · ○ → new grid'],
   cancelled: ['● ← إطار معلّق فوقه · ○ ← إطار بعرض الصفحة', '● → suspended frame over it · ○ → page-wide frame'],
   exHead: ['＋ «مثال 1 & حاول أن تحل 1 ، أوجد:» أحمر + QR يمينه', '＋ red «Example 1 & Try 1, find:» + QR on its right'],
-  cols2: ['● عناصر ← خط أزرق في أعرض فراغ بينها · ○ ← مثال | حاول أن تحل بعمودين', '● objects → blue line in the widest gap between them · ○ → example | try, two columns'],
+  cols2: ['● أعمدة (2، 3، 4) ← خط أزرق 0.5pt في كل فراغ بينها · ○ ← مثال | حاول أن تحل · ص66–67', '● columns (2, 3, 4) → a blue 0.5 pt line in every gap · ○ → example | try · p.66–67'],
   suspNote: ['＋ «ملاحظة: التمرين الموضوعي n معلق» فوق جدول الحل (الأرقام الناقصة منه)', '＋ «Note: exercise n suspended» above the answer table (its missing numbers)'],
   match: ['● جدول قديم ← تصميم التوصيل · ○ ＋ «اختر من القائمة (2)…» + جدول (1) | (2)', '● old table → matching design · ○ ＋ «Choose from list (2)…» + (1) | (2) table'],
   solTable: ['● جدول حل قديم ← التصميم الجديد · ○ ＋ جدول الحل', '● old answer table → new design · ○ ＋ answer table'],

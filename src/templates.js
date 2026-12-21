@@ -282,14 +282,17 @@ function place(id, W, top, built, heights) {
       const k = built.shapes.findIndex(x => x.role === 'cell' && x.row === ri && x.cell === ci);
       const yy = y + (c.dy || 0);
       if (c.t === 'pill') {
+        // p.32: the page's short terms share one width (OPT.pillW: the widest pill already on the slide)
         pillW = U.pillW(c.term);
-        out[k] = { x: x1 - pillW, y: yy, w: pillW, h: 254000 };
-        rb = Math.max(rb, yy + 254000);
+        if (OPT.pillW && pillW <= (x1 - M) * SG.pill.longFrac) pillW = Math.max(pillW, Math.min(OPT.pillW, (x1 - M) * SG.pill.longFrac));
+        out[k] = { x: x1 - pillW, y: yy, w: pillW, h: SG.pill.h };
+        rb = Math.max(rb, yy + SG.pill.h);
       } else if (c.t === 'text') {
         let x = c.x != null ? c.x : M, w = c.w != null ? c.w : (x1 - M);
-        if (c.pillText) { w = Math.max(40 * PT, x1 - pillW - 8 * PT - x); }
+        if (c.pillText) { w = Math.max(40 * PT, x1 - pillW - SG.pill.gap - x); }
         const h = hOf(k, ROW);
-        out[k] = { x, y: yy + (c.pillText ? 1.5 * PT : 0), w };
+        // beside the pill: one line in the middle of its height, more lines on its top (p.32)
+        out[k] = { x, y: yy + (c.pillText && h <= 1.3 * ROW ? (SG.pill.h - h) / 2 : 0), w };
         rb = Math.max(rb, yy + h);
       } else if (c.t === 'raw') {
         out[k] = { x: c.x, y: yy, w: c.w, h: c.h };
@@ -373,6 +376,7 @@ function dirFor(pkg) {
 }
 function apply(pkg, id) {
   // the next unit number of «قائمة المحتوى»: one more than the highest on this slide
+  if (id === 'pill' || id === 'laws') OPT.pillW = Math.max(0, ...[...pkg.files.slide.matchAll(/name="UULA Definition Pill"[\s\S]*?<a:ext cx="(\d+)"/g)].map(m => +m[1]));
   if (/^toc/.test(id)) OPT.tocNum = 1 + Math.max(0, ...[...pkg.files.slide.matchAll(/name="UULA TOC Num[^"]*"[\s\S]*?<a:t>(\d+)<\/a:t>/g)].map(m => +m[1]));
   if (id === 'mcq' || id === 'mcqV') OPT.dirNow = dirFor(pkg);
   const s = spec(id, pkg.slideW); if (!s) throw new Error('template?');

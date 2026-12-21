@@ -978,10 +978,12 @@ function picX(name, rId, x, y, w, h, o) {
   return '<p:pic><p:nvPicPr><p:cNvPr id="' + nid() + '" name="' + esc(name) + '"' + (o.descr ? ' descr="' + esc(o.descr) + '"' : '') + '>' + (o.link ? '<a:hlinkClick r:id="' + o.link + '"/>' : '') + '</p:cNvPr><p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr><p:blipFill' + (o.crop ? ' rotWithShape="1"' : '') + '><a:blip r:embed="' + rId + '"/>' + (o.crop ? '<a:srcRect l="' + (o.crop.l || 0) + '" r="' + (o.crop.r || 0) + '"/><a:stretch/>' : '<a:stretch><a:fillRect/></a:stretch>') + '</p:blipFill><p:spPr><a:xfrm><a:off x="' + Math.round(x) + '" y="' + Math.round(y) + '"/><a:ext cx="' + Math.round(w) + '" cy="' + Math.round(h) + '"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom>' + (o.border ? '<a:ln w="6350"><a:solidFill><a:srgbClr val="D9D9D9"/></a:solidFill></a:ln>' : '') + '</p:spPr></p:pic>';
 }
 function pillX(term, x, y, w) {
-  return '<p:sp><p:nvSpPr><p:cNvPr id="' + nid() + '" name="UULA Definition Pill"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="' + Math.round(x) + '" y="' + Math.round(y) + '"/><a:ext cx="' + Math.round(w) + '" cy="254000"/></a:xfrm><a:prstGeom prst="roundRect"><a:avLst><a:gd name="adj" fmla="val 50000"/></a:avLst></a:prstGeom><a:solidFill><a:srgbClr val="1F71DE"/></a:solidFill><a:ln><a:noFill/></a:ln></p:spPr><p:txBody><a:bodyPr wrap="none" lIns="0" tIns="0" rIns="0" bIns="0" rtlCol="0" anchor="ctr"><a:noAutofit/></a:bodyPr><a:lstStyle/>'
+  return '<p:sp><p:nvSpPr><p:cNvPr id="' + nid() + '" name="UULA Definition Pill"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="' + Math.round(x) + '" y="' + Math.round(y) + '"/><a:ext cx="' + Math.round(w) + '" cy="' + SG.pill.h + '"/></a:xfrm><a:prstGeom prst="roundRect"><a:avLst><a:gd name="adj" fmla="val 50000"/></a:avLst></a:prstGeom><a:solidFill><a:srgbClr val="' + SG.pill.color + '"/></a:solidFill><a:ln><a:solidFill><a:srgbClr val="' + SG.pill.color + '"/></a:solidFill></a:ln></p:spPr><p:txBody><a:bodyPr wrap="none" lIns="0" tIns="0" rIns="0" bIns="0" rtlCol="0" anchor="ctr"><a:noAutofit/></a:bodyPr><a:lstStyle/>'
     + pX(term, { algn: 'ctr', b: 1, c: 'FFFFFF' }) + '</p:txBody></p:sp>';
 }
-const pillW = term => Math.max(75.6, term.length * 6 + 24) * PT;
+// p.32: 959944 for a short term, else as wide as the term; a Latin term (English) puts the box on the left
+const pillW = term => Math.max(SG.pill.w, (term.length * 6 + 24) * PT);
+const pillLtr = term => /[A-Za-z]/.test(term) && !/[\u0600-\u06FF]/.test(term);
 // «بصيغة أخرى» (SG 4.4 p.42): one rounded box holding the text, as wide as its text, its right edge at `right`;
 // the star inside it on the right. The heading «ممكن أن يأتي السؤال بصيغة أخرى:» is regular, the other wording
 // after it bold only when it is two words or less. Returns { box, star, w, h, lines }.
@@ -1192,6 +1194,9 @@ function restyle(pkg, opts) {
     t0.textContent = t0.textContent.slice(Math.min(t0.textContent.length, m[0].length)).replace(/^\s+/, '');
     t.pill = { term, w: pillW(term) };
   }
+  // p.32: the short terms of a page share one width (the widest of them); a long term keeps its own
+  { const shortP = live.filter(x => x.pill && x.pill.w <= (W - 2 * M) * SG.pill.longFrac);
+    const pw = Math.max(0, ...shortP.map(x => x.pill.w)); shortP.forEach(x => { x.pill.w = pw; }); }
 
   // 5) containers (a free text starting with ملاحظة / نشاط / قال تعالى … gets its own container)
   for (const t of live.filter(x => !x.drop && x.kind === 'text' && !x.box && !x.boxText && !['lesson', 'chapter'].includes(x.role))) {
@@ -1456,11 +1461,16 @@ function layoutPass(plan, heights, mode) {
       }
       let bottomNow;
       if (it.pill) {
-        const pw = it.pill.w, long = pw > (x1 - x0) / 3;
-        pos[it.pill.idx] = { x: x + w - pw, y: Math.round(y), w: pw, h: 254000 };
-        if (long) pos[it.idx] = { x, y: Math.round(y + 254000 + 4 * PT), w };
-        else pos[it.idx] = { x, y: Math.round(y + 1.5 * PT), w: Math.max(40 * PT, w - pw - 8 * PT) };
-        bottomNow = y + Math.max(254000, (long ? 254000 + 4 * PT : 1.5 * PT) + hOf(it, pos[it.idx].w));
+        // p.32: beside the box 100800 away (one line in the middle of its height, more on its top), or under it
+        // when the term is longer than a third of the line; the box on the right (on the left for English)
+        const P = SG.pill, pw = it.pill.w, long = pw > (x1 - x0) * P.longFrac, ltr = pillLtr(it.pill.term);
+        pos[it.pill.idx] = { x: ltr ? x : x + w - pw, y: Math.round(y), w: pw, h: P.h };
+        if (long) pos[it.idx] = { x, y: Math.round(y + P.h + P.underGap), w };
+        else {
+          const tw = Math.max(40 * PT, w - pw - P.gap), th = hOf(it, tw);
+          pos[it.idx] = { x: ltr ? x + pw + P.gap : x, y: Math.round(th <= 1.3 * ROW ? y + (P.h - th) / 2 : y), w: tw };
+        }
+        bottomNow = y + Math.max(P.h, (long ? P.h + P.underGap : 0) + hOf(it, pos[it.idx].w));
       } else {
         const p = { x: Math.round(x), y: Math.round(y), w: Math.round(w) };
         if (['pic', 'group', 'qr', 'icon', 'object', 'chip', 'shape', 'ink'].includes(it.kind)) p.h = Math.round(it.g0.h * (w / (it.g0.w || w)));

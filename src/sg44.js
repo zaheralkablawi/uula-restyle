@@ -87,14 +87,32 @@ const SG = (() => {
     guides: { right: [6400800, 6207759, 5890099, 5767788], left: [457200, 650240, 968228, 1091960] },
     // p.33–36 «Multiple Choice Questions» (every subject): the options in a row or in a column, each with the
     // bullet O (Avenir Next Arabic, the text's colour); the correct one blue bold, so its O is blue too
+    // p.32 «Definitions»: the blue box 0.71 cm high (255600), 959944 wide for a short term (one width for every short
+    // term of a page), 100800 between it and the definition (the guide's «spacing tool»), text 11 bold white, its line
+    // 1F71DE. One line of definition: in the middle of the box's height; more lines: on its top. A term longer than a
+    // third of the line: the definition goes under it, one row below (85039). English: the box on the left.
+    // Only for definitions in the lesson's explanation, never in the questions.
+    // p.31 «Lesson name»: 3 rows after it always; no picture beside it but a QR (Arabic: if the teacher asks); a new
+    // lesson may start mid-page (same unit) but not in the last 20–30% of the page; a new unit on a new page
+    lesson: { lowStart: 0.7 },
+    pill: { h: 255600, w: 959944, gap: 100800, longFrac: 1 / 3, underGap: 85039, color: '1F71DE', sz: 1100 },
     choices: {
       bullet: { font: 'Avenir Next Arabic', char: 'O' },
       marL: 182880, indent: -182880,             // 0.2 inch hanging bullet
       lineH: 169277,                             // one line of 11pt, no insets
       correct: { color: '1F71DE', b: true },
       // p.35: «half of the content block for 2 answers, 1/3 for 3»; more than 3: by the content
-      slots: { 2: 2, 3: 3, 4: 4 }
+      slots: { 2: 2, 3: 3, 4: 4 },
+      // p.35–36: the choices start under the question's text (182880 in from the Q), on the guide lines of the
+      // «Multiple Choice» slides: right edges (RTL) 6208717, 4776180, 3186117, 1680560, the last one ending on the
+      // margin. 2 answers: lines 1 and 3; 3 answers: lines 1, 2, 3; 4: all four. LTR (English) is the mirror image.
+      guides: [6208717, 4776180, 3186117, 1680560],
+      use: { 2: [0, 2], 3: [0, 1, 2], 4: [0, 1, 2, 3] },
+      // p.37: choices that are pictures: an O under each picture, the correct one a blue filled dot (Wingdings 2 U+F098)
+      picCorrect: { font: 'Wingdings 2', char: '\uF098', color: '1F71DE' }
     },
+    // p.33: parts of one question (not questions on their own): black ▪ (Wingdings §), hanging 182880, under the Q's text
+    related: { font: 'Wingdings', char: '§', marL: 182880, indent: -182880 },
     // p.25–28 «Basic Text»: Quran, hadith and the Arabic hand-writing fonts (every subject)
     // p.25: the Mushaf font, 13, for a verse in the green box (and «قال تعالى», the surah's name there too), or standing alone in a
     // table or a question. In the green box: line spacing 1.5 from two lines (lnSpcBox), 1 accepted on one line; the box on the

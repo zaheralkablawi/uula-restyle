@@ -293,6 +293,19 @@ const USUB = (() => {
     if (!sel.length) throw new Error('nosel');
     let count = 0;
     for (const el of sel) {
+      // p.37: «الخيار الصحيح» on an O box with no text (a picture's choice): its bullet becomes the blue filled dot
+      if (op === SG.choices.correct && !paras(el).some(p => desc(p, 'a', 't').some(x => x.textContent.trim()))) {
+        const P = SG.choices.picCorrect;
+        for (const p of paras(el)) {
+          const pPr = kidsA(p, 'pPr')[0]; if (!pPr || !kidsA(pPr, 'buChar').length) continue;
+          kidsA(pPr, 'buClrTx').concat(kidsA(pPr, 'buClr')).forEach(x => pPr.removeChild(x));
+          pPr.insertBefore(U.frag(doc, '<a:buClr><a:srgbClr val="' + P.color + '"/></a:buClr>'), kidsA(pPr, 'buSzPct')[0] || kidsA(pPr, 'buFont')[0]);
+          kidsA(pPr, 'buFont')[0].setAttribute('typeface', P.font);
+          kidsA(pPr, 'buChar')[0].setAttribute('char', P.char);
+          count++;
+        }
+        continue;
+      }
       // «علامات « »» on a box whose hadith has no quotes yet: « at its start, » at its end (Zaher 2026-12-21)
       if (op.marks) {
         const ps = paras(el).filter(p => runsOf(p).some(r => ((kidsA(r, 't')[0] || {}).textContent || '').trim()));
@@ -445,6 +458,7 @@ const USUB = (() => {
   // the other), from the top of the first option. A letter or number written before an option goes.
   const LABEL = /^\s*(?:[ⓐ-ⓩⒶ-Ⓩ]|[(]?[a-hA-Hأبجدهـوز][).\-]|[(]?\d{1,2}[).\-])\s*/;
   function options(pkg, layout, bullet) {
+    if (layout === 'pics') return picOptions(pkg);
     const doc = UR.parseXml(pkg.files.slide);
     const C = SG.choices, W = pkg.slideW, M = UR.M, ROW = UR.ROW;
     const top = topItems(doc).map(el => ({ el, c: core(el), n: cnvOf(core(el)), g: U.geomOf(el, pkg) }));
@@ -474,7 +488,15 @@ const USUB = (() => {
     }
     const n = opts.length;
     const block = W - 2 * M;
-    const slotW = layout === 'row' ? block / n : block;
+    let slotW = layout === 'row' ? block / n : block;
+    // p.35–36: a row of 2, 3 or 4 answers sits on the guide lines of the «Multiple Choice» slides (from under the
+    // question's text, the last one to the margin); other counts: equal slots of the content block
+    const k0 = W / 6858000, use = layout === 'row' && C.use[n];
+    const slot = k => {
+      if (!use) return { x: rtl ? M + block - (k + 1) * slotW : M + k * slotW, w: slotW };
+      const r = C.guides[use[k]] * k0, l = k + 1 < n ? C.guides[use[k + 1]] * k0 : M;
+      return { x: rtl ? l : W - r, w: r - l };
+    };
     let y = y0;
     opts.forEach((el, k) => {
       // the paragraph: hanging O bullet in the text's colour, from the reading side, line spacing 1
@@ -504,7 +526,8 @@ const USUB = (() => {
         [...bp.children].filter(x => /Autofit$|AutoFit$/.test(x.localName)).forEach(x => bp.removeChild(x));
         bp.appendChild(mk(doc, 'spAutoFit'));
       }
-      const x = layout === 'row' ? (rtl ? M + block - (k + 1) * slotW : M + k * slotW) : M;
+      const sl = layout === 'row' ? slot(k) : { x: M, w: block }, x = sl.x;
+      slotW = sl.w;
       const c = core(el);
       const h = Math.max(C.lineH, Math.round(U.estimateText(c, slotW)));
       for (const xf of desc(el, 'a', 'xfrm').filter(xf => !/chOff/.test([...xf.children].map(z => z.localName).join()))) {
@@ -516,6 +539,34 @@ const USUB = (() => {
       desc(el, 'p', 'cNvPr').forEach(nv => nv.setAttribute('name', 'UULA Choice ' + (k + 1) + ' #ursel'));
     });
     return { xml: UR.serialize(doc), count: n };
+  }
+
+  // ---------- choices that are pictures (p.37, every subject) ----------
+  // Two or more pictures side by side: an empty box with the O bullet centred under each, one row under the lowest
+  // one. One picture (several graphs in one image): four O boxes evenly under it. The correct one is marked after
+  // with «الخيار الصحيح» (a blue filled dot, SG.choices.picCorrect).
+  function picOptions(pkg) {
+    const doc = UR.parseXml(pkg.files.slide);
+    const C = SG.choices, G = SG.spacing.row;
+    const sel = topItems(doc).map(el => ({ el, c: core(el), n: cnvOf(core(el)), g: U.geomOf(el, pkg) }))
+      .filter(t => t.n && t.g && / #ursel$/.test(t.n.getAttribute('name') || '') && (t.c.localName === 'pic' || t.c.localName === 'grpSp' || t.c.localName === 'graphicFrame'));
+    if (!sel.length) throw new Error('nosel');
+    const bottom = Math.max(...sel.map(t => t.g.y + t.g.h)), y = Math.round(bottom + G);
+    // the centres, from the right (Arabic) — the bullets are only marks, so the reading side does not change them
+    let cx;
+    if (sel.length === 1) { const g = sel[0].g; cx = [0, 1, 2, 3].map(k => g.x + g.w * (2 * k + 1) / 8); }
+    else cx = sel.map(t => t.g.x + t.g.w / 2);
+    cx.sort((a, b) => b - a);
+    const bw = 469992, tree = U.spTreeOf(doc);
+    let id = U.maxId(doc);
+    cx.forEach((c, k) => {
+      id++;
+      const xml = '<p:sp><p:nvSpPr><p:cNvPr id="' + id + '" name="UULA Choice ' + (k + 1) + '"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="' + Math.round(c - bw / 2) + '" y="' + y + '"/><a:ext cx="' + bw + '" cy="' + C.lineH + '"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></p:spPr>'
+        + '<p:txBody><a:bodyPr wrap="square" lIns="0" tIns="0" rIns="0" bIns="0" rtlCol="0"><a:spAutoFit/></a:bodyPr><a:lstStyle/><a:p><a:pPr marL="' + C.marL + '" indent="' + C.indent + '" algn="ctr" rtl="1"><a:lnSpc><a:spcPct val="100000"/></a:lnSpc><a:spcBef><a:spcPts val="0"/></a:spcBef><a:spcAft><a:spcPts val="0"/></a:spcAft><a:buClrTx/><a:buSzPct val="100000"/><a:buFont typeface="' + C.bullet.font + '"/><a:buChar char="' + C.bullet.char + '"/></a:pPr>'
+        + '<a:r><a:rPr lang="ar-SA" sz="1100" dirty="0"><a:solidFill><a:srgbClr val="000000"/></a:solidFill><a:latin typeface="UULA Sans"/><a:cs typeface="UULA Sans"/></a:rPr><a:t> </a:t></a:r></a:p></p:txBody></p:sp>';
+      tree.appendChild(U.frag(doc, xml));
+    });
+    return { xml: UR.serialize(doc), count: cx.length };
   }
 
   // the line under the answer (p.37–38, every subject): in the selected question, the blank (tabs or long spaces,
@@ -610,11 +661,11 @@ const USUB = (() => {
     iMarks: ['"اكتب نص الحديث هنا"'],
     // p.33–34: a row holds two or three options (half or a third of the block); a column any number
     bCols: ['هذا مثال على نقطة قصيرة', 'هذا مثال على نقطة قصيرة', 'هذا مثال على نقطة قصيرة'],
-    oRow: ['الخيار الأول', 'الخيار الثاني', 'الخيار الثالث'], oCol: ['الخيار الأول', 'الخيار الثاني', 'الخيار الثالث', 'الخيار الرابع'], qBlank: ['اكتب السؤال هنا\t\t(\t\t\t)'],
+    oRow: ['الخيار الأول', 'الخيار الثاني', 'الخيار الثالث'], oCol: ['الخيار الأول', 'الخيار الثاني', 'الخيار الثالث', 'الخيار الرابع'], qParts: ['الذي لا ينتمي هو:', 'السبب:'], qBlank: ['اكتب السؤال هنا\t\t(\t\t\t)'],
     aWords: ['المفردة: معناها\tالمفردة: معناها', 'المفردة: معناها\tالمفردة: معناها'],
     dModel: ['النموذج الأول'], dQuestion: ['السؤال الأول']
   };
-  const NO_SAMPLE = ['cSpace', 'mDigitsAr', 'mDigitsEn', 'oCorrect', 'iHonor'];
+  const NO_SAMPLE = ['oPics', 'cSpace', 'mDigitsAr', 'mDigitsEn', 'oCorrect', 'iHonor'];
   function sample(it) {
     if (!it || NO_SAMPLE.includes(it.id)) return null;
     if (SAMPLE[it.id]) return SAMPLE[it.id];
@@ -836,13 +887,16 @@ const USUB = (() => {
     { id: 'oCol', ar: 'خيارات عمودية', en: 'Options in a column', sign: 'O', choices: 'column', tip: ['● الخيارات ← تحت بعضها بنقاط O · ص34', '● options → one under the other with O bullets · p.34'] },
     // p.22 «معالجة المحتوى ذات نقط متعددة»: short points in a row (equal slots of the block), long ones one per line («نقاط مرقّمة»)
     { id: 'bCols', ar: 'نقاط بأعمدة', en: 'Bullet columns', sign: '▪▪', choices: 'row', bullet: 'dot', tip: ['● نقاط قصيرة ← صف واحد بخانات متساوية ▪ · ○ ＋ ثلاث نقاط · ص22', '● short points → one row of equal slots ▪ · ○ ＋ three points · p.22'] },
-    { id: 'oCorrect', ar: 'الخيار الصحيح', en: 'Correct option', sign: 'O', op: SG.choices.correct, tip: ['● ← أزرق عريض، والـO معه · ص35', '● → blue bold, its O too · p.35'] }
+    { id: 'oPics', ar: 'خيارات صور', en: 'Picture options', sign: 'O', choices: 'pics', tip: ['● الصور ← O تحت كل صورة (صورة واحدة ← 4) · ثم «الخيار الصحيح» ← نقطة زرقاء · ص37', '● pictures → an O under each (one picture → 4) · then «Correct option» → a blue dot · p.37'] },
+    { id: 'oCorrect', ar: 'الخيار الصحيح', en: 'Correct option', sign: 'O', op: SG.choices.correct, tip: ['● ← أزرق عريض، والـO معه · خيار صورة ← نقطة زرقاء · ص35، ص37', '● → blue bold, its O too · a picture\'s O → a blue dot · p.35, p.37'] },
+    // p.33: the parts of one question (not questions of their own) — black ▪ under the Q's text
+    { id: 'qParts', ar: 'أجزاء السؤال', en: 'Question parts', sign: '▪', choices: 'column', bullet: 'dot', tip: ['● أجزاء مترابطة من سؤال واحد ← نقاط سوداء ▪ تحت Q · ○ ＋ جزآن · ص33', '● linked parts of one question → black ▪ under the Q · ○ ＋ two parts · p.33'] }
   ];
 
   // a style that only colours, bolds, slants or changes the font can go on the text range selected inside a box
   const rangeOk = op => op && !op.tag && !op.only && !op.digits && !op.marks && !op.space && !op.lnSpc && !op.algn && op.rtl == null && ['color', 'b', 'i', 'font', 'sz'].some(k => op[k] != null);
 
 
-  return { LIST, ITEMS, GENERAL, SECTION, PICS, DOCS, item, sample, symbols, insertAt, wrapRange, honorRange, hasHonorific: t => HONOR().test(t || ''), pics, unusedCells, wordsTable, ksaAnswers, apply, addLine, options, rangeOk, HARAKAT, latinPieces, toAr, toEn };
+  return { LIST, ITEMS, GENERAL, SECTION, PICS, DOCS, item, sample, symbols, insertAt, wrapRange, honorRange, hasHonorific: t => HONOR().test(t || ''), pics, unusedCells, wordsTable, ksaAnswers, apply, addLine, options, picOptions, rangeOk, HARAKAT, latinPieces, toAr, toEn };
 })();
 if (typeof module !== 'undefined') module.exports = USUB;

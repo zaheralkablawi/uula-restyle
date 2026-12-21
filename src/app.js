@@ -1964,6 +1964,20 @@ async function subjPress(id, btn) {
   await snapOp([await currentId().catch(() => null)].filter(Boolean));
   let slideId = null;
   try {
+    // «أقواس الآية» / «علامات « »» on a part of the text of one box: only that part goes between them (Zaher 2026-12-21)
+    let range = null;
+    if (it.op && (it.op.brackets || it.op.marks) && !pick) range = await run(async ctx => {
+      const shapes = ctx.presentation.getSelectedShapes(); shapes.load('items/type'); await ctx.sync();
+      if (shapes.items.length !== 1) return null;
+      let tr; try { tr = ctx.presentation.getSelectedTextRange(); tr.load('text,start,length'); await ctx.sync(); } catch (e) { return null; }
+      const t = tr && !tr.isNullObject ? (tr.text || '') : '';
+      if (!t.trim() || typeof tr.start !== 'number') return null;
+      const all = shapes.items[0].textFrame.textRange; all.load('text'); await ctx.sync();
+      if ((all.text || '').trim() === t.trim()) return null;      // the whole text: the box way
+      // without the spaces at the ends of the selection
+      const lead = t.length - t.replace(/^\s+/, '').length, trail = t.length - t.replace(/\s+$/, '').length;
+      return { start: tr.start + lead, length: t.length - lead - trail };
+    }).catch(() => null);
     // 1) a part of the text of one box selected: only that part changes (the colours of a physics solution …)
     if (USUB.rangeOk(it.op)) {
       const part = await run(async ctx => {
@@ -2012,7 +2026,7 @@ async function subjPress(id, btn) {
       rels = t.rels;
     }
     let r;
-    try { r = pick ? USUB.insertAt(pkg, mode.none ? 'all' : mode.at, pick.pieces) : it.line ? USUB.addLine(pkg, it.line) : it.pics ? USUB.pics(pkg, it.pics) : it.table ? USUB.unusedCells(pkg) : it.words ? USUB.wordsTable(pkg) : it.ksaAnswers ? USUB.ksaAnswers(pkg) : it.choices ? USUB.options(pkg, it.choices) : USUB.apply(pkg, it.op, it.pin); }
+    try { r = range ? USUB.wrapRange(pkg, range.start, range.length, it.op.brackets ? 'verse' : 'hadith') : pick ? USUB.insertAt(pkg, mode.none ? 'all' : mode.at, pick.pieces) : it.line ? USUB.addLine(pkg, it.line) : it.pics ? USUB.pics(pkg, it.pics) : it.table ? USUB.unusedCells(pkg) : it.words ? USUB.wordsTable(pkg) : it.ksaAnswers ? USUB.ksaAnswers(pkg) : it.choices ? USUB.options(pkg, it.choices) : USUB.apply(pkg, it.op, it.pin); }
     catch (e) { await clearSel(slideId); slideId = null; if (e.message === 'nosel') return needSel(it); if (e.message === 'notable') { say(L('حدّد جدولًا أولًا !', 'Select a table first!')); return; } if (e.message === 'two') { say(L('حدّد صورتين أو أكثر أولًا !', 'Select two or more pictures first!')); return; } throw e; }
     if (!it.line && !it.choices && !it.pin && !r.count) { await clearSel(slideId); slideId = null; rsay(L('لا يوجد في المحدد ما يتغيّر بـ«' + it.ar + '».', 'Nothing in the selection changes with «' + it.en + '».')); return; }
     let newId = slideId;
@@ -2029,6 +2043,7 @@ async function subjPress(id, btn) {
       sel.forEach(x => { x.name = x.name.replace(/ #ursel$/, ''); }); await ctx.sync();
       try { if (sel.length) ctx.presentation.slides.getItem(newId).setSelectedShapes(sel.map(x => x.id)); await ctx.sync(); } catch (e) {}
     }).catch(() => {});
+    if (range) { rsay(L('وُضع الجزء المحدد بين ' + (it.op.brackets ? '﴿ ﴾' : '« »') + '.', 'The selected part was put between ' + (it.op.brackets ? '﴿ ﴾' : '« »') + '.')); return; }
     if (pick) { rsay(mode.none ? L('أُضيف الرمز «' + pick.ar + '» في الأسفل.', 'The symbol «' + pick.en + '» was added at the bottom.') : L('أُدرج الرمز «' + pick.ar + '».', 'The symbol «' + pick.en + '» was inserted.')); return; }
     if (sample) { rsay(L('أُضيف «' + it.ar + '» في الأسفل، اكتب فيه.', '«' + it.en + '» was added at the bottom: type in it.')); return; }
     rsay(it.ksaAnswers ? (r.empty ? L('أُضيف جدول أجوبة فارغ: اكتب الحروف واسم الوحدة والدرس', 'An empty answers table was added: type the letters and the names') : L('أُضيف جدول الأجوبة، وفيه ' + r.count + ' من الإجابات', 'Answers table added: ' + r.count + ' answers')) + (r.over ? L('، وتجاوز أسفل الصفحة.', ', and it goes past the bottom.') : '.')

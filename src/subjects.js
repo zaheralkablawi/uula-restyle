@@ -280,6 +280,16 @@ const USUB = (() => {
     if (!sel.length) throw new Error('nosel');
     let count = 0;
     for (const el of sel) {
+      // «علامات « »» on a box whose hadith has no quotes yet: « at its start, » at its end (Zaher 2026-12-21)
+      if (op.marks) {
+        const ps = paras(el).filter(p => runsOf(p).some(r => ((kidsA(r, 't')[0] || {}).textContent || '').trim()));
+        const all = ps.map(p => runsOf(p).map(r => (kidsA(r, 't')[0] || {}).textContent || '').join('')).join('');
+        if (ps.length && !/[«»\u201C\u201D"]/.test(all)) {
+          const rs0 = runsOf(ps[0]).filter(r => kidsA(r, 't')[0]), rs1 = runsOf(ps[ps.length - 1]).filter(r => kidsA(r, 't')[0]);
+          const t0 = kidsA(rs0[0], 't')[0], t1 = kidsA(rs1[rs1.length - 1], 't')[0];
+          t0.textContent = '«' + t0.textContent.replace(/^\s+/, ''); t1.textContent = t1.textContent.replace(/\s+$/, '') + '»';
+        }
+      }
       for (const p of paras(el)) {
         // the paragraph: alignment, direction, line spacing
         if (op.algn || op.rtl != null || op.lnSpc) {
@@ -571,7 +581,7 @@ const USUB = (() => {
       const r = tpl ? tpl.cloneNode(true) : mk(doc, 'r');
       [...r.children].filter(x => x.localName !== 'rPr').forEach(x => r.removeChild(x));
       const t = mk(doc, 't'); t.textContent = text; r.appendChild(t);
-      if (sym) setSym(rPrOf(r), SG.arabesque.font);
+      if (sym === true) setSym(rPrOf(r), SG.arabesque.font); else if (sym) setFont(rPrOf(r), sym);
       return r;
     };
     // a run made from the paragraph's end look, for an empty paragraph
@@ -607,8 +617,18 @@ const USUB = (() => {
         else ref = split === 0 ? tpl : tpl.nextSibling;
       }
     }
-    for (const pc of pieces) para.insertBefore(mkRun(tpl, pc.text, pc.sym), ref);
+    for (const pc of pieces) para.insertBefore(mkRun(tpl, pc.text, pc.sym || pc.font), ref);
     return { xml: UR.serialize(doc), count: 1 };
+  }
+  // a part of the text of the selected box (from the text selection: start, length) between the verse brackets
+  // ﴿ … ﴾ (AGA Arabesque, as «أقواس الآية» does to a paragraph) or the hadith marks « … » (Times New Roman)
+  function wrapRange(pkg, start, length, kind) {
+    const AG = SG.arabesque;
+    const [a, b] = kind === 'verse'
+      ? [[{ text: AG.open + ' ', sym: true }], [{ text: ' ' + AG.close, sym: true }]]
+      : [[{ text: '«', font: SG.hadithMarks.font }], [{ text: '»', font: SG.hadithMarks.font }]];
+    const end = insertAt(pkg, start + length, b);
+    return insertAt(Object.assign({}, pkg, { files: Object.assign({}, pkg.files, { slide: end.xml }) }), start, a);
   }
   // p.103: «word: meaning» entries (one a paragraph, or several in a paragraph apart by tabs or long spaces) of the
   // selected boxes → the words table in the place of the first box; what is under it moves by the change of height
@@ -743,6 +763,6 @@ const USUB = (() => {
   const rangeOk = op => op && !op.tag && !op.only && !op.digits && !op.marks && !op.space && !op.lnSpc && !op.algn && op.rtl == null && ['color', 'b', 'i', 'font', 'sz'].some(k => op[k] != null);
 
 
-  return { LIST, ITEMS, GENERAL, SECTION, PICS, DOCS, item, sample, symbols, insertAt, pics, unusedCells, wordsTable, ksaAnswers, apply, addLine, options, rangeOk, HARAKAT, latinPieces, toAr, toEn };
+  return { LIST, ITEMS, GENERAL, SECTION, PICS, DOCS, item, sample, symbols, insertAt, wrapRange, pics, unusedCells, wordsTable, ksaAnswers, apply, addLine, options, rangeOk, HARAKAT, latinPieces, toAr, toEn };
 })();
 if (typeof module !== 'undefined') module.exports = USUB;

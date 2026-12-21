@@ -3330,6 +3330,16 @@ const USUB = (() => {
     if (!sel.length) throw new Error('nosel');
     let count = 0;
     for (const el of sel) {
+      // «علامات « »» on a box whose hadith has no quotes yet: « at its start, » at its end (Zaher 2026-12-21)
+      if (op.marks) {
+        const ps = paras(el).filter(p => runsOf(p).some(r => ((kidsA(r, 't')[0] || {}).textContent || '').trim()));
+        const all = ps.map(p => runsOf(p).map(r => (kidsA(r, 't')[0] || {}).textContent || '').join('')).join('');
+        if (ps.length && !/[«»\u201C\u201D"]/.test(all)) {
+          const rs0 = runsOf(ps[0]).filter(r => kidsA(r, 't')[0]), rs1 = runsOf(ps[ps.length - 1]).filter(r => kidsA(r, 't')[0]);
+          const t0 = kidsA(rs0[0], 't')[0], t1 = kidsA(rs1[rs1.length - 1], 't')[0];
+          t0.textContent = '«' + t0.textContent.replace(/^\s+/, ''); t1.textContent = t1.textContent.replace(/\s+$/, '') + '»';
+        }
+      }
       for (const p of paras(el)) {
         // the paragraph: alignment, direction, line spacing
         if (op.algn || op.rtl != null || op.lnSpc) {
@@ -3621,7 +3631,7 @@ const USUB = (() => {
       const r = tpl ? tpl.cloneNode(true) : mk(doc, 'r');
       [...r.children].filter(x => x.localName !== 'rPr').forEach(x => r.removeChild(x));
       const t = mk(doc, 't'); t.textContent = text; r.appendChild(t);
-      if (sym) setSym(rPrOf(r), SG.arabesque.font);
+      if (sym === true) setSym(rPrOf(r), SG.arabesque.font); else if (sym) setFont(rPrOf(r), sym);
       return r;
     };
     // a run made from the paragraph's end look, for an empty paragraph
@@ -3657,8 +3667,18 @@ const USUB = (() => {
         else ref = split === 0 ? tpl : tpl.nextSibling;
       }
     }
-    for (const pc of pieces) para.insertBefore(mkRun(tpl, pc.text, pc.sym), ref);
+    for (const pc of pieces) para.insertBefore(mkRun(tpl, pc.text, pc.sym || pc.font), ref);
     return { xml: UR.serialize(doc), count: 1 };
+  }
+  // a part of the text of the selected box (from the text selection: start, length) between the verse brackets
+  // ﴿ … ﴾ (AGA Arabesque, as «أقواس الآية» does to a paragraph) or the hadith marks « … » (Times New Roman)
+  function wrapRange(pkg, start, length, kind) {
+    const AG = SG.arabesque;
+    const [a, b] = kind === 'verse'
+      ? [[{ text: AG.open + ' ', sym: true }], [{ text: ' ' + AG.close, sym: true }]]
+      : [[{ text: '«', font: SG.hadithMarks.font }], [{ text: '»', font: SG.hadithMarks.font }]];
+    const end = insertAt(pkg, start + length, b);
+    return insertAt(Object.assign({}, pkg, { files: Object.assign({}, pkg.files, { slide: end.xml }) }), start, a);
   }
   // p.103: «word: meaning» entries (one a paragraph, or several in a paragraph apart by tabs or long spaces) of the
   // selected boxes → the words table in the place of the first box; what is under it moves by the change of height
@@ -3793,7 +3813,7 @@ const USUB = (() => {
   const rangeOk = op => op && !op.tag && !op.only && !op.digits && !op.marks && !op.space && !op.lnSpc && !op.algn && op.rtl == null && ['color', 'b', 'i', 'font', 'sz'].some(k => op[k] != null);
 
 
-  return { LIST, ITEMS, GENERAL, SECTION, PICS, DOCS, item, sample, symbols, insertAt, pics, unusedCells, wordsTable, ksaAnswers, apply, addLine, options, rangeOk, HARAKAT, latinPieces, toAr, toEn };
+  return { LIST, ITEMS, GENERAL, SECTION, PICS, DOCS, item, sample, symbols, insertAt, wrapRange, pics, unusedCells, wordsTable, ksaAnswers, apply, addLine, options, rangeOk, HARAKAT, latinPieces, toAr, toEn };
 })();
 if (typeof module !== 'undefined') module.exports = USUB;
 </script>
@@ -8203,6 +8223,20 @@ async function subjPress(id, btn) {
   await snapOp([await currentId().catch(() => null)].filter(Boolean));
   let slideId = null;
   try {
+    // «أقواس الآية» / «علامات « »» on a part of the text of one box: only that part goes between them (Zaher 2026-12-21)
+    let range = null;
+    if (it.op && (it.op.brackets || it.op.marks) && !pick) range = await run(async ctx => {
+      const shapes = ctx.presentation.getSelectedShapes(); shapes.load('items/type'); await ctx.sync();
+      if (shapes.items.length !== 1) return null;
+      let tr; try { tr = ctx.presentation.getSelectedTextRange(); tr.load('text,start,length'); await ctx.sync(); } catch (e) { return null; }
+      const t = tr && !tr.isNullObject ? (tr.text || '') : '';
+      if (!t.trim() || typeof tr.start !== 'number') return null;
+      const all = shapes.items[0].textFrame.textRange; all.load('text'); await ctx.sync();
+      if ((all.text || '').trim() === t.trim()) return null;      // the whole text: the box way
+      // without the spaces at the ends of the selection
+      const lead = t.length - t.replace(/^\s+/, '').length, trail = t.length - t.replace(/\s+$/, '').length;
+      return { start: tr.start + lead, length: t.length - lead - trail };
+    }).catch(() => null);
     // 1) a part of the text of one box selected: only that part changes (the colours of a physics solution …)
     if (USUB.rangeOk(it.op)) {
       const part = await run(async ctx => {
@@ -8251,7 +8285,7 @@ async function subjPress(id, btn) {
       rels = t.rels;
     }
     let r;
-    try { r = pick ? USUB.insertAt(pkg, mode.none ? 'all' : mode.at, pick.pieces) : it.line ? USUB.addLine(pkg, it.line) : it.pics ? USUB.pics(pkg, it.pics) : it.table ? USUB.unusedCells(pkg) : it.words ? USUB.wordsTable(pkg) : it.ksaAnswers ? USUB.ksaAnswers(pkg) : it.choices ? USUB.options(pkg, it.choices) : USUB.apply(pkg, it.op, it.pin); }
+    try { r = range ? USUB.wrapRange(pkg, range.start, range.length, it.op.brackets ? 'verse' : 'hadith') : pick ? USUB.insertAt(pkg, mode.none ? 'all' : mode.at, pick.pieces) : it.line ? USUB.addLine(pkg, it.line) : it.pics ? USUB.pics(pkg, it.pics) : it.table ? USUB.unusedCells(pkg) : it.words ? USUB.wordsTable(pkg) : it.ksaAnswers ? USUB.ksaAnswers(pkg) : it.choices ? USUB.options(pkg, it.choices) : USUB.apply(pkg, it.op, it.pin); }
     catch (e) { await clearSel(slideId); slideId = null; if (e.message === 'nosel') return needSel(it); if (e.message === 'notable') { say(L('حدّد جدولًا أولًا !', 'Select a table first!')); return; } if (e.message === 'two') { say(L('حدّد صورتين أو أكثر أولًا !', 'Select two or more pictures first!')); return; } throw e; }
     if (!it.line && !it.choices && !it.pin && !r.count) { await clearSel(slideId); slideId = null; rsay(L('لا يوجد في المحدد ما يتغيّر بـ«' + it.ar + '».', 'Nothing in the selection changes with «' + it.en + '».')); return; }
     let newId = slideId;
@@ -8268,6 +8302,7 @@ async function subjPress(id, btn) {
       sel.forEach(x => { x.name = x.name.replace(/ #ursel$/, ''); }); await ctx.sync();
       try { if (sel.length) ctx.presentation.slides.getItem(newId).setSelectedShapes(sel.map(x => x.id)); await ctx.sync(); } catch (e) {}
     }).catch(() => {});
+    if (range) { rsay(L('وُضع الجزء المحدد بين ' + (it.op.brackets ? '﴿ ﴾' : '« »') + '.', 'The selected part was put between ' + (it.op.brackets ? '﴿ ﴾' : '« »') + '.')); return; }
     if (pick) { rsay(mode.none ? L('أُضيف الرمز «' + pick.ar + '» في الأسفل.', 'The symbol «' + pick.en + '» was added at the bottom.') : L('أُدرج الرمز «' + pick.ar + '».', 'The symbol «' + pick.en + '» was inserted.')); return; }
     if (sample) { rsay(L('أُضيف «' + it.ar + '» في الأسفل، اكتب فيه.', '«' + it.en + '» was added at the bottom: type in it.')); return; }
     rsay(it.ksaAnswers ? (r.empty ? L('أُضيف جدول أجوبة فارغ: اكتب الحروف واسم الوحدة والدرس', 'An empty answers table was added: type the letters and the names') : L('أُضيف جدول الأجوبة، وفيه ' + r.count + ' من الإجابات', 'Answers table added: ' + r.count + ' answers')) + (r.over ? L('، وتجاوز أسفل الصفحة.', ', and it goes past the bottom.') : '.')

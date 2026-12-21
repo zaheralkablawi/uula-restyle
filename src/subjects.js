@@ -349,6 +349,12 @@ const USUB = (() => {
           const t = kidsA(r, 't')[0]; if (!t) continue;
           const text = t.textContent;
           if (op.digits) { const v = op.digits === 'ar' ? toAr(text) : toEn(text); if (v !== text) { t.textContent = v; count++; } continue; }
+          if (op.blank && new RegExp('[' + SG.answerLine.wrongChecks + ']').test(text)) {
+            // p.38: √ and ✓ become the guide's mark (Wingdings U+F0FC), not underlined
+            const one = new RegExp('^[' + SG.answerLine.wrongChecks + ']$'), C = SG.answerLine.check;
+            splitRun(r, text.split(new RegExp('([' + SG.answerLine.wrongChecks + '])')).filter(x => x).map(x => one.test(x) ? { text: C.char, style: { sym: C.font } } : { text: x, style: null }));
+            count++; continue;
+          }
           if (op.blank) {
             // p.37–38: the blank where the answer goes is underlined: between the brackets when the question has
             // them («صح وخطأ»، «اكتب المصطلح»), else the blank itself (tabs or long spaces, «أكمل»)
@@ -357,7 +363,7 @@ const USUB = (() => {
             const out = parts.map(x => {
               if (x === '(') depth++; else if (x === ')') depth = Math.max(0, depth - 1);
               const on = isBlank(x) && (!brackets || depth > 0);
-              return { text: x, style: on ? { u: 'sng' } : null };
+              return { text: x, style: on ? { u: 'sng', color: SG.answerLine.color } : null };
             });
             if (!out.some(x => x.style)) continue;
             // the pieces with the same look go back together
@@ -396,6 +402,15 @@ const USUB = (() => {
       }
     }
     if (op.verse) count += verseBox(pkg, doc, sel);
+    // p.39: the answer box lies in front of its question (Bring to Front): a box with blue text over a selected question
+    if (op.blank) {
+      const geo = el => U.geomOf(el, pkg), tree = U.spTreeOf(doc);
+      const blue = el => { const rs = desc(el, 'a', 'r'); const b = rs.filter(r => desc(r, 'a', 'srgbClr').some(c => /^1F71D[CDE]$/i.test(c.getAttribute('val') || ''))); return rs.length && b.length * 2 >= rs.length; };
+      for (const el of topItems(doc).filter(e => blue(e) && !sel.includes(e))) {
+        const g = geo(el); if (!g) continue;
+        if (sel.some(q => { const h = geo(q); return h && g.x < h.x + h.w && g.x + g.w > h.x && g.y < h.y + h.h && g.y + g.h > h.y; })) tree.appendChild(el);
+      }
+    }
     return { xml: UR.serialize(doc), count };
   }
   // SG 4.4 p.25 (خط المصحف): a verse inside the green box («نص مقتطف»): line spacing 1.5 when it runs over two lines or
@@ -541,6 +556,49 @@ const USUB = (() => {
     return { xml: UR.serialize(doc), count: n };
   }
 
+  // ---------- a follow-up question inside an answer (p.44, every subject) ----------
+  // The first paragraph is the main answer (bold blue, blue ▪); each next one a follow-up: red Q, its words up to
+  // «:» (or «؟») bold red, the rest its answer in regular blue. The box is a solution (hidden with the solutions).
+  function followUp(pkg) {
+    const doc = UR.parseXml(pkg.files.slide), F = SG.followUp;
+    const sel = topItems(doc).filter(el => { const n = cnvOf(core(el)); return n && / #ursel$/.test(n.getAttribute('name') || ''); });
+    if (!sel.length) throw new Error('nosel');
+    let count = 0;
+    const txt = r => (kidsA(r, 't')[0] || {}).textContent || '';
+    for (const el of sel) {
+      const ps = paras(el).filter(p => runsOf(p).some(r => txt(r).trim()));
+      if (!ps.length) continue;
+      ps.forEach((p, k) => {
+        let pPr = kidsA(p, 'pPr')[0];
+        if (!pPr) { pPr = mk(doc, 'pPr'); p.insertBefore(pPr, p.firstChild); }
+        [...pPr.children].filter(x => /^bu/.test(x.localName)).forEach(x => pPr.removeChild(x));
+        pPr.setAttribute('marL', String(F.marL)); pPr.setAttribute('indent', String(F.indent));
+        const B = k === 0 ? F.dot : F.q, col = k === 0 ? F.blue : F.red;
+        const tail = kidsA(pPr, 'tabLst')[0] || kidsA(pPr, 'defRPr')[0] || null;
+        [U.frag(doc, '<a:buClr><a:srgbClr val="' + col + '"/></a:buClr>'), U.frag(doc, '<a:buSzPct val="100000"/>'),
+          U.frag(doc, '<a:buFont typeface="' + B.font + '"' + (k === 0 ? ' pitchFamily="2" charset="2"' : '') + '/>'), U.frag(doc, '<a:buChar char="' + B.char + '"/>')]
+          .forEach(x => pPr.insertBefore(x, tail));
+        if (k === 0) { for (const r of runsOf(p)) styleRPr(rPrOf(r), { color: F.blue, b: true }); return; }
+        // the follow-up's words, up to the first «:» or «؟»: bold red; after it: regular blue
+        let head = true;
+        for (const r of runsOf(p)) {
+          const t = txt(r);
+          if (!head) { styleRPr(rPrOf(r), { color: F.blue, b: false }); continue; }
+          const m = t.match(/[:：؟?]/);
+          if (!m) { styleRPr(rPrOf(r), { color: F.red, b: true }); continue; }
+          head = false;
+          const cut = m.index + 1;
+          splitRun(r, [{ text: t.slice(0, cut), style: { color: F.red, b: true } }, { text: t.slice(cut), style: { color: F.blue, b: false } }].filter(x => x.text));
+        }
+      });
+      const n = cnvOf(core(el));
+      const base = (n.getAttribute('name') || '').replace(/ #ursel$/, '').replace(/^UULA:[a-z]+\s*/, '');
+      n.setAttribute('name', 'UULA:answer ' + base + ' #ursel');
+      count++;
+    }
+    return { xml: UR.serialize(doc), count };
+  }
+
   // ---------- choices that are pictures (p.37, every subject) ----------
   // Two or more pictures side by side: an empty box with the O bullet centred under each, one row under the lowest
   // one. One picture (several graphs in one image): four O boxes evenly under it. The correct one is marked after
@@ -661,7 +719,7 @@ const USUB = (() => {
     iMarks: ['"اكتب نص الحديث هنا"'],
     // p.33–34: a row holds two or three options (half or a third of the block); a column any number
     bCols: ['هذا مثال على نقطة قصيرة', 'هذا مثال على نقطة قصيرة', 'هذا مثال على نقطة قصيرة'],
-    oRow: ['الخيار الأول', 'الخيار الثاني', 'الخيار الثالث'], oCol: ['الخيار الأول', 'الخيار الثاني', 'الخيار الثالث', 'الخيار الرابع'], qParts: ['الذي لا ينتمي هو:', 'السبب:'], qBlank: ['اكتب السؤال هنا\t\t(\t\t\t)'],
+    oRow: ['الخيار الأول', 'الخيار الثاني', 'الخيار الثالث'], oCol: ['الخيار الأول', 'الخيار الثاني', 'الخيار الثالث', 'الخيار الرابع'], qParts: ['الذي لا ينتمي هو:', 'السبب:'], qFollow: ['الإجابة الأساسية', 'فسر: إجابة السؤال التابع'], qBlank: ['اكتب السؤال هنا\t\t(\t\t\t)'],
     aWords: ['المفردة: معناها\tالمفردة: معناها', 'المفردة: معناها\tالمفردة: معناها'],
     dModel: ['النموذج الأول'], dQuestion: ['السؤال الأول']
   };
@@ -889,6 +947,7 @@ const USUB = (() => {
     { id: 'bCols', ar: 'نقاط بأعمدة', en: 'Bullet columns', sign: '▪▪', choices: 'row', bullet: 'dot', tip: ['● نقاط قصيرة ← صف واحد بخانات متساوية ▪ · ○ ＋ ثلاث نقاط · ص22', '● short points → one row of equal slots ▪ · ○ ＋ three points · p.22'] },
     { id: 'oPics', ar: 'خيارات صور', en: 'Picture options', sign: 'O', choices: 'pics', tip: ['● الصور ← O تحت كل صورة (صورة واحدة ← 4) · ثم «الخيار الصحيح» ← نقطة زرقاء · ص37', '● pictures → an O under each (one picture → 4) · then «Correct option» → a blue dot · p.37'] },
     { id: 'oCorrect', ar: 'الخيار الصحيح', en: 'Correct option', sign: 'O', op: SG.choices.correct, tip: ['● ← أزرق عريض، والـO معه · خيار صورة ← نقطة زرقاء · ص35، ص37', '● → blue bold, its O too · a picture\'s O → a blue dot · p.35, p.37'] },
+    { id: 'qFollow', ar: 'سؤال تابع', en: 'Follow-up', sign: 'Q', followUp: true, tip: ['● الإجابة ← الأولى أزرق عريض ▪، وبعدها Q أحمر عريض حتى «:» وإجابته أزرق عادي · ص44', '● the answer → first bold blue ▪, then a red bold Q up to «:», its answer regular blue · p.44'] },
     // p.33: the parts of one question (not questions of their own) — black ▪ under the Q's text
     { id: 'qParts', ar: 'أجزاء السؤال', en: 'Question parts', sign: '▪', choices: 'column', bullet: 'dot', tip: ['● أجزاء مترابطة من سؤال واحد ← نقاط سوداء ▪ تحت Q · ○ ＋ جزآن · ص33', '● linked parts of one question → black ▪ under the Q · ○ ＋ two parts · p.33'] }
   ];
@@ -897,6 +956,6 @@ const USUB = (() => {
   const rangeOk = op => op && !op.tag && !op.only && !op.digits && !op.marks && !op.space && !op.lnSpc && !op.algn && op.rtl == null && ['color', 'b', 'i', 'font', 'sz'].some(k => op[k] != null);
 
 
-  return { LIST, ITEMS, GENERAL, SECTION, PICS, DOCS, item, sample, symbols, insertAt, wrapRange, honorRange, hasHonorific: t => HONOR().test(t || ''), pics, unusedCells, wordsTable, ksaAnswers, apply, addLine, options, picOptions, rangeOk, HARAKAT, latinPieces, toAr, toEn };
+  return { LIST, ITEMS, GENERAL, SECTION, PICS, DOCS, item, sample, symbols, insertAt, wrapRange, honorRange, hasHonorific: t => HONOR().test(t || ''), pics, unusedCells, wordsTable, ksaAnswers, apply, addLine, options, picOptions, followUp, rangeOk, HARAKAT, latinPieces, toAr, toEn };
 })();
 if (typeof module !== 'undefined') module.exports = USUB;

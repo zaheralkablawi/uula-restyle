@@ -98,8 +98,8 @@ const USUB = (() => {
     { id: 'iHonor', ar: 'رموز إسلامية', en: 'Honorifics', sign: 'ﷺ', op: { honorifics: true }, symbols: true,
       tip: ['● «صلى الله عليه وسلم» «رضي الله عنه» «عزّ وجلّ» ← رمزها بخط AGA Arabesque · ص28', '● «ﷺ» «رضي الله عنه» «عزّ وجلّ» → their AGA Arabesque symbol · p.28'] },
     { id: 'aVerse', ar: 'بيت شعر', en: 'Verse', sign: 'ب', op: S.arabic.verse, tip: ['● ← البيت أسود عريض · ثم جدول المفردات وتحته الشرح بسطر · ص103', '● → the verse black bold · then the words table, the explanation a row under it · p.103'] },
-    { id: 'aRuqaa', ar: 'خط رقعة', en: 'Ruqaa', sign: 'ر', op: SG.ruqaa, tip: ['● ← Aref Ruqaa 16 · المرحلة المتوسطة فقط · ص27', '● → Aref Ruqaa 16 · intermediate only · p.27'] },
-    { id: 'aNaskh', ar: 'خط نسخ', en: 'Naskh', sign: 'ن', op: SG.naskh, tip: ['● ← Traditional Arabic 16 · المرحلة المتوسطة فقط · ص27', '● → Traditional Arabic 16 · intermediate only · p.27'] },
+    { id: 'aRuqaa', ar: 'خط رقعة', en: 'Ruqaa', sign: 'ر', op: SG.ruqaa, tip: ['● ← Aref Ruqaa 16 · ص29', '● → Aref Ruqaa 16 · p.29'] },
+    { id: 'aNaskh', ar: 'خط نسخ', en: 'Naskh', sign: 'ن', op: SG.naskh, tip: ['● ← Traditional Arabic 16 · ص30', '● → Traditional Arabic 16 · p.30'] },
     { id: 'iQuran', ar: 'آية', en: 'Verse', sign: '﴿', op: Object.assign({ verse: true }, SG.quran, { lnSpc: undefined }), tip: ['● ← خط المصحف 13 · في الخانة الخضراء: تباعد 1.5 لسطرين فأكثر وبجانب الكتاب · خارجها التباعد كما هو · ص25', '● → Mushaf font 13 · in the green box: spacing 1.5 for 2+ lines, by the book · outside: spacing kept · p.25'] },
     { id: 'iMarks', ar: 'علامات « »', en: 'Marks « »', sign: '«', op: { marks: true }, tip: ['● ← علامتا الحديث « » بخط Times New Roman · ص26', '● → the hadith marks « » in Times New Roman · p.26'] }
   ];

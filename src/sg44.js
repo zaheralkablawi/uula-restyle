@@ -135,7 +135,7 @@ const SG = (() => {
         { say: ['عز و جل', 'ﷻ'], ch: '\uF055' }
       ]
     },
-    ruqaa: { font: 'Aref Ruqaa', sz: 1600 }, naskh: { font: 'Traditional Arabic', sz: 1600 },   // Arabic, intermediate only (p.27)
+    ruqaa: { font: 'Aref Ruqaa', sz: 1600 }, naskh: { font: 'Traditional Arabic', sz: 1600 },   // p.29–30: size 16 (Zaher: Arabic, Islamic, Quran)
     // p.96–137 «Subjects Exceptions»: what each subject does differently from the general rules.
     // Text styles: color, b (bold), i (italic), font, sz, algn, rtl, lnSpc; «only: 'latin'» = only the Latin letters,
     // digits and symbols of the text (a formula inside an Arabic sentence).

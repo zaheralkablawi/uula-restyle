@@ -31,7 +31,7 @@ const LIST = [
   { g: 'نصوص', id: 'pill', name: 'كبسولة تعريف', en: 'Term pill', full: 'كبسولة تعريف' },
   { g: 'أسئلة', id: 'qhead', name: 'عنوان الأسئلة', en: 'Questions heading' },
   { g: 'أسئلة', id: 'question', name: 'سؤال', en: 'Question' },
-  { g: 'أسئلة', id: 'exHead', name: 'عنوان مثال', en: 'Example heading', full: 'عنوان مثال مع QR' },
+  { g: 'أسئلة', id: 'exHead', name: 'عنوان مثال', en: 'Example heading', full: 'عنوان مثال' },
   { g: 'أسئلة', id: 'cols2', name: 'عمودان بفاصل', en: 'Two columns', full: 'مثال وحاول أن تحل بعمودين بينهما خط' },
   { g: 'أسئلة', id: 'qa', name: 'سؤال وحله', en: 'Question + solution' },
   { g: 'أسئلة', id: 'answer', name: 'حل السؤال', en: 'Solution' },
@@ -102,15 +102,9 @@ function spec(id, W) {
       const bw = 72 * PT;
       return { gap: 0, snap: true, rows: L.map((l, k) => ({ gap: 0, cells: [txt(P.runs([T(l + ' '), T(ltr ? 'Option' : 'خيار')], { marL: 182880, ar: !ltr }), { x: ltr ? M : R - bw, w: bw, nowrap: true })] })) };
     }
-    // the booklet's example heading (MA12S2, 2026-12): red bold «مثال 1 & حاول أن تحل 1 ، أوجد:», its QR on the right
-    // at the top of the heading (512064×594360, at the right margin, 122611 from the text)
-    case 'exHead': {
-      const qw = 40.4 * PT, qh = 46.7 * PT;
-      return { gap: 2, rows: [{ side: true, cells: [
-        { t: 'pic', key: 'qr', w: qw, h: qh, x: R - qw, name: 'QR' },
-        txt(U.pX('مثال 1 & حاول أن تحل 1 ، أوجد:', { b: 1, c: C.qhead }), { x: M, w: CW - qw - 122611 })
-      ] }] };
-    }
+    // the booklet's example heading (MA12S2, 2026-12): red bold «مثال 1 & حاول أن تحل 1 ، أوجد:», the width of the content
+    // (no QR picture: Zaher 2026-12-21 «احذف الكيو ار»)
+    case 'exHead': return { gap: 2, rows: [{ cells: [txt(U.pX('مثال 1 & حاول أن تحل 1 ، أوجد:', { b: 1, c: C.qhead }))] }] };
     // two columns as the booklet: the example on the right, «حاول أن تحل» on the left, a thin blue line (4472C4, 0.5pt)
     // in the middle of the page between them, from the top of the questions to the bottom of the solutions
     case 'cols2': {

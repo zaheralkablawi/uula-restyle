@@ -247,9 +247,28 @@ function instrX(kind, W, y, ar) {
   return x;
 }
 
+// a true/false line written by the 2026-12-22 build with combining circles (أ⃝ ب⃝, broken on Mac PowerPoint): back to
+// the booklet's spaced text and two drawn circles at their places from the line's right edge; null when there is none
+function fixInstr(xml) {
+  let n = 0;
+  const out = xml.replace(/<p:sp>(?:(?!<\/p:sp>)[\s\S])*?\u20DD[\s\S]*?<\/p:sp>/g, sp => {
+    if (!/ظلل/.test(sp)) return sp;
+    const off = /<a:off x="(-?\d+)" y="(-?\d+)"\/>/.exec(sp), ext = /<a:ext cx="(\d+)" cy="(\d+)"\/>/.exec(sp);
+    if (!off || !ext) return sp;
+    const right = +off[1] + +ext[1], y = +off[2];
+    n++;
+    const fixed = sp.replace(/(<\/a:pPr>)[\s\S]*?(<a:endParaRPr)/, (m, a, b) => a + redR(INSTR_TF[0]) + redR(INSTR_TF[1]) + b);
+    return fixed + [[488823, 'أ'], [2215388, 'ب']].map(([d, l]) => '<p:sp><p:nvSpPr><p:cNvPr id="' + nid() + '" name="UULA Instruction Circle"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="' + (right - d) + '" y="' + Math.round(y - INSTR_UP) + '"/><a:ext cx="' + INSTR_D + '" cy="' + INSTR_D + '"/></a:xfrm>'
+      + '<a:prstGeom prst="ellipse"><a:avLst/></a:prstGeom><a:noFill/><a:ln w="12700"><a:solidFill><a:srgbClr val="FF0000"/></a:solidFill></a:ln></p:spPr>'
+      + '<p:txBody><a:bodyPr lIns="0" tIns="0" rIns="0" bIns="0" rtlCol="0" anchor="ctr"><a:noAutofit/></a:bodyPr><a:lstStyle/><a:p><a:pPr algn="ctr"><a:buNone/></a:pPr>' + redR(l, 'ar-KW') + '</a:p></p:txBody></p:sp>').join('');
+  });
+  return n ? out : null;
+}
+
 // ---------- new tables (nothing selected) ----------
 // placeholders as the booklet; numbers continue the slide's (or the previous slide's) last number
 function insert(pkg, kind, o) {
+  if (!o.box) { const fx = fixInstr(pkg.files.slide); if (fx) pkg = Object.assign({}, pkg, { files: Object.assign({}, pkg.files, { slide: fx }) }); }
   // o.box (Zaher 2026-12-21: «أحدد الصورة وأدرج الجدول»): beside a selected picture or grouped shape: the table is
   // drawn for the room's width, then moved there, its top on the picture's top (SG 4.4 p.73, p.76)
   if (o.box) {
@@ -1084,6 +1103,6 @@ function cellDir(tcs) {
   return pp ? pp.getAttribute('rtl') === '1' : false;
 }
 
-return { insert, convert, flip, MARKC, lastNum, styleOf, CIRC_D, CHOICE_H };
+return { insert, convert, flip, fixInstr, MARKC, lastNum, styleOf, CIRC_D, CHOICE_H };
 })();
 if (typeof module !== 'undefined') module.exports = UOBJ;

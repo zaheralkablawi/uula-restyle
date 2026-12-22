@@ -2773,6 +2773,9 @@ async function boxLayout(id, only) {
 async function fixPics(id) {
   const pkg = await UR.openPackage(await exportSlide(id));
   const r = await UR.fixSwappedPics(pkg);
+  // and a true/false line with broken combining circles (2026-12-22 build) gets its drawn circles back
+  const fx = UOBJ.fixInstr(r.count ? r.xml : pkg.files.slide);
+  if (fx) { r.xml = fx; r.count++; if (!r.rels) r.rels = null; }
   if (!r.count) return id;
   const newId = await insertAfter(await UR.buildPackage(pkg, r.xml, r.rels), id);
   await deleteSlide(id);

@@ -55,7 +55,7 @@ const BOX = {
   formula: { fill: 'D3E4F5', icon: null, name: 'Formula' },
   other: { fill: 'FBEBD3', icon: 'star', name: 'Other Form' },
   activity: { fill: 'F1F1F1', icon: 'palette', name: 'Activity' },
-  mars: { fill: 'F1F1F1', icon: 'einstein', name: 'Challenge' },   // «Einstein Questions» (SG 4.4 legend); 🎯 is the practice quiz QR box
+  mars: { fill: 'F1F1F1', icon: 'alien', name: 'Challenge' },   // the 👽 of the guide's «أسئلة من المريخ» page (p.60, Zaher 2026-12-22); 🎯 is the practice quiz QR box
   practice: { fill: 'F1F1F1', icon: null, name: 'Practice' }
 };
 const TEXT_ROLES = ['chapter', 'lesson', 'topic', 'body', 'bullets', 'qhead', 'question', 'answer', 'choice'];
@@ -1101,7 +1101,7 @@ function styleTable(it, ctx, W) {
 
 // container icons: their own proportions (the pictures are cropped to the drawing), about 14×16pt as in the skill
 // the box icons as SG 4.4 draws them (Zaher's legend file, 2026-12-21), in pt
-const ICON_WH = {"star": [13.5, 13.3], "bulb": [11.1, 15.4], "book": [14.1, 15.9], "target": [15.8, 19.8], "palette": [14.9, 13.3], "einstein": [14.6, 14.5]};
+const ICON_WH = {"star": [13.5, 13.3], "bulb": [11.1, 15.4], "book": [14.1, 15.9], "target": [15.8, 19.8], "palette": [14.9, 13.3], "einstein": [14.6, 14.5], "alien": [12.8, 14.5]};
 const iconW = k => (ICON_WH[k] || [14.1, 15.9])[0] * PT, iconH = k => (ICON_WH[k] || [14.1, 15.9])[1] * PT;
 // ---------- pictures ----------
 function stylePic(it, inBox) {
@@ -1574,7 +1574,7 @@ function buildPlan(doc, live, cards, pkg) {
   const plan = {
     W, H, header: header.sort((a, b) => a.g.y - b.g.y).map(mapItem),
     blocks: blocks.map(b => b.type === 'box'
-      ? { type: 'box', idx: idxOf(b.box.el), boxType: b.box.type, textBox: !!b.box.boxText, icon: b.box.iconEl ? idxOf(b.box.iconEl) : -1, line: b.box.lineEl ? idxOf(b.box.lineEl) : -1,
+      ? { type: 'box', idx: idxOf(b.box.el), boxType: b.box.type, textBox: !!b.box.boxText, icon: b.box.iconEl ? idxOf(b.box.iconEl) : -1, iconW: b.box.iconEl ? ((geomOf(b.box.iconEl) || {}).w || 0) : 0, line: b.box.lineEl ? idxOf(b.box.lineEl) : -1,
         hasQr: b.rows.some(r => r.items.some(t => t.kind === 'qr')),
         rows: b.rows.map(r => ({ cols: makeCols(r.items).map(c => c.map(mapItem)) })) }
       : { type: 'row', cols: b.cols.map(c => c.map(mapItem)), unit: b.unit || null })
@@ -1766,7 +1766,7 @@ function layoutPass(plan, heights, mode) {
       if (!b.rows.length) iy = cTop + ROW;
       const cBot = snapUp(iy) + (mode === 'tight' ? 1 : 2) * ROW;   // the skill: 1 line above the first item, 2 lines under the last (1 only to save a page)
       pos[b.idx] = { x: 0, y: Math.round(cTop), w: W, h: Math.round(cBot - cTop), box: true };
-      if (b.icon >= 0) pos[b.icon] = { x: W - 47 * PT, y: Math.round(cTop + ROW - 2 * PT), keep: true };
+      if (b.icon >= 0) pos[b.icon] = { x: b.iconW ? W - M - b.iconW : W - 47 * PT, y: Math.round(cTop + ROW - 2 * PT), keep: true };   // SG 4.4 p.58–60: the icon's right edge on the margin
       if (b.line >= 0) {
         const lines = (iy - cTop - ROW) / ROW;
         pos[b.line] = lines > 2.2 ? { x: W - 40 * PT, y: Math.round(cTop + ROW + 17 * PT), w: 0, h: Math.round(Math.max(ROW, iy - (cTop + ROW + 17 * PT))) } : { hide: true };
@@ -1953,7 +1953,7 @@ function applyRole(pkg, role, opt) {
       rec.box = true; rec.boxType = role; rec.top = top; rec.x = tx; rec.w = tw; rec.boxX = bx; rec.boxW = bw;
       if (B.icon) {
         const bulb = B.icon === 'bulb';
-        const ic = frag(doc, picX('UULA ' + B.name + ' Icon', rels.image(B.icon), role === 'other' ? bx + bw - 18 * PT : Math.max(tx + tw + 2 * PT, W - 47 * PT), role === 'other' ? top + 2 * PT : top + ROW - 2 * PT, iconW(B.icon), iconH(B.icon)));
+        const ic = frag(doc, picX('UULA ' + B.name + ' Icon', rels.image(B.icon), role === 'other' ? bx + bw - 18 * PT : Math.max(tx + tw + 2 * PT, W - M - iconW(B.icon)), role === 'other' ? top + 2 * PT : top + ROW - 2 * PT, iconW(B.icon), iconH(B.icon)));
         spTree.insertBefore(ic, t.el.nextSibling); rec.iconEl = ic;
       }
       // p.57: the green line only from three lines of text (up to two: no line)
@@ -2513,7 +2513,7 @@ function wrapBox(pkg, type) {
   let icon = null, line = null;
   if (B.icon) {
     const bulb = B.icon === 'bulb';
-    icon = frag(doc, picX('UULA ' + B.name + ' Icon', rels.image(B.icon), small ? x1 + 6 * PT : besideR ? x1 - 16 * PT : W - 47 * PT, small ? top + 2 * PT : top + ROW - 2 * PT, iconW(B.icon), iconH(B.icon)));
+    icon = frag(doc, picX('UULA ' + B.name + ' Icon', rels.image(B.icon), small ? x1 + 6 * PT : besideR ? x1 - 16 * PT : W - M - iconW(B.icon), small ? top + 2 * PT : top + ROW - 2 * PT, iconW(B.icon), iconH(B.icon)));
     spTree.appendChild(icon);
   }
   // the green line at the frame's right side: beside something on the right, inside the narrowed frame (Design test

@@ -147,7 +147,7 @@ function spec(id, W) {
     case 'note': return { gap: 1, box: { fill: 'FBEBD3', icon: 'bulb', name: 'Note' }, rows: [
       { cells: [txt(P.bold(OPT.noteHead || 'ملاحظة مهمه'), { w: CW - 15 * PT })] },
       // SG 4.4 p.58: the text one guide row under the heading, and from the margin (its right edge under the bulb's)
-      { gap: SG.box.note.textGap, cells: [txt(P.body('اكتب نص الملاحظة هنا.'), { w: CW })] }
+      { gap: SG.box.textGap, cells: [txt(P.body('اكتب نص الملاحظة هنا.'), { w: CW })] }
     ] };
     case 'quote': return { gap: 1, box: { fill: 'E1EFD8', icon: 'book', line: '2AB672', name: 'Quote' }, rows: [
       { cells: [txt(P.body('اكتب النص المقتطف هنا (آية، حديث، بيت شعر، اقتباس من كتاب).') + P.body('السطر الثاني من النص.') + P.body('السطر الثالث من النص.'), { w: CW - 15 * PT })] },
@@ -165,11 +165,11 @@ function spec(id, W) {
     ] };
     case 'activity': return { gap: 1, box: { fill: 'F1F1F1', icon: 'palette', name: 'Activity' }, rows: [
       { cells: [txt(P.bold('نشاط'), { w: CW - 15 * PT })] },
-      { gap: 0, cells: [txt(P.body('اكتب نص النشاط هنا.'), { w: CW - 15 * PT })] }
+      { gap: SG.box.textGap, cells: [txt(P.body('اكتب نص النشاط هنا.'), { w: CW })] }   // p.59, like the note
     ] };
-    case 'mars': return { gap: 1, box: { fill: 'F1F1F1', icon: 'einstein', name: 'Challenge' }, rows: [
+    case 'mars': return { gap: 1, box: { fill: 'F1F1F1', icon: 'alien', name: 'Challenge' }, rows: [
       { cells: [txt(P.bold('أسئلة من المريخ:'), { w: CW - 15 * PT })] },
-      { gap: 1, cells: [txt(P.q('اكتب سؤال التحدي هنا؟'), { w: CW - 15 * PT })] }
+      { gap: SG.box.textGap, cells: [txt(P.q('اكتب سؤال التحدي هنا؟'), { w: CW })] }   // p.60, like the note
     ] };
     // SG 4.4 p.141: on its own (nothing selected) the full width of the page, about 74pt high, «مــــعـــلـــق» and the icon in its middle
     case 'cancelled': {
@@ -357,7 +357,15 @@ function place(id, W, top, built, heights) {
     if (sk >= 0) out[sk] = { x: 0, y: top + h - SG.practice.sep.h - 2603, w: W, h: SG.practice.sep.h };   // as p.56: its bottom 2603 EMU above the box's
     out[bk] = box.small ? { x: M, y: top, w: CW, h } : { x: 0, y: top, w: W, h };
     const ik = built.shapes.findIndex(x => x.role === 'icon');
-    if (ik >= 0) out[ik] = box.small ? { x: W - M - 18 * PT, y: top + 2 * PT } : { x: W - 47 * PT, y: top + G - 2 * PT };
+    if (ik >= 0 && box.small) out[ik] = { x: W - M - 18 * PT, y: top + 2 * PT };
+    else if (ik >= 0) {
+      // SG 4.4 p.58–60: the icon's right edge on the margin (the bulb, the palette and Einstein alike), the heading just left of it
+      const iL = W - M - U.iconW(box.icon);
+      out[ik] = { x: iL, y: top + G - 2 * PT };
+      built.shapes.forEach((sh, k) => {
+        if (sh.role === 'cell' && sh.row === 0 && sh.t === 'text' && out[k].w != null && out[k].x + out[k].w > iL - 2 * PT) out[k].w = Math.max(40 * PT, iL - 2 * PT - out[k].x);
+      });
+    }
     const lk = built.shapes.findIndex(x => x.role === 'line');
     if (lk >= 0) out[lk] = { x: W - 40 * PT, y: top + G + 17 * PT, w: 0, h: Math.max(ROW, bottom - (top + G + 17 * PT)) };
     bottom = top + h;

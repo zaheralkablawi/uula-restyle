@@ -414,7 +414,7 @@ function iconHtml(id, col) {
     case 'quote': case 'def': return img('book') || box('E1EFD8', '2AB672');
     case 'other': return img('star') || box('FBEBD3', 'C45A11');
     case 'activity': return img('palette') || box('F1F1F1', 'A6A6A6');
-    case 'mars': return img('einstein') || box('F1F1F1', '595959');
+    case 'mars': return img('alien') || box('F1F1F1', '595959');
     case 'formula': return '<i class="ic"><svg viewBox="0 0 14 14" width="15" height="15"><rect x=".3" y=".3" width="13.4" height="13.4" rx="3" fill="#2E75B6"/><path d="M10 3.4H4.2l3.2 3.6-3.2 3.6H10" fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></i>';
     case 'practice': return img('trophy') || box('EBE6FE', '7030A0');
     case 'cancelled': return '<i class="ic"><svg viewBox="0 0 16 14" width="16" height="14"><path d="M8 1.2L15 13H1z" fill="#FFC000" stroke="#E0A800" stroke-width=".8" stroke-linejoin="round"/><path d="M8 5.2v3.9" stroke="#1a1a1a" stroke-width="1.6" stroke-linecap="round"/><circle cx="8" cy="11.1" r=".95" fill="#1a1a1a"/></svg></i>';

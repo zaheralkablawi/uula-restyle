@@ -22,7 +22,9 @@ const SG = (() => {
     },
     // p.56–60 «Sections & Backgrounds»: the containers
     box: {
-      note: { fill: 'FBEBD3', textGap: 1 },          // p.58: the text one guide row under the heading, right edge on the margin (under the bulb)
+      // p.58–60: under the heading of a note, an activity or «من المريخ» the text starts one guide row lower, its right edge on the margin (under the icon's)
+      textGap: 1,
+      note: { fill: 'FBEBD3' },
       quote: { fill: 'E1EFD8', line: '2AB672', lineW: 28575, lineCap: 'rnd', lineMinLines: 3 },   // the green line only from 3 lines
       formula: { fill: 'D3E4F5' },
       activity: { fill: 'F1F1F1' }

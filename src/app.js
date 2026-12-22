@@ -2472,6 +2472,10 @@ async function spaceSlide(id, only, boxIds) {
       if (p === t || !/^(Image|Group)$/.test(p.type) || (only && !only.includes(p.id)) || p.top >= H - 54) continue;
       const side = p.left + p.width <= t.left + 2 || p.left >= t.left + t.width - 2;
       const over = Math.min(p.top + p.height, t.top + t.height) - Math.max(p.top, t.top) > Math.min(p.height, t.height) * 0.3;
+      // only the first thing beside the table on that side, and not an equation of Arabic Math (a column of text and
+      // equations beside a table keeps its order: Zaher 2026-12-22, the equations went up onto the heading)
+      const sameSide = q => q !== p && q !== t && q.top < p.top - 0.5 && q.top + q.height > t.top && q.top < t.top + t.height && (p.left + p.width <= t.left + 2 ? q.left + q.width <= t.left + 2 : q.left >= t.left + t.width - 2);
+      if (/^UULA Math/.test(p.name || '') || sh.items.some(sameSide)) continue;
       if (side && over && Math.abs(p.top - t.top) > 0.2 && Math.abs(p.top - t.top) < 3 * 13.39) p.top = t.top;
     }
     await ctx.sync();
@@ -2897,7 +2901,11 @@ async function solSpaceSel(id, selIds) {
     const sel = sh.items.filter(s => selIds.includes(s.id));
     if (!sel.length) return { status: 'nosel' };
     const bottom = Math.max(...sel.map(s => s.top + s.height));
-    const x0 = Math.min(...sel.map(s => s.left)), x1 = Math.max(...sel.map(s => s.left + s.width));
+    // its column, not its own width (Zaher 2026-12-22: a small solution, or anything selected, moves all under it): between the
+    // column lines on each side of the selection, or the whole page when there is none
+    const sx0 = Math.min(...sel.map(s => s.left)), sx1 = Math.max(...sel.map(s => s.left + s.width)), cx = (sx0 + sx1) / 2;
+    const lines = sh.items.filter(s => ((s.width < 3 && s.height > H * 0.2) || /^UULA Column Divider/.test(s.name || '')) && s.top < bottom + 40 && s.top + s.height > bottom - 40).map(s => s.left + s.width / 2);
+    const x0 = Math.max(0, ...lines.filter(x => x <= cx).map(x => x + 1)), x1 = Math.min(W, ...lines.filter(x => x > cx).map(x => x - 1));
     const across = (s, l, r) => s.left < r - 1 && s.left + s.width > l + 1;
     const rest = sh.items.filter(s => !fixed(s) && !selIds.includes(s.id));
     // under the selection in its column, then under anything that moves (cascade)
@@ -2926,7 +2934,7 @@ async function solSpaceSel(id, selIds) {
 async function solSpaceRun() {
   if (busy || !supported) return;
   const only = await run(async ctx => { const ss = ctx.presentation.getSelectedShapes(); ss.load('items/id'); await ctx.sync(); return ss.items.map(x => x.id); }).catch(() => []);
-  if (!only.length) { toast(L('حدّد حل المسألة أولًا', 'Select the solution of the problem first') + ' !'); return; }
+  if (!only.length) { toast(L('حدّد الحل أو ما تريد زيادة المسافة تحته أولًا', 'Select the solution, or what to add space under, first') + ' !'); return; }
   busy = true; lock(); res.innerHTML = '';
   try {
     const id = await currentId();

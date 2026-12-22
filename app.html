@@ -7531,7 +7531,7 @@ if (typeof module !== 'undefined') module.exports = UW;
 <script>(() => {
 'use strict';
 const $ = id => document.getElementById(id);
-const VER = '2.0', BUILD = '2026-12-23 01:35';   // BUILD: filled by build.py (date and time of the build, Kuwait)
+const VER = '2.0', BUILD = '2026-12-23 01:42';   // BUILD: filled by build.py (date and time of the build, Kuwait)
 const PT = UR.PT;
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
 const load = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
@@ -10463,6 +10463,9 @@ async function solSpaceSel(id, selIds) {
     // a column line beside the selection grows with the content (it is not moved)
     sh.items.filter(s => ((s.width < 3 && s.height > H * 0.2) || /^UULA Column Divider/.test(s.name || '')) && s.top < bottom && s.top + s.height > bottom - 0.5)
       .forEach(s => { s.height = Math.min(floorY - s.top, s.height + d); });
+    // a column line under the selection (the next row's) moves down with its row
+    sh.items.filter(s => ((s.width < 3 && s.height > H * 0.2) || /^UULA Column Divider/.test(s.name || '')) && s.top >= bottom - 0.5)
+      .forEach(s => { s.top = s.top + d; s.height = Math.max(1, Math.min(s.height, floorY - s.top)); });
     await ctx.sync();
     return { status: 'ok', rows: Math.round((next + d - end) / G), cut };
   });

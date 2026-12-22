@@ -2933,6 +2933,9 @@ async function solSpaceSel(id, selIds) {
     // a column line beside the selection grows with the content (it is not moved)
     sh.items.filter(s => ((s.width < 3 && s.height > H * 0.2) || /^UULA Column Divider/.test(s.name || '')) && s.top < bottom && s.top + s.height > bottom - 0.5)
       .forEach(s => { s.height = Math.min(floorY - s.top, s.height + d); });
+    // a column line under the selection (the next row's) moves down with its row
+    sh.items.filter(s => ((s.width < 3 && s.height > H * 0.2) || /^UULA Column Divider/.test(s.name || '')) && s.top >= bottom - 0.5)
+      .forEach(s => { s.top = s.top + d; s.height = Math.max(1, Math.min(s.height, floorY - s.top)); });
     await ctx.sync();
     return { status: 'ok', rows: Math.round((next + d - end) / G), cut };
   });

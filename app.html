@@ -190,7 +190,7 @@ body.nosel .tbtn.kConv:hover{opacity:.7}
       <button type="button" class="sec ico" id="spH" title="↔ كل حافة على أقرب خط إرشادي: الهامش أو الإزاحة، والـQR على الهامش، والجدول حتى الصورة بجانبه، والإطارات كالدليل (SG 4.4) · ● بين المحدد فقط" data-ar-title="↔ كل حافة على أقرب خط إرشادي: الهامش أو الإزاحة، والـQR على الهامش، والجدول حتى الصورة بجانبه، والإطارات كالدليل (SG 4.4) · ● بين المحدد فقط" data-en-title="↔ Each edge on its nearest guide line: the margin or an indent; QR on the margin, a table up to the picture beside it, boxes as the guide (SG 4.4) · ● selection only"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M1.8 8h12.4M4.5 5 1.8 8l2.7 3M11.5 5l2.7 3-2.7 3"/></svg></button>
       <button type="button" class="sec ico" id="spV" title="↕ سطر بين المترابط، و3 قبل سؤال جديد وبعد الدرس وحول العنوان، ونص الإطار تحت عنوانه بسطر (SG 4.4) · ● بين المحدد فقط" data-ar-title="↕ سطر بين المترابط، و3 قبل سؤال جديد وبعد الدرس وحول العنوان، ونص الإطار تحت عنوانه بسطر (SG 4.4) · ● بين المحدد فقط" data-en-title="↕ 1 row between related objects, 3 before a new question, after the lesson and around a subtitle; a box's text one row under its heading (SG 4.4) · ● selection only"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 1.8v12.4M5 4.5 8 1.8l3 2.7M5 11.5l3 2.7 3-2.7"/></svg></button>
       <!-- Zaher 2026-12-21: «مساحة الحل», Math only — more room between a solution and the next question (SG 4.4 p.126) -->
-      <button type="button" class="sec ico" id="spM" hidden title="مساحة الحل: ● أي عنصر ← ينزل كل ما تحته في عموده: 5 أسطر من الدليل، وكل ضغطة سطر أكثر (ص126)" data-ar-title="مساحة الحل: ● أي عنصر ← ينزل كل ما تحته في عموده: 5 أسطر من الدليل، وكل ضغطة سطر أكثر (ص126)" data-en-title="Solution room: ● anything → all under it in its column moves down: 5 guide rows, one more each press (p.126)"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="1.5" width="12" height="3.5" rx=".8"/><rect x="2" y="11" width="12" height="3.5" rx=".8"/><path d="M8 6.3v3.4M6.3 8h3.4"/></svg></button>
+      <button type="button" class="sec ico" id="spM" hidden title="مساحة الحل: ● أي عنصر ← ينزل كل ما تحته في العمودين معًا: 5 أسطر من الدليل، وكل ضغطة سطر أكثر (ص126)" data-ar-title="مساحة الحل: ● أي عنصر ← ينزل كل ما تحته في العمودين معًا: 5 أسطر من الدليل، وكل ضغطة سطر أكثر (ص126)" data-en-title="Solution room: ● anything → all under it, both columns, moves down: 5 guide rows, one more each press (p.126)"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="1.5" width="12" height="3.5" rx=".8"/><rect x="2" y="11" width="12" height="3.5" rx=".8"/><path d="M8 6.3v3.4M6.3 8h3.4"/></svg></button>
       
       <div class="seg seg3 icoseg" id="hAlign">
         <button type="button" data-v="auto" aria-pressed="true" title="محاذاة تلقائية" data-ar-title="محاذاة تلقائية" data-en-title="Automatic alignment"><svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M8 2.5l1.3 3.2 3.2 1.3-3.2 1.3L8 11.5 6.7 8.3 3.5 7l3.2-1.3z"/><path d="M12.5 11.5l.6 1.4 1.4.6-1.4.6-.6 1.4-.6-1.4-1.4-.6 1.4-.6z" stroke-width="1"/></svg></button>
@@ -7531,7 +7531,7 @@ if (typeof module !== 'undefined') module.exports = UW;
 <script>(() => {
 'use strict';
 const $ = id => document.getElementById(id);
-const VER = '2.0', BUILD = '2026-12-23 01:33';   // BUILD: filled by build.py (date and time of the build, Kuwait)
+const VER = '2.0', BUILD = '2026-12-23 01:35';   // BUILD: filled by build.py (date and time of the build, Kuwait)
 const PT = UR.PT;
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
 const load = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
@@ -10439,13 +10439,16 @@ async function solSpaceSel(id, selIds) {
     const across = (s, l, r) => s.left < r - 1 && s.left + s.width > l + 1;
     const rest = sh.items.filter(s => !fixed(s) && !selIds.includes(s.id));
     // under the selection in its column, then under anything that moves (cascade)
-    const moving = new Set(rest.filter(s => s.top >= bottom - 0.5 && across(s, x0, x1)));
+    // Zaher 2026-12-22 (second request): both columns move together, so a row's questions stay level: everything under the
+    // selection's bottom on the whole page; what is beside or above it stays. The gap is still measured in its own column.
+    const moving = new Set(rest.filter(s => s.top >= bottom - 0.5));
     if (!moving.size) return { status: 'none' };
     for (let grew = true; grew;) {
       grew = false;
       for (const s of rest) if (!moving.has(s) && [...moving].some(m => s.top >= m.top + m.height - 0.5 && across(s, m.left, m.left + m.width))) { moving.add(s); grew = true; }
     }
-    const next = Math.min(...rest.filter(s => s.top >= bottom - 0.5 && across(s, x0, x1)).map(s => s.top));
+    const inCol = rest.filter(s => s.top >= bottom - 0.5 && across(s, x0, x1));
+    const next = Math.min(...(inCol.length ? inCol : [...moving]).map(s => s.top));
     const end = endRow(bottom), was = Math.round((next - end) / G), want = was < BASE ? BASE : was + 1;
     const dy = end + want * G - next;
     if (dy <= 0.1) return { status: 'none' };
@@ -10457,6 +10460,9 @@ async function solSpaceSel(id, selIds) {
     if (d > left) { d = Math.floor(left / G + 0.01) * G; cut = true; }
     if (d <= 0.1) return { status: 'big' };
     moving.forEach(s => { s.top = s.top + d; });
+    // a column line beside the selection grows with the content (it is not moved)
+    sh.items.filter(s => ((s.width < 3 && s.height > H * 0.2) || /^UULA Column Divider/.test(s.name || '')) && s.top < bottom && s.top + s.height > bottom - 0.5)
+      .forEach(s => { s.height = Math.min(floorY - s.top, s.height + d); });
     await ctx.sync();
     return { status: 'ok', rows: Math.round((next + d - end) / G), cut };
   });

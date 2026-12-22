@@ -2909,13 +2909,16 @@ async function solSpaceSel(id, selIds) {
     const across = (s, l, r) => s.left < r - 1 && s.left + s.width > l + 1;
     const rest = sh.items.filter(s => !fixed(s) && !selIds.includes(s.id));
     // under the selection in its column, then under anything that moves (cascade)
-    const moving = new Set(rest.filter(s => s.top >= bottom - 0.5 && across(s, x0, x1)));
+    // Zaher 2026-12-22 (second request): both columns move together, so a row's questions stay level: everything under the
+    // selection's bottom on the whole page; what is beside or above it stays. The gap is still measured in its own column.
+    const moving = new Set(rest.filter(s => s.top >= bottom - 0.5));
     if (!moving.size) return { status: 'none' };
     for (let grew = true; grew;) {
       grew = false;
       for (const s of rest) if (!moving.has(s) && [...moving].some(m => s.top >= m.top + m.height - 0.5 && across(s, m.left, m.left + m.width))) { moving.add(s); grew = true; }
     }
-    const next = Math.min(...rest.filter(s => s.top >= bottom - 0.5 && across(s, x0, x1)).map(s => s.top));
+    const inCol = rest.filter(s => s.top >= bottom - 0.5 && across(s, x0, x1));
+    const next = Math.min(...(inCol.length ? inCol : [...moving]).map(s => s.top));
     const end = endRow(bottom), was = Math.round((next - end) / G), want = was < BASE ? BASE : was + 1;
     const dy = end + want * G - next;
     if (dy <= 0.1) return { status: 'none' };
@@ -2927,6 +2930,9 @@ async function solSpaceSel(id, selIds) {
     if (d > left) { d = Math.floor(left / G + 0.01) * G; cut = true; }
     if (d <= 0.1) return { status: 'big' };
     moving.forEach(s => { s.top = s.top + d; });
+    // a column line beside the selection grows with the content (it is not moved)
+    sh.items.filter(s => ((s.width < 3 && s.height > H * 0.2) || /^UULA Column Divider/.test(s.name || '')) && s.top < bottom && s.top + s.height > bottom - 0.5)
+      .forEach(s => { s.height = Math.min(floorY - s.top, s.height + d); });
     await ctx.sync();
     return { status: 'ok', rows: Math.round((next + d - end) / G), cut };
   });

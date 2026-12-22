@@ -2715,7 +2715,11 @@ async function boxLayout(id, only) {
         // as the box is made: from 17pt under the heading's top to the bottom of the last thing in the box
         // p.57: from 249659 under the first text's top to 51106 above the bottom of the main (longest) text, in the book's middle
         const L = it[ln], top = hs.top + SG.box.line.top / PT;
-        const main = texts.reduce((a, k) => (a == null || it[k].height > it[a].height ? k : a), null);
+        // the main text = the lowest text in the box, but not a short source line under it («المصدر», p.57); not the
+        // tallest one (Zaher 2026-12-22: a big heading over one line of text made the line end at the heading)
+        const byBot = kids.filter(k => k !== ln && k !== icon && it[k].width > 30 && it[k].top > hs.top + 1 || k === texts[0]).sort((x, y) => (it[y].top + it[y].height) - (it[x].top + it[x].height));
+        const short = k => tr[k] && txt(k).trim().length < 25 && it[k].height < 20;
+        const main = byBot.length > 1 && short(byBot[0]) ? byBot[1] : byBot[0];
         const bot = main != null ? it[main].top + it[main].height - SG.box.line.endUp / PT : L.top + L.height;
         set(L, 'left', ic.left + SG.box.line.dx / PT - L.width / 2); set(L, 'top', top); set(L, 'height', Math.max(G, bot - top));
       }

@@ -1,7 +1,7 @@
 (() => {
 'use strict';
 const $ = id => document.getElementById(id);
-const VER = '1.1';
+const VER = '2.0', BUILD = '__BUILD__';   // BUILD: filled by build.py (date and time of the build, Kuwait)
 const PT = UR.PT;
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
 const load = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
@@ -622,8 +622,9 @@ async function insertTemplate(tid, beside) {
     if (tid === 'cancelled' && await wrapSelected(id, tid)) { tsay(L('وُضع «معلّق» فوق العناصر المحددة.', '«Cancelled» was put over the selected objects.')); return; }
     if (tid === 'grid') { const n = await gridSelected(id); if (n) { tsay(n > 1 ? L('وُضعت الشبكة البيانية مكان ' + n + ' صور، كلٌّ بمقاسها.', 'The graph grid replaced ' + n + ' pictures, each at its size.') : L('وُضعت الشبكة البيانية مكان الصورة وبمقاسها.', 'The graph grid replaced the picture, at its size.')); return; } }
     if (UR.WRAP[tid] && await wrapSelected(id, tid)) { tsay(L('وُضعت الحاوية حول العناصر المحددة.', 'The container was put around the selected objects.')); return; }
-    const pkg = await UR.openPackage(await exportSlide(id));
-    URT.setOpt({ ltr: subjLtr(), fr: subject === 'french', box: room });   // p.151–152: the QR and «Practice & Succeed» mirrored in English
+    const kp = URT.getOpt && URT.getOpt().keepPkg;
+    const pkg = kp || await UR.openPackage(await exportSlide(id));
+    if (!kp) URT.setOpt({ ltr: subjLtr(), fr: subject === 'french', box: room }); else URT.setOpt({ ltr: subjLtr(), fr: subject === 'french' });   // p.151–152: the QR and «Practice & Succeed» mirrored in English
     if (room) pkg.files.slide = pkg.files.slide.replace(/ #ursel"/g, '"');   // the pictures stay as they are
     let r;
     try { r = URT.apply(pkg, tid); } finally { URT.setOpt({ box: null }); }
@@ -670,13 +671,29 @@ async function insertTemplate(tid, beside) {
           if (dy > 0.3) { rest.forEach(x => { x.top = x.top + dy; }); r.pushed = true; r.pushOver = Math.max(...onPage.map(x => x.top + x.height)) > H - 54 + 1; await ctx.sync(); }
         }
       }
+      // added under the last object: PowerPoint's real heights (a text box grown with its text) can reach lower than the
+      // slide's XML says, so the new objects go down until one guide row is free above them (Design test 2026-12-22:
+      // «تدرب وتفوق» lay 0.4 cm over the last text box)
+      else if (!room && !URT.getOpt().pill) {
+        const mine = new Set(Object.keys(map).filter(i => +i >= r.first && +i < r.first + r.count).map(i => map[i].id));
+        const sh = ctx.presentation.slides.getItem(newId).shapes;
+        sh.load('items/id,items/name,items/left,items/top,items/width,items/height'); await ctx.sync();
+        const W = pkg.slideW / PT, H = pkg.slideH / PT;
+        const own = sh.items.filter(x => mine.has(x.id)), rest = sh.items.filter(x => !mine.has(x.id) && !/^UULA (Footer|Watermark)|^CustomPageNumber_/.test((x.name || '').replace(/ #ur\d+$/, '')) && !(x.width > W * 0.85 && x.height > H * 0.6) && x.top < H - 54);
+        if (own.length && rest.length) {
+          const t0 = Math.min(...own.map(x => x.top)), above = rest.filter(x => x.top < t0 - 2);
+          const low = above.length ? Math.max(...above.map(x => x.top + x.height)) : -1, want = low + UR.G / PT;
+          if (low > 0 && want - t0 > 1) { own.forEach(x => { x.top = x.top + (want - t0); }); pl.bottom += (want - t0) * PT; await ctx.sync(); }
+        }
+      }
       r.fitsReal = pl.bottom <= pkg.slideH - UR.FOOT;
       ctx.presentation.setSelectedSlides([newId]); await ctx.sync();
       try { ctx.presentation.slides.getItem(newId).setSelectedShapes([]); await ctx.sync(); } catch (e) {}
     });
     await unmark(newId);
     const nm = tplName(tid); if (room) { tsay(L('أُضيف «' + nm[0] + '» بجانب الصورة، يملأ المكان حتى الصورة.', '«' + nm[1] + '» was added beside the picture, filling the room up to it.')); return; }
-    tsay(r.fitsReal === false ? L('تمت إضافة «' + nm[0] + '»، لكنه تجاوز أسفل الصفحة.', '«' + nm[1] + '» was added, but it goes past the bottom of the page.') : r.pushed ? (r.pushOver ? L('تمت إضافة «' + nm[0] + '» أعلى الصفحة ونزل المحتوى تحته، لكن المحتوى تجاوز أسفل الصفحة.', '«' + nm[1] + '» was added at the top and the content moved down, but it now goes past the bottom of the page.') : L('تمت إضافة «' + nm[0] + '» أعلى الصفحة، ونزل المحتوى تحته.', '«' + nm[1] + '» was added at the top; the content moved down under it.')) : L('تمت إضافة «' + nm[0] + '» في الأسفل.', '«' + nm[1] + '» was added at the bottom.'));
+    if (URT.getOpt().pill) tsay(L('حُوِّل المربع إلى «' + nm[0] + '» في مكانه.', 'The box became a «' + nm[1] + '» in its place.')); else
+    tsay(r.fitsReal === false ? L('تمت إضافة «' + nm[0] + '»، لكنه تجاوز أسفل الصفحة.', '«' + nm[1] + '» was added, but it goes past the bottom of the page.') : r.pushed ? (r.pushOver ? L('تمت إضافة «' + nm[0] + '» أعلى الصفحة ونزل المحتوى تحته، لكن المحتوى تجاوز أسفل الصفحة.', '«' + nm[1] + '» was added at the top and the content moved down, but it now goes past the bottom of the page.') : L('تمت إضافة «' + nm[0] + '» أعلى الصفحة، ونزل المحتوى تحته.', '«' + nm[1] + '» was added at the top; the content moved down under it.')) : URT.spec(tid, 6858000).fixed ? L('تمت إضافة «' + nm[0] + '» أعلى الصفحة.', '«' + nm[1] + '» was added at the top.') : L('تمت إضافة «' + nm[0] + '» في الأسفل.', '«' + nm[1] + '» was added at the bottom.'));
   } catch (e) { tsay(L('تعذّرت الإضافة: ', 'Could not insert: ') + errText(e)); }
   finally { busy = false; lock(); }
 }
@@ -1432,7 +1449,11 @@ async function mergedPress(id) {
   if (id === 'tfTable' || id === 'mcqTable') return objPress(id === 'tfTable' ? 'tf' : 'mcq');
   if (id === 'match') return objPress('match');
   if (selNow && it.tpl && TABLE_TPLS.includes(it.tpl) && (await insertTemplate(it.tpl, true)) !== false) return;
-  if (id === 'solTable' && selNow) return pinRole('table', false, 'solTable');      // an old answer table selected → the new answer-table design
+  if (id === 'solTable' && selNow) {      // an old answer table selected → the new answer-table design
+    // Design test 2026-12-22: a text box selected said «converted», changed nothing and kept its #ursel mark
+    if (!(await selTypes()).includes('Table')) return say(L('حدّد جدول الحل القديم أولًا، أو أزل التحديد لإدراج جدول جديد !', 'First select the old answer table, or clear the selection to insert a new one !'), 'err');
+    return pinRole('table', false, 'solTable');
+  }
   if (id === 'suspNote') return suspNotePress();
   if (id === 'cols2' && selNow > 1) return dividerPress();
   if ((id === 'mcq' || id === 'mcqV') && (await selCount()) > 1) return arrangeSelected(id === 'mcq' ? 'row' : 'column');
@@ -1446,6 +1467,11 @@ async function mergedPress(id) {
     return;
   }
   if (id === 'cancelled') return insertTemplate('cancelled');   // over the selection, or on its own (SG 4.4)
+  // insert or convert (Design test 2026-12-22: these three only inserted, with a box selected): «مسألة» = a question
+  // (the Q bullet, p.33), «عنوان مثال» = the red bold heading of the questions, «كبسولة تعريف» = «term: definition»
+  if (selNow && id === 'problem') return pinRole('question');
+  if (selNow && id === 'exHead') return pinRole('qhead');
+  if (selNow && id === 'pill') return pillConvert();
   if (it.tpl === 'grid' || it.tpl === 'practice' || it.tpl === 'qrPic' || !it.role) {
     if (it.tpl) return insertTemplate(it.tpl);
   }
@@ -1453,6 +1479,25 @@ async function mergedPress(id) {
   if (selNow && it.role) return pinRole(it.role);
   if (it.tpl) return insertTemplate(it.tpl);
   needSel(it);
+}
+// «كبسولة تعريف» on a selected box «المصطلح: التعريف» (p.31–32): the box becomes the pill and its definition, in its place
+async function pillConvert() {
+  if (busy || !supported) return;
+  const id = await currentId().catch(() => null); if (!id) return;
+  await clearSel(id);
+  await run(async ctx => {
+    const ss = ctx.presentation.getSelectedShapes(); ss.load('items/name'); await ctx.sync();
+    ss.items.forEach(x => { x.name = (x.name || '').replace(/ #ursel$/, '') + ' #ursel'; }); await ctx.sync();
+  }).catch(() => {});
+  const pkg = await UR.openPackage(await exportSlide(id));
+  const t = UR.takeText(pkg);
+  const m = t && t.text.replace(/\n/g, ' ').match(/^\s*([^:：]{1,60})\s*[:：]\s*([\s\S]+)$/);
+  if (!m) { await clearSel(id); say(L('اكتب في المربع: المصطلح ثم «:» ثم التعريف !', 'Type in the box: the term, then «:», then the definition!')); return; }
+  pkg.files.slide = t.xml;
+  await clearSel(id);   // the marks go before the undo snapshot is taken
+  const W = pkg.slideW - 2 * UR.M;
+  URT.setOpt({ pill: { term: m[1].trim(), def: m[2].trim() }, box: { x: UR.M, w: W, top: t.g.y }, keepPkg: pkg });
+  try { await insertTemplate('pill'); } finally { URT.setOpt({ pill: null, box: null, keepPkg: null }); }
 }
 // a button that needs a selection, pressed with nothing selected: the line above the list says so, clearly, for a moment
 let needTimer = 0;
@@ -1551,8 +1596,17 @@ async function stepOp(dir) {
   const from = dir < 0 ? opStack : opRedo, to = dir < 0 ? opRedo : opStack;
   if (busy || !supported || !from.length) return;
   busy = true; lock();
+  res.innerHTML = '';   // the result lines of the operation being undone/redone (Design test 2026-12-22: «✓ تم تحويل…» stayed)
   try {
-    const was = await swapCopies(from.pop());
+    const e = from.pop();
+    if (e && e.added) {
+      // the slides of a Word file: undo deletes them (the empty slide they replaced comes back); there is no redo
+      if (e.restore) { const back = await insertAfter(e.restore, e.added[0]).catch(() => null); if (back) await run(async ctx => { ctx.presentation.setSelectedSlides([back]); await ctx.sync(); }).catch(() => {}); }
+      for (const id of e.added) await deleteSlide(id).catch(() => {});
+      say(L('حُذفت شرائح ملف الوورد التي أُدرجت.', 'The slides of the Word file were removed.'));
+      return;
+    }
+    const was = await swapCopies(e);
     if (was.length) { to.push(was); if (to.length > 10) to.shift(); }
     say(dir < 0 ? L('رجعت الشريحة كما كانت قبل آخر عملية.', 'The slide is back as it was before the last operation.')
       : L('أُعيدت آخر عملية.', 'The last operation was done again.'));
@@ -1999,7 +2053,7 @@ async function pinRole(role, keepColour, label) {
         // every text stays in its place (and so in its order); only the unit / lesson titles go to their fixed places,
         // and a frame drawn around a text pushes what is under it down to make room
         const fixedPlace = t.role === 'chapter' || t.role === 'lesson';
-        const mv = UR.reflow(rects, group, { textKey: tk, keepX: !!t.box || fixedPlace, keepY: !fixedPlace, push: !!t.box });
+        const mv = UR.reflow(rects, group, { textKey: tk, keepX: !!t.box || fixedPlace, keepY: !fixedPlace, noUp: fixedPlace, push: !!t.box });
         for (const [k, m] of Object.entries(mv)) {
           const R = rects[+k], s = sh.items[+k];
           if (m.y != null) { R.y = m.y; s.top = m.y / PT; }
@@ -2012,6 +2066,7 @@ async function pinRole(role, keepColour, label) {
       try { const ids = r.targets.map(t => map[t.idx]).filter(Boolean).map(s => s.id); ctx.presentation.slides.getItem(newId).setSelectedShapes(ids); await ctx.sync(); } catch (e) {}
     });
     await unmark(newId);
+    await clearSel(newId).catch(() => {});   // Design test 2026-12-22: a « #ursel» mark was left in a box's name
     rsay(role === 'given' ? L('عُلِّم كشكل من السؤال: يبقى ظاهرًا عند إخفاء الحلول.', 'Marked as part of the question: it stays when solutions are hidden.')
       : role === 'correct' ? L('عُلِّم كخيار صحيح (أزرق عريض): يتحول للأسود عند إخفاء الحلول.', 'Marked as the correct choice (bold blue): it turns black when solutions are hidden.')
       : role === 'choice' ? L('حُوِّل إلى خيارات.', 'Turned into options.')
@@ -2158,6 +2213,19 @@ function pickSymbol(btn, items) {
 }
 // a subject button: the selected text (a part of a box, when only a part is selected) or the selected objects
 // take the subject's style in their place; nothing moves
+// the types of the selected shapes ('Table', 'TextBox', 'Image', 'Group' …)
+async function selTypes() {
+  return run(async ctx => { const ss = ctx.presentation.getSelectedShapes(); ss.load('items/type'); await ctx.sync(); return ss.items.map(x => x.type); }).catch(() => []);
+}
+// how many objects of the current slide are content (the footer, watermark and page number are not)
+async function slideItems() {
+  return run(async ctx => {
+    const sl = ctx.presentation.getSelectedSlides(); sl.load('items'); await ctx.sync();
+    if (!sl.items.length) return 0;
+    const sh = sl.items[0].shapes; sh.load('items/name,items/top,items/left,items/width'); await ctx.sync();
+    return sh.items.filter(x => !/^UULA (Footer|Watermark)|^CustomPageNumber_/.test((x.name || '').replace(/ #ur\d+$/, '')) && x.top < 779.5 - 54 && x.left + x.width > 0 && x.left < 540).length;
+  }).catch(() => 0);
+}
 async function subjPress(id, btn, force) {
   let it = USUB.item(id);
   if (!it || busy || !supported) return;
@@ -2175,7 +2243,14 @@ async function subjPress(id, btn, force) {
   if (ts && ts.noShape) { say(L('حدّد مربع النص نفسه ثم ضع المؤشر فيه: PowerPoint لم يعطِ الأداة مكان المؤشر !', 'Select the text box, then put the cursor in it: PowerPoint did not give the cursor position!')); toast(L('PowerPoint لم يعطِ الأداة مكان المؤشر', 'PowerPoint did not give the cursor position')); return; }
   // p.99: «ملاحظة عربية»: the list of the headings, then a note box with the chosen one
   // a page template of the subject (p.145 «نموذج رسالة»): insert only
-  if (it.tpl) { if (selNow && TABLE_TPLS.includes(it.tpl) && (await insertTemplate(it.tpl, true)) !== false) return; return insertTemplate(it.tpl); }
+  if (it.tpl) {
+    if (selNow && TABLE_TPLS.includes(it.tpl) && (await insertTemplate(it.tpl, true)) !== false) return;
+    // a table selected + «جدول المتغيرات»: the table takes the design in its place (Design test 2026-12-22: a new one was added)
+    if (selNow && it.tpl === 'varsTable' && (await selTypes()).every(t => t === 'Table')) return pinRole('table');
+    // p.145 «نموذج رسالة» is a whole page at the guide's places: only on an empty slide (it covered the content)
+    if (it.tpl === 'letter' && (await slideItems()) > 0) { say(L('«نموذج رسالة» صفحة كاملة: أدرجه في شريحة فارغة !', '«Letter» is a whole page: insert it on an empty slide!')); return; }
+    return insertTemplate(it.tpl);
+  }
   if (it.noteHeads) {
     const h = await pickSymbol(btn, it.noteHeads.map(t => ({ ar: t.replace(/:$/, ''), en: t.replace(/:$/, ''), head: t })));
     if (!h) return;
@@ -2969,6 +3044,8 @@ async function runDocx(already) {
       } else { made.push(newId); prev = newId; }
     }
     prog(null);
+    // ↶ takes the inserted slides away again (and brings back the empty slide they replaced): Design test 2026-12-22
+    if (made.length) { opStack.push({ added: made.slice(), restore: st.empty ? st.b64 : null }); if (opStack.length > 10) opStack.shift(); opRedo.length = 0; opPaint(); }
     if ($('numChk').checked) { try { await renumber(); } catch (e) {} }
     await run(async ctx => { ctx.presentation.setSelectedSlides([made[0]]); await ctx.sync(); }).catch(() => {});
     const all = await allIds(), num = i => all.indexOf(i) + 1;
@@ -3301,7 +3378,7 @@ $('aboutBtn').addEventListener('click', () => {
   modal(L('حول الأداة', 'About'), (lang === 'en'
     ? '<p>Restyles A4 slides into the UULA study-guide style with one click, and inserts the ready study-guide objects.</p><ul><li>UULA Sans font, 11pt text on the page grid</li><li>Headings, questions and answers in UULA colors</li><li>Full-width containers, tables and pictures in one style</li><li>Hide / show the solutions</li><li>In Word: tag the parts (question, solution, definition…), then insert the Word file into PowerPoint</li></ul><p>No content is deleted; only old decoration is removed.</p>'
     : '<p>تحوّل شرائح A4 إلى ستايل مذكرات علا بضغطة زر، وتضيف قوالب المذكرة الجاهزة.</p><ul><li>خط UULA Sans، والنص 11 على شبكة الصفحة</li><li>العناوين والأسئلة والإجابات بألوان علا</li><li>إطارات بعرض الصفحة، وجداول وصور بالشكل الموحّد</li><li>إخفاء الحلول وإظهارها</li><li>في الوورد: تمييز الأجزاء (سؤال، حل، تعريف…) ثم إدراج ملف الوورد في الباوربوينت</li></ul><p>لا يُحذف أي محتوى؛ تُحذف الزخارف القديمة فقط.</p>')
-    + '<p class="foot" dir="ltr">Developed by <b>Zaher Alkablawi</b> · Version ' + VER + '<br>© 2026 UULA. All rights reserved.</p>');
+    + '<p class="foot" dir="ltr">Developed by <b>Zaher Alkablawi</b> · Version ' + VER + ' (' + BUILD + ')<br>© 2026 UULA. All rights reserved.</p>');
 });
 
 
@@ -3326,7 +3403,7 @@ $('aboutBtn').addEventListener('click', () => {
 })();
 
 // ---------- start ----------
-$('appVer').textContent = VER;
+$('appVer').textContent = VER + ' · ' + BUILD;
 applyLang();
 const ready = (window.Office && Office.onReady) ? Office.onReady() : Promise.resolve({});
 ready.then(info => {

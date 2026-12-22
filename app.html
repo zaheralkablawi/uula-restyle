@@ -143,6 +143,12 @@ body.nosel .tbtn.kConv:hover{opacity:.7}
 .seg{border-radius:6px}.seg button{height:24px;font-size:12px}
 .sprow{grid-template-columns:auto auto auto;justify-content:start}
 .sprow2{grid-template-columns:auto auto;justify-content:start}.sprow2 .seg3{width:186px}
+.sprow{min-width:0}.sprow .splab{min-width:0;overflow:hidden;text-overflow:ellipsis}.sprow .sec.ico{flex:0 1 auto;min-width:22px}#hAlign{width:auto!important;flex:0 1 96px;min-width:66px}
+/* narrow panes (Design test 2026-12-22: at 340px in English the top rows scrolled sideways): the rows shrink, never wrap */
+#goBtn{min-width:0!important;flex:0 1 auto;padding:0 10px!important}
+.tgroup:has(>#solBox)>.gt{grid-column:1/-1}.tgroup>#solBox{grid-column:1/-1}.sprow2 .seg3{width:auto!important;min-width:0}.sprow2>*,#solBox *{min-width:0}#solLines button{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#solLines{grid-template-columns:repeat(3,minmax(0,1fr))!important}#solLines button{padding:0 3px}
+.panel>*,#roles>*{min-width:0}.tgroup .gt,.sublab{min-width:0;overflow:hidden;text-overflow:ellipsis}.tgroup .subrows{grid-template-columns:fit-content(34%) minmax(0,1fr)}.tgroup{grid-template-columns:fit-content(28%) minmax(0,1fr)}.sprow2{grid-template-columns:fit-content(30%) minmax(0,1fr)!important}.sprow2 .splab{overflow:hidden;text-overflow:ellipsis}
 </style></head><body>
 <div class="wrap">
   <header dir="rtl">
@@ -200,7 +206,7 @@ body.nosel .tbtn.kConv:hover{opacity:.7}
   <section class="panel" data-pane="ins" hidden>
     <div id="solBox" style="display:grid;gap:6px">
     <button type="button" class="sec" id="solBtn"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8 12.1 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/><path id="solSlash" d="M2.5 13.5l11-11"/></svg><span id="solLbl">إخفاء الحلول</span></button>
-    <div class="sprow2"><span class="splab" data-en="Solution space">مكان الحل</span><div class="seg" id="solLines" style="width:246px;min-width:0;flex-shrink:1;grid-template-columns:repeat(3,minmax(0,1fr))">
+    <div class="sprow2"><span class="splab" data-en="Solution space">مكان الحل</span><div class="seg" id="solLines" style="width:auto;max-width:246px;min-width:0;flex-shrink:1;grid-template-columns:repeat(3,minmax(0,1fr))">
       <button type="button" data-v="0" aria-pressed="true" data-en="No lines">بدون سطور</button>
       <button type="button" data-v="1" aria-pressed="false" data-en="Lines">سطور للكتابة</button>
       <button type="button" data-v="2" aria-pressed="false" data-en="Full lines">سطور كاملة</button>
@@ -248,7 +254,7 @@ body.nosel .tbtn.kConv:hover{opacity:.7}
   <div class="status" id="status" role="status"></div>
   <div class="res" id="res"></div>
   <div class="modal" id="modal" hidden><div class="mbox" role="dialog" aria-modal="true"><h3 id="modalT"></h3><div id="modalB"></div><button type="button" class="mini" id="modalX" style="margin-top:10px" data-en="Close">إغلاق</button></div></div>
-  <footer class="credit" dir="ltr">By Zaher Alkablawi <span id="appVer">1.1</span></footer>
+  <footer class="credit" dir="ltr">By Zaher Alkablawi <span id="appVer">2.0</span></footer>
 </div>
 <script>/*!
 
@@ -1550,7 +1556,13 @@ function tableFit(pkg, o) {
       if (off) { b.g.x = Math.round(cl + (newCw[b.cell.c] - b.g.w) / 2); b.g.y = Math.round(yy + (hs[b.cell.r] - b.g.h) / 2); off.setAttribute('x', String(b.g.x)); off.setAttribute('y', String(b.g.y)); }
       b.moved = true;
     }
-    const H = hs.reduce((a, b) => a + b, 0), bottom0 = t.g.y + t.g.h, d = Math.round(t.g.y + H - bottom0);
+    // what is under the table follows its real bottom: PowerPoint grows a row whose text does not fit, so a row set
+    // lower than its text is still as tall as the text (Design test 2026-12-22: 0.71 on a 5-line cell pulled the text
+    // under it up, over the table)
+    const need = tableRowsH(rows, newCw), Hreal = hs.reduce((a, h, k) => a + Math.max(h, need[k] || 0), 0);
+    // and when a row is lower than its text the measure is only an estimate: then nothing under the table goes up
+    const grows = hs.some((h, k) => (need[k] || 0) > h);
+    const H = hs.reduce((a, b) => a + b, 0), bottom0 = t.g.y + t.g.h, d0 = Math.round(t.g.y + Hreal - bottom0), d = grows ? Math.max(0, d0) : d0;
     setGeom(t.el, { x, w, h: H });
     if (d) for (const b of items) {
       if (b === t || b.moved || fixed(b) || b.g.y < bottom0 - 2 * PT) continue;
@@ -1801,6 +1813,17 @@ function besideRoom(g, pics, W) {
 // (Zaher 2026-12-21: «تجميع أشكال هندسية… يتم التعامل مع الشكل المجمع كأنه صورة»); null when the selection is
 // something else, { none: true } when no room is left
 const picLike = (el, c) => !desc(el, 'a', 'tbl').length && (c.localName === 'pic' || el.localName === 'grpSp' || c.localName === 'cxnSp' || (c.localName === 'sp' && !textOf(c).trim()));
+// one selected text box (named « #ursel»), taken out of the slide: its text (a line per paragraph) and its place.
+// A button that rebuilds a text into its own layout (the definition pill: «term: definition») uses it.
+function takeText(pkg) {
+  const doc = parseXml(pkg.files.slide);
+  const sel = topItems(doc).filter(el => / #ursel$/.test((cnvOf(core(el)) || { getAttribute: () => '' }).getAttribute('name') || ''));
+  if (sel.length !== 1 || core(sel[0]).localName !== 'sp' || !kid(core(sel[0]), 'txBody', 'p')) return null;
+  const el = sel[0], g = geomOf(el, pkg);
+  const text = desc(core(el), 'a', 'p').map(p => desc(p, 'a', 't').map(t => t.textContent).join('')).join('\n').trim();
+  el.parentNode.removeChild(el);
+  return { xml: serialize(doc), text, g };
+}
 function picRoom(pkg) {
   const doc = parseXml(pkg.files.slide), W = pkg.slideW;
   const sel = topItems(doc).map(el => ({ el, c: core(el), n: cnvOf(core(el)), g: geomOf(el, pkg) })).filter(t => t.n && t.g && / #ursel$/.test(t.n.getAttribute('name') || ''));
@@ -2562,7 +2585,9 @@ function reflow(rects, group, opts) {
     const first = Math.min(...below.map(r => r.y));
     let d2 = snapUp(gb + dy) + ROW - first;
     // keepY: what is under it moves only down, and only to make room (a frame drawn around the text)
-    if (opts.keepY && d2 < 0) d2 = 0;
+    // noUp: a title that goes to its fixed place never pulls what is under it up (Design test 2026-12-22: an unselected
+    // table under the lesson title went up with it)
+    if ((opts.keepY || opts.noUp) && d2 < 0) d2 = 0;
     if (d2) for (const r of below) out[r.key] = Object.assign(out[r.key] || {}, { y: r.y + d2 });
   }
   return out;
@@ -3068,7 +3093,9 @@ function wrapBox(pkg, type) {
     icon = frag(doc, picX('UULA ' + B.name + ' Icon', rels.image(B.icon), small ? x1 + 6 * PT : besideR ? x1 - 16 * PT : W - 47 * PT, small ? top + 2 * PT : top + ROW - 2 * PT, iconW(B.icon), iconH(B.icon)));
     spTree.appendChild(icon);
   }
-  if (B.line && (y1 - y0) >= SG.box.quote.lineMinLines * 169277 * 0.85) { line = frag(doc, lineX(W - 40 * PT, top + ROW + 17 * PT, Math.max(ROW, (y1 - y0) - 17 * PT), B.line)); spTree.appendChild(line); }
+  // the green line at the frame's right side: beside something on the right, inside the narrowed frame (Design test
+  // 2026-12-22: it stayed at the page's side, far from the frame, and pushed what was beside the frame down)
+  if (B.line && (y1 - y0) >= SG.box.quote.lineMinLines * 169277 * 0.85) { line = frag(doc, lineX(besideR ? x1 + 4 * PT : W - 40 * PT, top + ROW + 17 * PT, Math.max(ROW, (y1 - y0) - 17 * PT), B.line)); spTree.appendChild(line); }
   markNames(doc);
   const order = topItems(doc);
   return { xml: serialize(doc), rels, W, H, small, minH: B.grad ? 68 * PT : 0,
@@ -3510,7 +3537,7 @@ return {
   questionFlags, spaceFlags,
   NS, PT, ROW, M, FOOT, C, STY, BOX, openPackage, buildPackage, parseXml, serialize, restyle, layout, applyLayout, splitParts, splitPoint, markNames, MARK, applyRole, wrapBox, gridOver, flipChoices, arrangeChoices, qrLink, fillCorrect, WRAP, reflow, spacing, align, findSolutions, hideSolutions, showSolutions, hasSolutions, TEXT_ROLES, BOX_ROLES, G, Y0, snapUp, snapX,
   // used by the templates module
-  tableSizes, rowHeights, tableWidth, tableFit, picRoom, picLike, picDims,
+  tableSizes, rowHeights, tableWidth, tableFit, picRoom, picLike, picDims, takeText,
   util: { besideRoom, pX, txX, boxX, gradBoxX, practiceSepX, picX, pillX, pillW, lineX, tableX, otherFormX, otherFormRight, cancelledX, cancelledIcon, cancelledBounds, makeRels, frag, topItems, core, cnvOf, maxId, spTreeOf, kid, kids, desc, xfrmOf, geomOf, setNext: n => { NEXT = n; }, snapUp, yearText, pageNumX, estimateText, iconW, iconH }
 };
 })();
@@ -3921,11 +3948,11 @@ const USUB = (() => {
           }
         }
         // the answer blank: are there brackets in the paragraph? (and how deep the run is in them)
-        const brackets = op.blank && /\([\t \u00A0]*\)/.test(runsOf(p).map(r => (kidsA(r, 't')[0] || {}).textContent || '').join(''));
+        const brackets = op.blank && /\([\t \u00A0.\u2026_]*\)/.test(runsOf(p).map(r => (kidsA(r, 't')[0] || {}).textContent || '').join(''));
         let depth = 0;
         for (const r of runsOf(p)) {
           const t = kidsA(r, 't')[0]; if (!t) continue;
-          const text = t.textContent;
+          let text = t.textContent;
           if (op.digits) { const v = op.digits === 'ar' ? toAr(text) : toEn(text); if (v !== text) { t.textContent = v; count++; } continue; }
           if (op.checks && /[\u221A\u2713\u2714\u2717\u2718\u00D7\u2715]/.test(text)) {
             // p.38: √ ✓ ✔ → the guide's ✓ (Wingdings U+F0FC), ✗ ✘ × ✕ → X; both bold blue, never underlined
@@ -3940,6 +3967,10 @@ const USUB = (() => {
             count++; continue;
           }
           if (op.blank) {
+            // a blank written with dots «.........» or «……» (or underscores): as many spaces, then underlined like any
+            // blank (Design test 2026-12-22: the dots were left as they were)
+            const undotted = text.replace(/[.\u2026_]{3,}|\u2026+/g, m => '\u00A0'.repeat(Math.max(3, [...m].reduce((a, c) => a + (c === '\u2026' ? 3 : 1), 0))));
+            if (undotted !== text) { t.textContent = undotted; text = undotted; }
             // p.37–38: the blank where the answer goes is underlined: between the brackets when the question has
             // them («صح وخطأ»، «اكتب المصطلح»), else the blank itself (tabs or long spaces, «أكمل»)
             const isBlank = x => /^[\t \u00A0]+$/.test(x) && (/\t/.test(x) || x.length >= 3);
@@ -4017,6 +4048,16 @@ const USUB = (() => {
       if (!rp) { rp = doc.createElementNS(M, 'm:rPr'); r.insertBefore(rp, r.firstChild); }
       [...rp.children].filter(x => x.localName === 'sty' || x.localName === 'scr').forEach(x => rp.removeChild(x));
       const st = doc.createElementNS(M, 'm:sty'); st.setAttributeNS(M, 'm:val', 'p'); rp.appendChild(st); count++;
+      // PowerPoint keeps a typed letter as its italic math character (𝑥 U+1D465) and the run as i="1": both go plain, or
+      // the letter stays slanted whatever the style says (Design test 2026-12-22)
+      for (const ar of [...r.children].filter(x => x.localName === 'rPr' && x.namespaceURI === NS.a)) ar.setAttribute('i', '0');
+      for (const t of [...r.children].filter(x => x.localName === 't')) t.textContent = [...t.textContent].map(ch => {
+        const c = ch.codePointAt(0);
+        if (c === 0x210E) return 'h';
+        if (c >= 0x1D434 && c <= 0x1D44D) return String.fromCharCode(65 + c - 0x1D434);
+        if (c >= 0x1D44E && c <= 0x1D467) return String.fromCharCode(97 + c - 0x1D44E);
+        return ch;
+      }).join('');
     }
     if (op.verse) count += verseBox(pkg, doc, sel);
     if (op.evidenceOf) evidenceFix(pkg, doc, sel);
@@ -4245,6 +4286,19 @@ const USUB = (() => {
     let count = 0;
     for (const el of sel) {
       let any = false;
+      // each half on its own line (Design test 2026-12-22: «لا يوجد ما يعتبر شطري البيت»): with no separator in any
+      // line and an even number of lines, every two lines are one verse, joined by a tab
+      const lines = paras(el).filter(p => runsOf(p).some(r => (kidsA(r, 't')[0] || {}).textContent));
+      const textP = p => runsOf(p).map(r => (kidsA(r, 't')[0] || {}).textContent || '').join('');
+      if (lines.length >= 2 && lines.length % 2 === 0 && !lines.some(p => SEP.test(textP(p).trim()))) {
+        for (let k = 0; k < lines.length; k += 2) {
+          const a = lines[k], b = lines[k + 1], last = runsOf(a).filter(r => kidsA(r, 't')[0]).pop();
+          kidsA(last, 't')[0].textContent = kidsA(last, 't')[0].textContent.replace(/\s+$/, '') + '\t';
+          const end = kidsA(a, 'endParaRPr')[0] || null;
+          for (const r of [...b.children].filter(x => x.localName === 'r' || x.localName === 'br' || x.localName === 'fld')) a.insertBefore(r, end);
+          b.parentNode.removeChild(b);
+        }
+      }
       for (const p of paras(el)) {
         const rs = runsOf(p).filter(r => kidsA(r, 't')[0]);
         let cut = false;
@@ -4648,15 +4702,34 @@ const USUB = (() => {
   function wordsTable(pkg) {
     const doc = UR.parseXml(pkg.files.slide), WT = SG.wordsTable, C = SG.color, P = NS.p;
     const items = topItems(doc).map(el => ({ el, c: core(el), n: cnvOf(core(el)), g: U.geomOf(el, pkg) })).filter(t => t.g && t.n);
-    const sel = items.filter(t => / #ursel$/.test(t.n.getAttribute('name') || '') && t.c.localName === 'sp');
+    // text boxes, or a table already on the slide (Design test 2026-12-22: a selected table was refused)
+    const sel = items.filter(t => / #ursel$/.test(t.n.getAttribute('name') || '') && (t.c.localName === 'sp' || (t.c.localName === 'graphicFrame' && desc(t.c, 'a', 'tbl').length)));
     if (!sel.length) throw new Error('nosel');
     sel.sort((a, b) => a.g.y - b.g.y);
     const entries = [];
-    for (const t of sel) for (const p of desc(t.c, 'a', 'p')) {
-      const text = desc(p, 'a', 't').map(x => x.textContent).join('');
-      for (const part of text.split(/\t+|[ \u00A0]{3,}/)) {
-        const m = /^\s*([^:：]+?)\s*[:：]\s*(.+?)\s*$/.exec(part);
-        if (m) entries.push({ w: m[1], m: m[2] });
+    // «المفردة: معناها», and also «المفردة - معناها» (– — too)
+    const pair = part => /^\s*([^:：]+?)\s*(?:[:：]|[ \u00A0][-\u2013\u2014][ \u00A0])\s*(.+?)\s*$/.exec(part);
+    const textOf = x => desc(x, 'a', 't').map(y => y.textContent).join('');
+    for (const t of sel) {
+      if (t.c.localName === 'graphicFrame') {
+        // a table: a cell «word: meaning», or the cells of a row two by two (word, meaning) in reading order;
+        // a heading row («المفردة | المعنى») is left out
+        const tbl = desc(t.c, 'a', 'tbl')[0], rtl = (kidsA(tbl, 'tblPr')[0] || { getAttribute: () => null }).getAttribute('rtl') === '1';
+        for (const tr of desc(tbl, 'a', 'tr')) {
+          let cells = kidsA(tr, 'tc').filter(tc => tc.getAttribute('hMerge') !== '1' && tc.getAttribute('vMerge') !== '1').map(tc => textOf(tc).trim()).filter(x => x);
+          if (!rtl && cells.some(x => /[\u0600-\u06FF]/.test(x))) cells.reverse();   // cells are written from the left
+          if (cells.some(x => /^(المفردة|المفردات|الكلمة|المعنى|معناها)$/.test(x))) continue;
+          const one = cells.map(pair);
+          if (one.every(Boolean)) { one.forEach(m => entries.push({ w: m[1], m: m[2] })); continue; }
+          for (let k = 0; k + 1 < cells.length; k += 2) entries.push({ w: cells[k], m: cells[k + 1] });
+        }
+        continue;
+      }
+      for (const p of desc(t.c, 'a', 'p')) {
+        for (const part of textOf(p).split(/\t+|[ \u00A0]{3,}/)) {
+          const m = pair(part);
+          if (m) entries.push({ w: m[1], m: m[2] });
+        }
       }
     }
     if (!entries.length) return { xml: pkg.files.slide, count: 0 };
@@ -4709,7 +4782,7 @@ const USUB = (() => {
     { id: 'dDestroy', ar: 'عنوان بط الاختبارات', en: 'Exam review title', sign: 'ب', op: Object.assign({ tag: 'topic' }, SG.exam.destroyTitle), exam: 'destroy',
       tip: ['● ← بتنسيق العنوان الفرعي (أسود عريض 16.5) · ○ ＋ «بط الاختبارات» · ص91', '● → as a topic name (black bold 16.5) · ○ ＋ «بط الاختبارات» · p.91'] },
     { id: 'dZubda', ar: 'تنظيف الزبدة', en: 'Zubda clean-up', sign: '✂', zubda: true, exam: 'zubda',
-      tip: ['○ الشريحة ← يُحذف «تدرب وتفوق» وQR الاختبار، ويبقى QR الفيديو · مذكرة الزبدة', '○ the slide → the «Practice» box and the quiz QR go, the video QRs stay · Zubda booklet'] }
+      tip: ['○ الشريحة ← يُحذف «تدرب وتفوق» مع QR الكويز الذي عليه، وتبقى QR الفيديو وخانة «QR الاختبار» · مذكرة الزبدة', '○ the slide → the «Practice» box goes with its quiz QR; the video QRs and the «Exam QR» box stay · Zubda booklet'] }
   ];
   // the Zubda booklet: the «تدرب وتفوق» box and everything on it (cup, title, line, quiz QR) go from the slide; the
   // video QRs elsewhere stay. Returns how many objects went.
@@ -4735,18 +4808,27 @@ const USUB = (() => {
   function ksaAnswers(pkg) {
     const doc = UR.parseXml(pkg.files.slide), K = SG.ksa.answers, C = SG.color, ROW = UR.ROW, M = UR.M;
     const items = topItems(doc).map(el => ({ el, c: core(el), n: cnvOf(core(el)), g: U.geomOf(el, pkg) })).filter(t => t.g && t.n);
-    const sel = items.filter(t => / #ursel$/.test(t.n.getAttribute('name') || '') && t.c.localName === 'sp').sort((a, b) => a.g.y - b.g.y);
-    let unit = '', lesson = '', letters = [];
+    // the selected boxes, or a selected table (its cells read row by row: Design test 2026-12-22, it was left as it was)
+    const sel = items.filter(t => / #ursel$/.test(t.n.getAttribute('name') || '') && (t.c.localName === 'sp' || desc(t.c, 'a', 'tbl').length)).sort((a, b) => a.g.y - b.g.y);
+    // every «الدرس …» starts its own group, numbered from 1 (p.139; a second lesson was lost and the د of «الدرس» became
+    // an answer: Design test 2026-12-22). A letter counts only as a word of its own (أ / ب) or after a number (1 أ, 1- ب)
+    let unit = '';
+    const groups = [];
+    const lineOf = p => desc(p, 'a', 't').map(x => x.textContent).join('').trim();
     for (const t of sel) for (const p of desc(t.c, 'a', 'p')) {
-      const line = desc(p, 'a', 't').map(x => x.textContent).join('').trim(); if (!line) continue;
-      if (/الوحدة/.test(line) && !unit) unit = line;
-      else if (/الدرس/.test(line) && !lesson) lesson = line;
-      else letters.push(...[...line.replace(/[0-9٠-٩]+\s*[-.)]?/g, ' ')].filter(ch => SG.ksa.letters.includes(ch)));
+      const line = lineOf(p); if (!line) continue;
+      if (/الوحدة/.test(line) && !unit && !groups.length) { unit = line; continue; }
+      if (/الدرس/.test(line)) { groups.push({ lesson: line, letters: [] }); continue; }
+      if (!groups.length) groups.push({ lesson: '', letters: [] });
+      const g = groups[groups.length - 1];
+      for (const w of line.replace(/[0-9٠-٩]+\s*[-.)]?/g, ' ').split(/[\s,،.)(\-–:]+/)) if (w && w.length === 1 && SG.ksa.letters.includes(w)) g.letters.push(w);
     }
-    const empty = !sel.length || !letters.length;
-    if (empty) { letters = Array(12).fill(''); if (!sel.length) { unit = unit || 'اسم الوحدة'; lesson = lesson || 'اسم الدرس'; } }
-    if (!lesson) lesson = 'اسم الدرس';
-    const n = letters.length, rows = Math.ceil(n / K.cols), CW = pkg.slideW - 2 * M, colW = Math.min(K.colW, Math.round(CW / (2 * K.cols)));   // p.139: 990000 a column
+    const found = groups.filter(g => g.letters.length);
+    const empty = !sel.length || !found.length;
+    let parts = found;
+    if (empty) { parts = [{ lesson: (groups[0] && groups[0].lesson) || 'اسم الدرس', letters: Array(12).fill('') }]; if (!sel.length) unit = unit || 'اسم الوحدة'; }
+    parts.forEach(g => { if (!g.lesson) g.lesson = 'اسم الدرس'; });
+    const n = parts.reduce((a, g) => a + g.letters.length, 0), CW = pkg.slideW - 2 * M, colW = Math.min(K.colW, Math.round(CW / (2 * K.cols)));   // p.139: 990000 a column
     const esc = x => x.replace(/&/g, '&amp;').replace(/</g, '&lt;');
     const font = '<a:latin typeface="UULA Sans"/><a:cs typeface="UULA Sans"/>';
     const lnAll = ['lnL', 'lnR', 'lnT', 'lnB'].map(x => '<a:' + x + ' w="6350"><a:solidFill><a:srgbClr val="' + C.tableBorder + '"/></a:solidFill></a:' + x + '>').join('');
@@ -4756,25 +4838,29 @@ const USUB = (() => {
       + (o.unused ? '<a:pattFill prst="' + SG.unusedCell.prst + '"><a:fgClr><a:srgbClr val="' + SG.unusedCell.fg + '"/></a:fgClr><a:bgClr><a:srgbClr val="' + SG.unusedCell.bg + '"/></a:bgClr></a:pattFill>'
         : '<a:solidFill><a:srgbClr val="' + fill + '"/></a:solidFill>') + '</a:tcPr></a:tc>';
     const head = (text, fill, b) => '<a:tr h="' + K.rowH + '">' + cell(text, fill, { span: 2 * K.cols, b }) + Array(2 * K.cols - 1).fill(cell('', fill, { hm: true })).join('') + '</a:tr>';
-    let trs = (unit ? head(unit, K.unit, false) : '') + head(lesson, K.lesson, true);
-    // numbers run down the columns, the first column at the right; the cells are written from the left
-    for (let r = 0; r < rows; r++) {
-      const fill = r % 2 ? C.tableAlt : 'FFFFFF', cells = [];
-      for (let c = 0; c < K.cols; c++) {
-        const k = c * rows + r, has = k < n;
-        // p.139: the cells after the last answer are unused cells (the diagonal pattern), not empty ones
-        const un = !has && !empty;
-        cells.unshift(cell(has ? letters[k] : '', fill, { color: K.letter, unused: un }));
-        cells.splice(1, 0, cell(has ? String(k + 1) : '', has ? K.num : fill, { b: true, unused: un }));
+    let trs = unit ? head(unit, K.unit, false) : '', rowsAll = unit ? 1 : 0;
+    for (const g of parts) {
+      trs += head(g.lesson, K.lesson, true); rowsAll++;
+      const m = g.letters.length, rows = Math.ceil(m / K.cols);
+      // numbers run down the columns, the first column at the right; the cells are written from the left
+      for (let r = 0; r < rows; r++) {
+        const fill = r % 2 ? C.tableAlt : 'FFFFFF', cells = [];
+        for (let c = 0; c < K.cols; c++) {
+          const k = c * rows + r, has = k < m;
+          // p.139: the cells after the last answer are unused cells (the diagonal pattern), not empty ones
+          const un = !has && !empty;
+          cells.unshift(cell(has ? g.letters[k] : '', fill, { color: K.letter, unused: un }));
+          cells.splice(1, 0, cell(has ? String(k + 1) : '', has ? K.num : fill, { b: true, unused: un }));
+        }
+        trs += '<a:tr h="' + K.rowH + '">' + cells.join('') + '</a:tr>'; rowsAll++;
       }
-      trs += '<a:tr h="' + K.rowH + '">' + cells.join('') + '</a:tr>';
     }
     // under the last object (the selected boxes go: they become the table)
     for (const t of sel) t.el.parentNode.removeChild(t.el);
     const rest = items.filter(t => !sel.includes(t) && !/^UULA (Footer|Watermark)|^CustomPageNumber_/.test(t.n.getAttribute('name') || '') && t.g.y < pkg.slideH - SG.grid.footer);
     const bottom = rest.length ? Math.max(...rest.map(t => t.g.y + t.g.h)) : null;
     const y = bottom == null ? (sel.length ? sel[0].g.y : UR.Y0) : UR.snapUp(bottom) + (unit ? K.gapUnit : K.gapLesson) * ROW;
-    const H = (rows + (unit ? 2 : 1)) * K.rowH, id = U.maxId(doc) + 1;
+    const H = rowsAll * K.rowH, id = U.maxId(doc) + 1;
     const gf = '<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="' + id + '" name="UULA KSA Answers #ursel"/><p:cNvGraphicFramePr><a:graphicFrameLocks noGrp="1"/></p:cNvGraphicFramePr><p:nvPr/></p:nvGraphicFramePr>'
       + '<p:xfrm><a:off x="' + Math.round(M) + '" y="' + Math.round(y) + '"/><a:ext cx="' + (colW * 2 * K.cols) + '" cy="' + H + '"/></p:xfrm>'
       + '<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/table"><a:tbl><a:tblPr firstRow="1" bandRow="1"/><a:tblGrid>'
@@ -4924,7 +5010,8 @@ function spec(id, W) {
       const w = 134 * PT;
       return { gap: 1, rows: [{ side: true, cells: [0, 1, 2].map(k => txt(P.dot(['النقطة الأولى', 'النقطة الثانية', 'النقطة الثالثة'][k]), { x: R - (k + 1) * w, w })) }] };
     }
-    case 'pill': return { gap: 1, rows: [{ side: true, cells: [{ t: 'pill', term: 'المصطلح' }, txt(P.body('اكتب التعريف هنا بجانب الكبسولة.'), { pillText: true })] }] };
+    // a selected «term: definition» box is rebuilt in its place (OPT.pill = { term, def }, Design test 2026-12-22)
+    case 'pill': return { gap: 1, rows: [{ side: true, cells: [{ t: 'pill', term: OPT.pill ? OPT.pill.term : 'المصطلح' }, txt(P.body(OPT.pill ? OPT.pill.def : 'اكتب التعريف هنا بجانب الكبسولة.'), { pillText: true })] }] };
     case 'qhead': return { gap: 3, rows: [{ cells: [txt(P.qhead('أجب عن الأسئلة التالية:'))] }] };
     case 'question': return { gap: 3, rows: [{ cells: [txt(P.q('اكتب نص السؤال هنا؟'))] }] };
     case 'qa': return { gap: 3, rows: [{ cells: [txt(P.q('اكتب نص السؤال هنا؟'))] }, { gap: 0, cells: [txt(P.a('اكتب الإجابة هنا.'))] }] };
@@ -5229,6 +5316,7 @@ function freeTop(pkg, gapRows, fixed) {
 // settings from the pane: the direction of multiple-choice options ('auto' | 'rtl' | 'ltr')
 const OPT = { mcqDir: 'rtl', dirNow: 'rtl', sample: null, sampleGap: 1 };
 function setOpt(o) { Object.assign(OPT, o); }
+const getOpt = () => OPT;
 // «auto»: the question above (the lowest text on the slide) decides: Arabic → right-to-left, otherwise left-to-right
 function dirFor(pkg) {
   if (OPT.mcqDir === 'rtl' || OPT.mcqDir === 'ltr') return OPT.mcqDir;
@@ -5366,7 +5454,7 @@ function suspNote(pkg) {
 }
 
 const GROUP_EN = { 'عناوين': 'Headings', 'نصوص': 'Text', 'أسئلة': 'Questions', 'إطارات': 'Frames', 'جداول': 'Tables', 'نهاية الدرس': 'Lesson end' };
-return { LIST, GROUP_EN, spec, build, place, freeTop, apply, setOpt, divider, suspNote };
+return { LIST, GROUP_EN, spec, build, place, freeTop, apply, setOpt, getOpt, divider, suspNote };
 })();
 if (typeof module !== 'undefined') module.exports = URT;
 </script>
@@ -5617,10 +5705,13 @@ function insert(pkg, kind, o) {
   // o.box (Zaher 2026-12-21: «أحدد الصورة وأدرج الجدول»): beside a selected picture or grouped shape: the table is
   // drawn for the room's width, then moved there, its top on the picture's top (SG 4.4 p.73, p.76)
   if (o.box) {
-    const b = o.box, d0 = UR.parseXml(pkg.files.slide), base = U.maxId(d0) + 700;
+    const b = o.box, d0 = UR.parseXml(pkg.files.slide);
     // the selected pictures out while the table is made (nothing pushes them), back in after it
     const picEls = U.topItems(d0).filter(el => / #ursel$/.test((U.cnvOf(U.core(el)) || { getAttribute: () => '' }).getAttribute('name') || ''));
     picEls.forEach(el => el.parentNode.removeChild(el));
+    // what the slide had before: everything else is new and moves into the room (by id: the selected picture may have had
+    // the highest id, so the new ids could start lower; the red line stayed at the margin, Design test 2026-12-22)
+    const before = new Set(U.topItems(d0).map(el => (U.cnvOf(U.core(el)) || { getAttribute: () => '' }).getAttribute('id')));
     const sub = Object.assign({}, pkg, { files: Object.assign({}, pkg.files, { slide: UR.serialize(d0) }), slideW: b.w + 2 * UR.M, boxTop: b.top });
     const r = insert(sub, kind, Object.assign({}, o, { box: null }));
     const doc2 = UR.parseXml(r.xml), dx = Math.round(b.x - UR.M);
@@ -5631,7 +5722,7 @@ function insert(pkg, kind, o) {
       tree2.appendChild(c);
     }
     for (const el of U.topItems(doc2)) {
-      const n = U.cnvOf(U.core(el)); if (!n || +n.getAttribute('id') < base) continue;
+      const n = U.cnvOf(U.core(el)); if (!n || before.has(n.getAttribute('id')) || / #ursel$/.test(n.getAttribute('name') || '') || picEls.some(p => (U.cnvOf(U.core(p)) || { getAttribute: () => '' }).getAttribute('id') === n.getAttribute('id'))) continue;
       for (const xf of [U.xfrmOf(U.core(el))].filter(Boolean)) { const off = U.kid(xf, 'off', 'a'); if (off) off.setAttribute('x', String(+off.getAttribute('x') + dx)); }
     }
     return Object.assign(r, { xml: UR.serialize(doc2) });
@@ -5998,14 +6089,18 @@ function convert(pkg, kind, o) {
     const starts = [0];
     for (let i = 1; i < units.length; i++) {
       const u = units[i], pv = units[i - 1];
-      if (LET_RE.test(paraTxt(u.p)) || !qn(u)) continue;
+      if (LET_RE.test(paraTxt(u.p))) continue;
+      // an unnumbered question (a sentence ending with «؟») after the choices of the one before starts its own table
+      // (Design test 2026-12-22: two questions in two boxes became one table)
+      if (!qn(u)) { if (/[?؟]\s*$/.test(paraTxt(u.p).trim()) && i - starts[starts.length - 1] >= 2) starts.push(i); continue; }
       if (pv.t === u.t && !LET_RE.test(paraTxt(pv.p))) continue;     // a line of the same question box
       const q0 = qn(units[starts[starts.length - 1]]);
       if (q0 && qn(u) !== q0 + 1) continue;
       starts.push(i);
     }
     const groups = starts.map((s0, k) => units.slice(s0, k + 1 < starts.length ? starts[k + 1] : units.length));
-    const isPend = g => g.length === 1 && PEND_RE.test(paraTxt(g[0].p).replace(NUM_RE, ''));
+    // a question that is only «معلق», or a question whose text ends with «(معلق)» (Design test 2026-12-22): one row
+    const isPend = g => g.length === 1 && (PEND_RE.test(paraTxt(g[0].p).replace(NUM_RE, '')) || /[(（]\s*معل[ّ]?ق\s*[)）]\s*$/.test(paraTxt(g[0].p).trim()));
     const pend = (g, y, n) => { const u = g[0]; const m = cutLead(u.p, NUM_RE); const num = u.n || (m ? digits(m[1] || m[2]) : 0) || n + 1;
       return { tbl: pendTable(W, y, reP(u.p, numPPr(num, true))), taken: [] }; };
     if (groups.length === 1 && isPend(groups[0])) {
@@ -7354,7 +7449,7 @@ if (typeof module !== 'undefined') module.exports = UW;
 <script>(() => {
 'use strict';
 const $ = id => document.getElementById(id);
-const VER = '1.1';
+const VER = '2.0', BUILD = '2026-12-22 04:37';   // BUILD: filled by build.py (date and time of the build, Kuwait)
 const PT = UR.PT;
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
 const load = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
@@ -7975,8 +8070,9 @@ async function insertTemplate(tid, beside) {
     if (tid === 'cancelled' && await wrapSelected(id, tid)) { tsay(L('وُضع «معلّق» فوق العناصر المحددة.', '«Cancelled» was put over the selected objects.')); return; }
     if (tid === 'grid') { const n = await gridSelected(id); if (n) { tsay(n > 1 ? L('وُضعت الشبكة البيانية مكان ' + n + ' صور، كلٌّ بمقاسها.', 'The graph grid replaced ' + n + ' pictures, each at its size.') : L('وُضعت الشبكة البيانية مكان الصورة وبمقاسها.', 'The graph grid replaced the picture, at its size.')); return; } }
     if (UR.WRAP[tid] && await wrapSelected(id, tid)) { tsay(L('وُضعت الحاوية حول العناصر المحددة.', 'The container was put around the selected objects.')); return; }
-    const pkg = await UR.openPackage(await exportSlide(id));
-    URT.setOpt({ ltr: subjLtr(), fr: subject === 'french', box: room });   // p.151–152: the QR and «Practice & Succeed» mirrored in English
+    const kp = URT.getOpt && URT.getOpt().keepPkg;
+    const pkg = kp || await UR.openPackage(await exportSlide(id));
+    if (!kp) URT.setOpt({ ltr: subjLtr(), fr: subject === 'french', box: room }); else URT.setOpt({ ltr: subjLtr(), fr: subject === 'french' });   // p.151–152: the QR and «Practice & Succeed» mirrored in English
     if (room) pkg.files.slide = pkg.files.slide.replace(/ #ursel"/g, '"');   // the pictures stay as they are
     let r;
     try { r = URT.apply(pkg, tid); } finally { URT.setOpt({ box: null }); }
@@ -8023,13 +8119,29 @@ async function insertTemplate(tid, beside) {
           if (dy > 0.3) { rest.forEach(x => { x.top = x.top + dy; }); r.pushed = true; r.pushOver = Math.max(...onPage.map(x => x.top + x.height)) > H - 54 + 1; await ctx.sync(); }
         }
       }
+      // added under the last object: PowerPoint's real heights (a text box grown with its text) can reach lower than the
+      // slide's XML says, so the new objects go down until one guide row is free above them (Design test 2026-12-22:
+      // «تدرب وتفوق» lay 0.4 cm over the last text box)
+      else if (!room && !URT.getOpt().pill) {
+        const mine = new Set(Object.keys(map).filter(i => +i >= r.first && +i < r.first + r.count).map(i => map[i].id));
+        const sh = ctx.presentation.slides.getItem(newId).shapes;
+        sh.load('items/id,items/name,items/left,items/top,items/width,items/height'); await ctx.sync();
+        const W = pkg.slideW / PT, H = pkg.slideH / PT;
+        const own = sh.items.filter(x => mine.has(x.id)), rest = sh.items.filter(x => !mine.has(x.id) && !/^UULA (Footer|Watermark)|^CustomPageNumber_/.test((x.name || '').replace(/ #ur\d+$/, '')) && !(x.width > W * 0.85 && x.height > H * 0.6) && x.top < H - 54);
+        if (own.length && rest.length) {
+          const t0 = Math.min(...own.map(x => x.top)), above = rest.filter(x => x.top < t0 - 2);
+          const low = above.length ? Math.max(...above.map(x => x.top + x.height)) : -1, want = low + UR.G / PT;
+          if (low > 0 && want - t0 > 1) { own.forEach(x => { x.top = x.top + (want - t0); }); pl.bottom += (want - t0) * PT; await ctx.sync(); }
+        }
+      }
       r.fitsReal = pl.bottom <= pkg.slideH - UR.FOOT;
       ctx.presentation.setSelectedSlides([newId]); await ctx.sync();
       try { ctx.presentation.slides.getItem(newId).setSelectedShapes([]); await ctx.sync(); } catch (e) {}
     });
     await unmark(newId);
     const nm = tplName(tid); if (room) { tsay(L('أُضيف «' + nm[0] + '» بجانب الصورة، يملأ المكان حتى الصورة.', '«' + nm[1] + '» was added beside the picture, filling the room up to it.')); return; }
-    tsay(r.fitsReal === false ? L('تمت إضافة «' + nm[0] + '»، لكنه تجاوز أسفل الصفحة.', '«' + nm[1] + '» was added, but it goes past the bottom of the page.') : r.pushed ? (r.pushOver ? L('تمت إضافة «' + nm[0] + '» أعلى الصفحة ونزل المحتوى تحته، لكن المحتوى تجاوز أسفل الصفحة.', '«' + nm[1] + '» was added at the top and the content moved down, but it now goes past the bottom of the page.') : L('تمت إضافة «' + nm[0] + '» أعلى الصفحة، ونزل المحتوى تحته.', '«' + nm[1] + '» was added at the top; the content moved down under it.')) : L('تمت إضافة «' + nm[0] + '» في الأسفل.', '«' + nm[1] + '» was added at the bottom.'));
+    if (URT.getOpt().pill) tsay(L('حُوِّل المربع إلى «' + nm[0] + '» في مكانه.', 'The box became a «' + nm[1] + '» in its place.')); else
+    tsay(r.fitsReal === false ? L('تمت إضافة «' + nm[0] + '»، لكنه تجاوز أسفل الصفحة.', '«' + nm[1] + '» was added, but it goes past the bottom of the page.') : r.pushed ? (r.pushOver ? L('تمت إضافة «' + nm[0] + '» أعلى الصفحة ونزل المحتوى تحته، لكن المحتوى تجاوز أسفل الصفحة.', '«' + nm[1] + '» was added at the top and the content moved down, but it now goes past the bottom of the page.') : L('تمت إضافة «' + nm[0] + '» أعلى الصفحة، ونزل المحتوى تحته.', '«' + nm[1] + '» was added at the top; the content moved down under it.')) : URT.spec(tid, 6858000).fixed ? L('تمت إضافة «' + nm[0] + '» أعلى الصفحة.', '«' + nm[1] + '» was added at the top.') : L('تمت إضافة «' + nm[0] + '» في الأسفل.', '«' + nm[1] + '» was added at the bottom.'));
   } catch (e) { tsay(L('تعذّرت الإضافة: ', 'Could not insert: ') + errText(e)); }
   finally { busy = false; lock(); }
 }
@@ -8785,7 +8897,11 @@ async function mergedPress(id) {
   if (id === 'tfTable' || id === 'mcqTable') return objPress(id === 'tfTable' ? 'tf' : 'mcq');
   if (id === 'match') return objPress('match');
   if (selNow && it.tpl && TABLE_TPLS.includes(it.tpl) && (await insertTemplate(it.tpl, true)) !== false) return;
-  if (id === 'solTable' && selNow) return pinRole('table', false, 'solTable');      // an old answer table selected → the new answer-table design
+  if (id === 'solTable' && selNow) {      // an old answer table selected → the new answer-table design
+    // Design test 2026-12-22: a text box selected said «converted», changed nothing and kept its #ursel mark
+    if (!(await selTypes()).includes('Table')) return say(L('حدّد جدول الحل القديم أولًا، أو أزل التحديد لإدراج جدول جديد !', 'First select the old answer table, or clear the selection to insert a new one !'), 'err');
+    return pinRole('table', false, 'solTable');
+  }
   if (id === 'suspNote') return suspNotePress();
   if (id === 'cols2' && selNow > 1) return dividerPress();
   if ((id === 'mcq' || id === 'mcqV') && (await selCount()) > 1) return arrangeSelected(id === 'mcq' ? 'row' : 'column');
@@ -8799,6 +8915,11 @@ async function mergedPress(id) {
     return;
   }
   if (id === 'cancelled') return insertTemplate('cancelled');   // over the selection, or on its own (SG 4.4)
+  // insert or convert (Design test 2026-12-22: these three only inserted, with a box selected): «مسألة» = a question
+  // (the Q bullet, p.33), «عنوان مثال» = the red bold heading of the questions, «كبسولة تعريف» = «term: definition»
+  if (selNow && id === 'problem') return pinRole('question');
+  if (selNow && id === 'exHead') return pinRole('qhead');
+  if (selNow && id === 'pill') return pillConvert();
   if (it.tpl === 'grid' || it.tpl === 'practice' || it.tpl === 'qrPic' || !it.role) {
     if (it.tpl) return insertTemplate(it.tpl);
   }
@@ -8806,6 +8927,25 @@ async function mergedPress(id) {
   if (selNow && it.role) return pinRole(it.role);
   if (it.tpl) return insertTemplate(it.tpl);
   needSel(it);
+}
+// «كبسولة تعريف» on a selected box «المصطلح: التعريف» (p.31–32): the box becomes the pill and its definition, in its place
+async function pillConvert() {
+  if (busy || !supported) return;
+  const id = await currentId().catch(() => null); if (!id) return;
+  await clearSel(id);
+  await run(async ctx => {
+    const ss = ctx.presentation.getSelectedShapes(); ss.load('items/name'); await ctx.sync();
+    ss.items.forEach(x => { x.name = (x.name || '').replace(/ #ursel$/, '') + ' #ursel'; }); await ctx.sync();
+  }).catch(() => {});
+  const pkg = await UR.openPackage(await exportSlide(id));
+  const t = UR.takeText(pkg);
+  const m = t && t.text.replace(/\n/g, ' ').match(/^\s*([^:：]{1,60})\s*[:：]\s*([\s\S]+)$/);
+  if (!m) { await clearSel(id); say(L('اكتب في المربع: المصطلح ثم «:» ثم التعريف !', 'Type in the box: the term, then «:», then the definition!')); return; }
+  pkg.files.slide = t.xml;
+  await clearSel(id);   // the marks go before the undo snapshot is taken
+  const W = pkg.slideW - 2 * UR.M;
+  URT.setOpt({ pill: { term: m[1].trim(), def: m[2].trim() }, box: { x: UR.M, w: W, top: t.g.y }, keepPkg: pkg });
+  try { await insertTemplate('pill'); } finally { URT.setOpt({ pill: null, box: null, keepPkg: null }); }
 }
 // a button that needs a selection, pressed with nothing selected: the line above the list says so, clearly, for a moment
 let needTimer = 0;
@@ -8904,8 +9044,17 @@ async function stepOp(dir) {
   const from = dir < 0 ? opStack : opRedo, to = dir < 0 ? opRedo : opStack;
   if (busy || !supported || !from.length) return;
   busy = true; lock();
+  res.innerHTML = '';   // the result lines of the operation being undone/redone (Design test 2026-12-22: «✓ تم تحويل…» stayed)
   try {
-    const was = await swapCopies(from.pop());
+    const e = from.pop();
+    if (e && e.added) {
+      // the slides of a Word file: undo deletes them (the empty slide they replaced comes back); there is no redo
+      if (e.restore) { const back = await insertAfter(e.restore, e.added[0]).catch(() => null); if (back) await run(async ctx => { ctx.presentation.setSelectedSlides([back]); await ctx.sync(); }).catch(() => {}); }
+      for (const id of e.added) await deleteSlide(id).catch(() => {});
+      say(L('حُذفت شرائح ملف الوورد التي أُدرجت.', 'The slides of the Word file were removed.'));
+      return;
+    }
+    const was = await swapCopies(e);
     if (was.length) { to.push(was); if (to.length > 10) to.shift(); }
     say(dir < 0 ? L('رجعت الشريحة كما كانت قبل آخر عملية.', 'The slide is back as it was before the last operation.')
       : L('أُعيدت آخر عملية.', 'The last operation was done again.'));
@@ -9352,7 +9501,7 @@ async function pinRole(role, keepColour, label) {
         // every text stays in its place (and so in its order); only the unit / lesson titles go to their fixed places,
         // and a frame drawn around a text pushes what is under it down to make room
         const fixedPlace = t.role === 'chapter' || t.role === 'lesson';
-        const mv = UR.reflow(rects, group, { textKey: tk, keepX: !!t.box || fixedPlace, keepY: !fixedPlace, push: !!t.box });
+        const mv = UR.reflow(rects, group, { textKey: tk, keepX: !!t.box || fixedPlace, keepY: !fixedPlace, noUp: fixedPlace, push: !!t.box });
         for (const [k, m] of Object.entries(mv)) {
           const R = rects[+k], s = sh.items[+k];
           if (m.y != null) { R.y = m.y; s.top = m.y / PT; }
@@ -9365,6 +9514,7 @@ async function pinRole(role, keepColour, label) {
       try { const ids = r.targets.map(t => map[t.idx]).filter(Boolean).map(s => s.id); ctx.presentation.slides.getItem(newId).setSelectedShapes(ids); await ctx.sync(); } catch (e) {}
     });
     await unmark(newId);
+    await clearSel(newId).catch(() => {});   // Design test 2026-12-22: a « #ursel» mark was left in a box's name
     rsay(role === 'given' ? L('عُلِّم كشكل من السؤال: يبقى ظاهرًا عند إخفاء الحلول.', 'Marked as part of the question: it stays when solutions are hidden.')
       : role === 'correct' ? L('عُلِّم كخيار صحيح (أزرق عريض): يتحول للأسود عند إخفاء الحلول.', 'Marked as the correct choice (bold blue): it turns black when solutions are hidden.')
       : role === 'choice' ? L('حُوِّل إلى خيارات.', 'Turned into options.')
@@ -9511,6 +9661,19 @@ function pickSymbol(btn, items) {
 }
 // a subject button: the selected text (a part of a box, when only a part is selected) or the selected objects
 // take the subject's style in their place; nothing moves
+// the types of the selected shapes ('Table', 'TextBox', 'Image', 'Group' …)
+async function selTypes() {
+  return run(async ctx => { const ss = ctx.presentation.getSelectedShapes(); ss.load('items/type'); await ctx.sync(); return ss.items.map(x => x.type); }).catch(() => []);
+}
+// how many objects of the current slide are content (the footer, watermark and page number are not)
+async function slideItems() {
+  return run(async ctx => {
+    const sl = ctx.presentation.getSelectedSlides(); sl.load('items'); await ctx.sync();
+    if (!sl.items.length) return 0;
+    const sh = sl.items[0].shapes; sh.load('items/name,items/top,items/left,items/width'); await ctx.sync();
+    return sh.items.filter(x => !/^UULA (Footer|Watermark)|^CustomPageNumber_/.test((x.name || '').replace(/ #ur\d+$/, '')) && x.top < 779.5 - 54 && x.left + x.width > 0 && x.left < 540).length;
+  }).catch(() => 0);
+}
 async function subjPress(id, btn, force) {
   let it = USUB.item(id);
   if (!it || busy || !supported) return;
@@ -9528,7 +9691,14 @@ async function subjPress(id, btn, force) {
   if (ts && ts.noShape) { say(L('حدّد مربع النص نفسه ثم ضع المؤشر فيه: PowerPoint لم يعطِ الأداة مكان المؤشر !', 'Select the text box, then put the cursor in it: PowerPoint did not give the cursor position!')); toast(L('PowerPoint لم يعطِ الأداة مكان المؤشر', 'PowerPoint did not give the cursor position')); return; }
   // p.99: «ملاحظة عربية»: the list of the headings, then a note box with the chosen one
   // a page template of the subject (p.145 «نموذج رسالة»): insert only
-  if (it.tpl) { if (selNow && TABLE_TPLS.includes(it.tpl) && (await insertTemplate(it.tpl, true)) !== false) return; return insertTemplate(it.tpl); }
+  if (it.tpl) {
+    if (selNow && TABLE_TPLS.includes(it.tpl) && (await insertTemplate(it.tpl, true)) !== false) return;
+    // a table selected + «جدول المتغيرات»: the table takes the design in its place (Design test 2026-12-22: a new one was added)
+    if (selNow && it.tpl === 'varsTable' && (await selTypes()).every(t => t === 'Table')) return pinRole('table');
+    // p.145 «نموذج رسالة» is a whole page at the guide's places: only on an empty slide (it covered the content)
+    if (it.tpl === 'letter' && (await slideItems()) > 0) { say(L('«نموذج رسالة» صفحة كاملة: أدرجه في شريحة فارغة !', '«Letter» is a whole page: insert it on an empty slide!')); return; }
+    return insertTemplate(it.tpl);
+  }
   if (it.noteHeads) {
     const h = await pickSymbol(btn, it.noteHeads.map(t => ({ ar: t.replace(/:$/, ''), en: t.replace(/:$/, ''), head: t })));
     if (!h) return;
@@ -10322,6 +10492,8 @@ async function runDocx(already) {
       } else { made.push(newId); prev = newId; }
     }
     prog(null);
+    // ↶ takes the inserted slides away again (and brings back the empty slide they replaced): Design test 2026-12-22
+    if (made.length) { opStack.push({ added: made.slice(), restore: st.empty ? st.b64 : null }); if (opStack.length > 10) opStack.shift(); opRedo.length = 0; opPaint(); }
     if ($('numChk').checked) { try { await renumber(); } catch (e) {} }
     await run(async ctx => { ctx.presentation.setSelectedSlides([made[0]]); await ctx.sync(); }).catch(() => {});
     const all = await allIds(), num = i => all.indexOf(i) + 1;
@@ -10654,7 +10826,7 @@ $('aboutBtn').addEventListener('click', () => {
   modal(L('حول الأداة', 'About'), (lang === 'en'
     ? '<p>Restyles A4 slides into the UULA study-guide style with one click, and inserts the ready study-guide objects.</p><ul><li>UULA Sans font, 11pt text on the page grid</li><li>Headings, questions and answers in UULA colors</li><li>Full-width containers, tables and pictures in one style</li><li>Hide / show the solutions</li><li>In Word: tag the parts (question, solution, definition…), then insert the Word file into PowerPoint</li></ul><p>No content is deleted; only old decoration is removed.</p>'
     : '<p>تحوّل شرائح A4 إلى ستايل مذكرات علا بضغطة زر، وتضيف قوالب المذكرة الجاهزة.</p><ul><li>خط UULA Sans، والنص 11 على شبكة الصفحة</li><li>العناوين والأسئلة والإجابات بألوان علا</li><li>إطارات بعرض الصفحة، وجداول وصور بالشكل الموحّد</li><li>إخفاء الحلول وإظهارها</li><li>في الوورد: تمييز الأجزاء (سؤال، حل، تعريف…) ثم إدراج ملف الوورد في الباوربوينت</li></ul><p>لا يُحذف أي محتوى؛ تُحذف الزخارف القديمة فقط.</p>')
-    + '<p class="foot" dir="ltr">Developed by <b>Zaher Alkablawi</b> · Version ' + VER + '<br>© 2026 UULA. All rights reserved.</p>');
+    + '<p class="foot" dir="ltr">Developed by <b>Zaher Alkablawi</b> · Version ' + VER + ' (' + BUILD + ')<br>© 2026 UULA. All rights reserved.</p>');
 });
 
 
@@ -10679,7 +10851,7 @@ $('aboutBtn').addEventListener('click', () => {
 })();
 
 // ---------- start ----------
-$('appVer').textContent = VER;
+$('appVer').textContent = VER + ' · ' + BUILD;
 applyLang();
 const ready = (window.Office && Office.onReady) ? Office.onReady() : Promise.resolve({});
 ready.then(info => {

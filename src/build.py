@@ -10,6 +10,10 @@ t = (SRC / 'app.template.html').read_text(encoding='utf8')
 for key, f in [('JSZIP', 'jszip.min.js'), ('ASSETS', 'assets.js'), ('SG44', 'sg44.js'), ('TOC', 'toc.js'), ('EXAMQR', 'examqr.js'), ('ENGINE', 'engine.js'), ('SUBJECTS', 'subjects.js'), ('TEMPLATES', 'templates.js'), ('OBJECTIVE', 'objective.js'), ('QUIET', 'quiet.js'), ('WORD', 'word.js'), ('APP', 'app.js')]:
     code = (SRC / f).read_text(encoding='utf8').replace('</script', '<\\/script')
     t = t.replace('/*' + key + '*/', code)
+# visible version (Design test 2026-12-22: every build showed «1.1»): VER in app.js + the build time, Kuwait
+import datetime
+stamp = (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=3)).strftime('%Y-%m-%d %H:%M')
+t = t.replace('__BUILD__', stamp)
 OUT.parent.mkdir(exist_ok=True)
 OUT.write_text(t, encoding='utf8')
 print('build/app.html', len(t))

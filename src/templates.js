@@ -88,7 +88,8 @@ function spec(id, W) {
       const w = 134 * PT;
       return { gap: 1, rows: [{ side: true, cells: [0, 1, 2].map(k => txt(P.dot(['النقطة الأولى', 'النقطة الثانية', 'النقطة الثالثة'][k]), { x: R - (k + 1) * w, w })) }] };
     }
-    case 'pill': return { gap: 1, rows: [{ side: true, cells: [{ t: 'pill', term: 'المصطلح' }, txt(P.body('اكتب التعريف هنا بجانب الكبسولة.'), { pillText: true })] }] };
+    // a selected «term: definition» box is rebuilt in its place (OPT.pill = { term, def }, Design test 2026-12-22)
+    case 'pill': return { gap: 1, rows: [{ side: true, cells: [{ t: 'pill', term: OPT.pill ? OPT.pill.term : 'المصطلح' }, txt(P.body(OPT.pill ? OPT.pill.def : 'اكتب التعريف هنا بجانب الكبسولة.'), { pillText: true })] }] };
     case 'qhead': return { gap: 3, rows: [{ cells: [txt(P.qhead('أجب عن الأسئلة التالية:'))] }] };
     case 'question': return { gap: 3, rows: [{ cells: [txt(P.q('اكتب نص السؤال هنا؟'))] }] };
     case 'qa': return { gap: 3, rows: [{ cells: [txt(P.q('اكتب نص السؤال هنا؟'))] }, { gap: 0, cells: [txt(P.a('اكتب الإجابة هنا.'))] }] };
@@ -393,6 +394,7 @@ function freeTop(pkg, gapRows, fixed) {
 // settings from the pane: the direction of multiple-choice options ('auto' | 'rtl' | 'ltr')
 const OPT = { mcqDir: 'rtl', dirNow: 'rtl', sample: null, sampleGap: 1 };
 function setOpt(o) { Object.assign(OPT, o); }
+const getOpt = () => OPT;
 // «auto»: the question above (the lowest text on the slide) decides: Arabic → right-to-left, otherwise left-to-right
 function dirFor(pkg) {
   if (OPT.mcqDir === 'rtl' || OPT.mcqDir === 'ltr') return OPT.mcqDir;
@@ -530,6 +532,6 @@ function suspNote(pkg) {
 }
 
 const GROUP_EN = { 'عناوين': 'Headings', 'نصوص': 'Text', 'أسئلة': 'Questions', 'إطارات': 'Frames', 'جداول': 'Tables', 'نهاية الدرس': 'Lesson end' };
-return { LIST, GROUP_EN, spec, build, place, freeTop, apply, setOpt, divider, suspNote };
+return { LIST, GROUP_EN, spec, build, place, freeTop, apply, setOpt, getOpt, divider, suspNote };
 })();
 if (typeof module !== 'undefined') module.exports = URT;

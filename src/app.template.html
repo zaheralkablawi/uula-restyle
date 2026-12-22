@@ -143,6 +143,12 @@ body.nosel .tbtn.kConv:hover{opacity:.7}
 .seg{border-radius:6px}.seg button{height:24px;font-size:12px}
 .sprow{grid-template-columns:auto auto auto;justify-content:start}
 .sprow2{grid-template-columns:auto auto;justify-content:start}.sprow2 .seg3{width:186px}
+.sprow{min-width:0}.sprow .splab{min-width:0;overflow:hidden;text-overflow:ellipsis}.sprow .sec.ico{flex:0 1 auto;min-width:22px}#hAlign{width:auto!important;flex:0 1 96px;min-width:66px}
+/* narrow panes (Design test 2026-12-22: at 340px in English the top rows scrolled sideways): the rows shrink, never wrap */
+#goBtn{min-width:0!important;flex:0 1 auto;padding:0 10px!important}
+.tgroup:has(>#solBox)>.gt{grid-column:1/-1}.tgroup>#solBox{grid-column:1/-1}.sprow2 .seg3{width:auto!important;min-width:0}.sprow2>*,#solBox *{min-width:0}#solLines button{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#solLines{grid-template-columns:repeat(3,minmax(0,1fr))!important}#solLines button{padding:0 3px}
+.panel>*,#roles>*{min-width:0}.tgroup .gt,.sublab{min-width:0;overflow:hidden;text-overflow:ellipsis}.tgroup .subrows{grid-template-columns:fit-content(34%) minmax(0,1fr)}.tgroup{grid-template-columns:fit-content(28%) minmax(0,1fr)}.sprow2{grid-template-columns:fit-content(30%) minmax(0,1fr)!important}.sprow2 .splab{overflow:hidden;text-overflow:ellipsis}
 </style></head><body>
 <div class="wrap">
   <header dir="rtl">
@@ -200,7 +206,7 @@ body.nosel .tbtn.kConv:hover{opacity:.7}
   <section class="panel" data-pane="ins" hidden>
     <div id="solBox" style="display:grid;gap:6px">
     <button type="button" class="sec" id="solBtn"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8 12.1 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/><path id="solSlash" d="M2.5 13.5l11-11"/></svg><span id="solLbl">إخفاء الحلول</span></button>
-    <div class="sprow2"><span class="splab" data-en="Solution space">مكان الحل</span><div class="seg" id="solLines" style="width:246px;min-width:0;flex-shrink:1;grid-template-columns:repeat(3,minmax(0,1fr))">
+    <div class="sprow2"><span class="splab" data-en="Solution space">مكان الحل</span><div class="seg" id="solLines" style="width:auto;max-width:246px;min-width:0;flex-shrink:1;grid-template-columns:repeat(3,minmax(0,1fr))">
       <button type="button" data-v="0" aria-pressed="true" data-en="No lines">بدون سطور</button>
       <button type="button" data-v="1" aria-pressed="false" data-en="Lines">سطور للكتابة</button>
       <button type="button" data-v="2" aria-pressed="false" data-en="Full lines">سطور كاملة</button>
@@ -248,7 +254,7 @@ body.nosel .tbtn.kConv:hover{opacity:.7}
   <div class="status" id="status" role="status"></div>
   <div class="res" id="res"></div>
   <div class="modal" id="modal" hidden><div class="mbox" role="dialog" aria-modal="true"><h3 id="modalT"></h3><div id="modalB"></div><button type="button" class="mini" id="modalX" style="margin-top:10px" data-en="Close">إغلاق</button></div></div>
-  <footer class="credit" dir="ltr">By Zaher Alkablawi <span id="appVer">1.1</span></footer>
+  <footer class="credit" dir="ltr">By Zaher Alkablawi <span id="appVer">2.0</span></footer>
 </div>
 <script>/*JSZIP*/</script>
 <script>/*ASSETS*/</script>

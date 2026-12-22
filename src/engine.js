@@ -979,7 +979,13 @@ function tableFit(pkg, o) {
       if (off) { b.g.x = Math.round(cl + (newCw[b.cell.c] - b.g.w) / 2); b.g.y = Math.round(yy + (hs[b.cell.r] - b.g.h) / 2); off.setAttribute('x', String(b.g.x)); off.setAttribute('y', String(b.g.y)); }
       b.moved = true;
     }
-    const H = hs.reduce((a, b) => a + b, 0), bottom0 = t.g.y + t.g.h, d = Math.round(t.g.y + H - bottom0);
+    // what is under the table follows its real bottom: PowerPoint grows a row whose text does not fit, so a row set
+    // lower than its text is still as tall as the text (Design test 2026-12-22: 0.71 on a 5-line cell pulled the text
+    // under it up, over the table)
+    const need = tableRowsH(rows, newCw), Hreal = hs.reduce((a, h, k) => a + Math.max(h, need[k] || 0), 0);
+    // and when a row is lower than its text the measure is only an estimate: then nothing under the table goes up
+    const grows = hs.some((h, k) => (need[k] || 0) > h);
+    const H = hs.reduce((a, b) => a + b, 0), bottom0 = t.g.y + t.g.h, d0 = Math.round(t.g.y + Hreal - bottom0), d = grows ? Math.max(0, d0) : d0;
     setGeom(t.el, { x, w, h: H });
     if (d) for (const b of items) {
       if (b === t || b.moved || fixed(b) || b.g.y < bottom0 - 2 * PT) continue;
@@ -1230,6 +1236,17 @@ function besideRoom(g, pics, W) {
 // (Zaher 2026-12-21: «تجميع أشكال هندسية… يتم التعامل مع الشكل المجمع كأنه صورة»); null when the selection is
 // something else, { none: true } when no room is left
 const picLike = (el, c) => !desc(el, 'a', 'tbl').length && (c.localName === 'pic' || el.localName === 'grpSp' || c.localName === 'cxnSp' || (c.localName === 'sp' && !textOf(c).trim()));
+// one selected text box (named « #ursel»), taken out of the slide: its text (a line per paragraph) and its place.
+// A button that rebuilds a text into its own layout (the definition pill: «term: definition») uses it.
+function takeText(pkg) {
+  const doc = parseXml(pkg.files.slide);
+  const sel = topItems(doc).filter(el => / #ursel$/.test((cnvOf(core(el)) || { getAttribute: () => '' }).getAttribute('name') || ''));
+  if (sel.length !== 1 || core(sel[0]).localName !== 'sp' || !kid(core(sel[0]), 'txBody', 'p')) return null;
+  const el = sel[0], g = geomOf(el, pkg);
+  const text = desc(core(el), 'a', 'p').map(p => desc(p, 'a', 't').map(t => t.textContent).join('')).join('\n').trim();
+  el.parentNode.removeChild(el);
+  return { xml: serialize(doc), text, g };
+}
 function picRoom(pkg) {
   const doc = parseXml(pkg.files.slide), W = pkg.slideW;
   const sel = topItems(doc).map(el => ({ el, c: core(el), n: cnvOf(core(el)), g: geomOf(el, pkg) })).filter(t => t.n && t.g && / #ursel$/.test(t.n.getAttribute('name') || ''));
@@ -1991,7 +2008,9 @@ function reflow(rects, group, opts) {
     const first = Math.min(...below.map(r => r.y));
     let d2 = snapUp(gb + dy) + ROW - first;
     // keepY: what is under it moves only down, and only to make room (a frame drawn around the text)
-    if (opts.keepY && d2 < 0) d2 = 0;
+    // noUp: a title that goes to its fixed place never pulls what is under it up (Design test 2026-12-22: an unselected
+    // table under the lesson title went up with it)
+    if ((opts.keepY || opts.noUp) && d2 < 0) d2 = 0;
     if (d2) for (const r of below) out[r.key] = Object.assign(out[r.key] || {}, { y: r.y + d2 });
   }
   return out;
@@ -2497,7 +2516,9 @@ function wrapBox(pkg, type) {
     icon = frag(doc, picX('UULA ' + B.name + ' Icon', rels.image(B.icon), small ? x1 + 6 * PT : besideR ? x1 - 16 * PT : W - 47 * PT, small ? top + 2 * PT : top + ROW - 2 * PT, iconW(B.icon), iconH(B.icon)));
     spTree.appendChild(icon);
   }
-  if (B.line && (y1 - y0) >= SG.box.quote.lineMinLines * 169277 * 0.85) { line = frag(doc, lineX(W - 40 * PT, top + ROW + 17 * PT, Math.max(ROW, (y1 - y0) - 17 * PT), B.line)); spTree.appendChild(line); }
+  // the green line at the frame's right side: beside something on the right, inside the narrowed frame (Design test
+  // 2026-12-22: it stayed at the page's side, far from the frame, and pushed what was beside the frame down)
+  if (B.line && (y1 - y0) >= SG.box.quote.lineMinLines * 169277 * 0.85) { line = frag(doc, lineX(besideR ? x1 + 4 * PT : W - 40 * PT, top + ROW + 17 * PT, Math.max(ROW, (y1 - y0) - 17 * PT), B.line)); spTree.appendChild(line); }
   markNames(doc);
   const order = topItems(doc);
   return { xml: serialize(doc), rels, W, H, small, minH: B.grad ? 68 * PT : 0,
@@ -2939,7 +2960,7 @@ return {
   questionFlags, spaceFlags,
   NS, PT, ROW, M, FOOT, C, STY, BOX, openPackage, buildPackage, parseXml, serialize, restyle, layout, applyLayout, splitParts, splitPoint, markNames, MARK, applyRole, wrapBox, gridOver, flipChoices, arrangeChoices, qrLink, fillCorrect, WRAP, reflow, spacing, align, findSolutions, hideSolutions, showSolutions, hasSolutions, TEXT_ROLES, BOX_ROLES, G, Y0, snapUp, snapX,
   // used by the templates module
-  tableSizes, rowHeights, tableWidth, tableFit, picRoom, picLike, picDims,
+  tableSizes, rowHeights, tableWidth, tableFit, picRoom, picLike, picDims, takeText,
   util: { besideRoom, pX, txX, boxX, gradBoxX, practiceSepX, picX, pillX, pillW, lineX, tableX, otherFormX, otherFormRight, cancelledX, cancelledIcon, cancelledBounds, makeRels, frag, topItems, core, cnvOf, maxId, spTreeOf, kid, kids, desc, xfrmOf, geomOf, setNext: n => { NEXT = n; }, snapUp, yearText, pageNumX, estimateText, iconW, iconH }
 };
 })();

@@ -245,10 +245,13 @@ function insert(pkg, kind, o) {
   // o.box (Zaher 2026-12-21: «أحدد الصورة وأدرج الجدول»): beside a selected picture or grouped shape: the table is
   // drawn for the room's width, then moved there, its top on the picture's top (SG 4.4 p.73, p.76)
   if (o.box) {
-    const b = o.box, d0 = UR.parseXml(pkg.files.slide), base = U.maxId(d0) + 700;
+    const b = o.box, d0 = UR.parseXml(pkg.files.slide);
     // the selected pictures out while the table is made (nothing pushes them), back in after it
     const picEls = U.topItems(d0).filter(el => / #ursel$/.test((U.cnvOf(U.core(el)) || { getAttribute: () => '' }).getAttribute('name') || ''));
     picEls.forEach(el => el.parentNode.removeChild(el));
+    // what the slide had before: everything else is new and moves into the room (by id: the selected picture may have had
+    // the highest id, so the new ids could start lower; the red line stayed at the margin, Design test 2026-12-22)
+    const before = new Set(U.topItems(d0).map(el => (U.cnvOf(U.core(el)) || { getAttribute: () => '' }).getAttribute('id')));
     const sub = Object.assign({}, pkg, { files: Object.assign({}, pkg.files, { slide: UR.serialize(d0) }), slideW: b.w + 2 * UR.M, boxTop: b.top });
     const r = insert(sub, kind, Object.assign({}, o, { box: null }));
     const doc2 = UR.parseXml(r.xml), dx = Math.round(b.x - UR.M);
@@ -259,7 +262,7 @@ function insert(pkg, kind, o) {
       tree2.appendChild(c);
     }
     for (const el of U.topItems(doc2)) {
-      const n = U.cnvOf(U.core(el)); if (!n || +n.getAttribute('id') < base) continue;
+      const n = U.cnvOf(U.core(el)); if (!n || before.has(n.getAttribute('id')) || / #ursel$/.test(n.getAttribute('name') || '') || picEls.some(p => (U.cnvOf(U.core(p)) || { getAttribute: () => '' }).getAttribute('id') === n.getAttribute('id'))) continue;
       for (const xf of [U.xfrmOf(U.core(el))].filter(Boolean)) { const off = U.kid(xf, 'off', 'a'); if (off) off.setAttribute('x', String(+off.getAttribute('x') + dx)); }
     }
     return Object.assign(r, { xml: UR.serialize(doc2) });
@@ -626,14 +629,18 @@ function convert(pkg, kind, o) {
     const starts = [0];
     for (let i = 1; i < units.length; i++) {
       const u = units[i], pv = units[i - 1];
-      if (LET_RE.test(paraTxt(u.p)) || !qn(u)) continue;
+      if (LET_RE.test(paraTxt(u.p))) continue;
+      // an unnumbered question (a sentence ending with «؟») after the choices of the one before starts its own table
+      // (Design test 2026-12-22: two questions in two boxes became one table)
+      if (!qn(u)) { if (/[?؟]\s*$/.test(paraTxt(u.p).trim()) && i - starts[starts.length - 1] >= 2) starts.push(i); continue; }
       if (pv.t === u.t && !LET_RE.test(paraTxt(pv.p))) continue;     // a line of the same question box
       const q0 = qn(units[starts[starts.length - 1]]);
       if (q0 && qn(u) !== q0 + 1) continue;
       starts.push(i);
     }
     const groups = starts.map((s0, k) => units.slice(s0, k + 1 < starts.length ? starts[k + 1] : units.length));
-    const isPend = g => g.length === 1 && PEND_RE.test(paraTxt(g[0].p).replace(NUM_RE, ''));
+    // a question that is only «معلق», or a question whose text ends with «(معلق)» (Design test 2026-12-22): one row
+    const isPend = g => g.length === 1 && (PEND_RE.test(paraTxt(g[0].p).replace(NUM_RE, '')) || /[(（]\s*معل[ّ]?ق\s*[)）]\s*$/.test(paraTxt(g[0].p).trim()));
     const pend = (g, y, n) => { const u = g[0]; const m = cutLead(u.p, NUM_RE); const num = u.n || (m ? digits(m[1] || m[2]) : 0) || n + 1;
       return { tbl: pendTable(W, y, reP(u.p, numPPr(num, true))), taken: [] }; };
     if (groups.length === 1 && isPend(groups[0])) {

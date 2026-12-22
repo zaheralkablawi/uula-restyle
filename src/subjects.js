@@ -403,11 +403,11 @@ const USUB = (() => {
           }
         }
         // the answer blank: are there brackets in the paragraph? (and how deep the run is in them)
-        const brackets = op.blank && /\([\t \u00A0]*\)/.test(runsOf(p).map(r => (kidsA(r, 't')[0] || {}).textContent || '').join(''));
+        const brackets = op.blank && /\([\t \u00A0.\u2026_]*\)/.test(runsOf(p).map(r => (kidsA(r, 't')[0] || {}).textContent || '').join(''));
         let depth = 0;
         for (const r of runsOf(p)) {
           const t = kidsA(r, 't')[0]; if (!t) continue;
-          const text = t.textContent;
+          let text = t.textContent;
           if (op.digits) { const v = op.digits === 'ar' ? toAr(text) : toEn(text); if (v !== text) { t.textContent = v; count++; } continue; }
           if (op.checks && /[\u221A\u2713\u2714\u2717\u2718\u00D7\u2715]/.test(text)) {
             // p.38: √ ✓ ✔ → the guide's ✓ (Wingdings U+F0FC), ✗ ✘ × ✕ → X; both bold blue, never underlined
@@ -422,6 +422,10 @@ const USUB = (() => {
             count++; continue;
           }
           if (op.blank) {
+            // a blank written with dots «.........» or «……» (or underscores): as many spaces, then underlined like any
+            // blank (Design test 2026-12-22: the dots were left as they were)
+            const undotted = text.replace(/[.\u2026_]{3,}|\u2026+/g, m => '\u00A0'.repeat(Math.max(3, [...m].reduce((a, c) => a + (c === '\u2026' ? 3 : 1), 0))));
+            if (undotted !== text) { t.textContent = undotted; text = undotted; }
             // p.37–38: the blank where the answer goes is underlined: between the brackets when the question has
             // them («صح وخطأ»، «اكتب المصطلح»), else the blank itself (tabs or long spaces, «أكمل»)
             const isBlank = x => /^[\t \u00A0]+$/.test(x) && (/\t/.test(x) || x.length >= 3);
@@ -499,6 +503,16 @@ const USUB = (() => {
       if (!rp) { rp = doc.createElementNS(M, 'm:rPr'); r.insertBefore(rp, r.firstChild); }
       [...rp.children].filter(x => x.localName === 'sty' || x.localName === 'scr').forEach(x => rp.removeChild(x));
       const st = doc.createElementNS(M, 'm:sty'); st.setAttributeNS(M, 'm:val', 'p'); rp.appendChild(st); count++;
+      // PowerPoint keeps a typed letter as its italic math character (𝑥 U+1D465) and the run as i="1": both go plain, or
+      // the letter stays slanted whatever the style says (Design test 2026-12-22)
+      for (const ar of [...r.children].filter(x => x.localName === 'rPr' && x.namespaceURI === NS.a)) ar.setAttribute('i', '0');
+      for (const t of [...r.children].filter(x => x.localName === 't')) t.textContent = [...t.textContent].map(ch => {
+        const c = ch.codePointAt(0);
+        if (c === 0x210E) return 'h';
+        if (c >= 0x1D434 && c <= 0x1D44D) return String.fromCharCode(65 + c - 0x1D434);
+        if (c >= 0x1D44E && c <= 0x1D467) return String.fromCharCode(97 + c - 0x1D44E);
+        return ch;
+      }).join('');
     }
     if (op.verse) count += verseBox(pkg, doc, sel);
     if (op.evidenceOf) evidenceFix(pkg, doc, sel);
@@ -727,6 +741,19 @@ const USUB = (() => {
     let count = 0;
     for (const el of sel) {
       let any = false;
+      // each half on its own line (Design test 2026-12-22: «لا يوجد ما يعتبر شطري البيت»): with no separator in any
+      // line and an even number of lines, every two lines are one verse, joined by a tab
+      const lines = paras(el).filter(p => runsOf(p).some(r => (kidsA(r, 't')[0] || {}).textContent));
+      const textP = p => runsOf(p).map(r => (kidsA(r, 't')[0] || {}).textContent || '').join('');
+      if (lines.length >= 2 && lines.length % 2 === 0 && !lines.some(p => SEP.test(textP(p).trim()))) {
+        for (let k = 0; k < lines.length; k += 2) {
+          const a = lines[k], b = lines[k + 1], last = runsOf(a).filter(r => kidsA(r, 't')[0]).pop();
+          kidsA(last, 't')[0].textContent = kidsA(last, 't')[0].textContent.replace(/\s+$/, '') + '\t';
+          const end = kidsA(a, 'endParaRPr')[0] || null;
+          for (const r of [...b.children].filter(x => x.localName === 'r' || x.localName === 'br' || x.localName === 'fld')) a.insertBefore(r, end);
+          b.parentNode.removeChild(b);
+        }
+      }
       for (const p of paras(el)) {
         const rs = runsOf(p).filter(r => kidsA(r, 't')[0]);
         let cut = false;
@@ -1130,15 +1157,34 @@ const USUB = (() => {
   function wordsTable(pkg) {
     const doc = UR.parseXml(pkg.files.slide), WT = SG.wordsTable, C = SG.color, P = NS.p;
     const items = topItems(doc).map(el => ({ el, c: core(el), n: cnvOf(core(el)), g: U.geomOf(el, pkg) })).filter(t => t.g && t.n);
-    const sel = items.filter(t => / #ursel$/.test(t.n.getAttribute('name') || '') && t.c.localName === 'sp');
+    // text boxes, or a table already on the slide (Design test 2026-12-22: a selected table was refused)
+    const sel = items.filter(t => / #ursel$/.test(t.n.getAttribute('name') || '') && (t.c.localName === 'sp' || (t.c.localName === 'graphicFrame' && desc(t.c, 'a', 'tbl').length)));
     if (!sel.length) throw new Error('nosel');
     sel.sort((a, b) => a.g.y - b.g.y);
     const entries = [];
-    for (const t of sel) for (const p of desc(t.c, 'a', 'p')) {
-      const text = desc(p, 'a', 't').map(x => x.textContent).join('');
-      for (const part of text.split(/\t+|[ \u00A0]{3,}/)) {
-        const m = /^\s*([^:：]+?)\s*[:：]\s*(.+?)\s*$/.exec(part);
-        if (m) entries.push({ w: m[1], m: m[2] });
+    // «المفردة: معناها», and also «المفردة - معناها» (– — too)
+    const pair = part => /^\s*([^:：]+?)\s*(?:[:：]|[ \u00A0][-\u2013\u2014][ \u00A0])\s*(.+?)\s*$/.exec(part);
+    const textOf = x => desc(x, 'a', 't').map(y => y.textContent).join('');
+    for (const t of sel) {
+      if (t.c.localName === 'graphicFrame') {
+        // a table: a cell «word: meaning», or the cells of a row two by two (word, meaning) in reading order;
+        // a heading row («المفردة | المعنى») is left out
+        const tbl = desc(t.c, 'a', 'tbl')[0], rtl = (kidsA(tbl, 'tblPr')[0] || { getAttribute: () => null }).getAttribute('rtl') === '1';
+        for (const tr of desc(tbl, 'a', 'tr')) {
+          let cells = kidsA(tr, 'tc').filter(tc => tc.getAttribute('hMerge') !== '1' && tc.getAttribute('vMerge') !== '1').map(tc => textOf(tc).trim()).filter(x => x);
+          if (!rtl && cells.some(x => /[\u0600-\u06FF]/.test(x))) cells.reverse();   // cells are written from the left
+          if (cells.some(x => /^(المفردة|المفردات|الكلمة|المعنى|معناها)$/.test(x))) continue;
+          const one = cells.map(pair);
+          if (one.every(Boolean)) { one.forEach(m => entries.push({ w: m[1], m: m[2] })); continue; }
+          for (let k = 0; k + 1 < cells.length; k += 2) entries.push({ w: cells[k], m: cells[k + 1] });
+        }
+        continue;
+      }
+      for (const p of desc(t.c, 'a', 'p')) {
+        for (const part of textOf(p).split(/\t+|[ \u00A0]{3,}/)) {
+          const m = pair(part);
+          if (m) entries.push({ w: m[1], m: m[2] });
+        }
       }
     }
     if (!entries.length) return { xml: pkg.files.slide, count: 0 };
@@ -1191,7 +1237,7 @@ const USUB = (() => {
     { id: 'dDestroy', ar: 'عنوان بط الاختبارات', en: 'Exam review title', sign: 'ب', op: Object.assign({ tag: 'topic' }, SG.exam.destroyTitle), exam: 'destroy',
       tip: ['● ← بتنسيق العنوان الفرعي (أسود عريض 16.5) · ○ ＋ «بط الاختبارات» · ص91', '● → as a topic name (black bold 16.5) · ○ ＋ «بط الاختبارات» · p.91'] },
     { id: 'dZubda', ar: 'تنظيف الزبدة', en: 'Zubda clean-up', sign: '✂', zubda: true, exam: 'zubda',
-      tip: ['○ الشريحة ← يُحذف «تدرب وتفوق» وQR الاختبار، ويبقى QR الفيديو · مذكرة الزبدة', '○ the slide → the «Practice» box and the quiz QR go, the video QRs stay · Zubda booklet'] }
+      tip: ['○ الشريحة ← يُحذف «تدرب وتفوق» مع QR الكويز الذي عليه، وتبقى QR الفيديو وخانة «QR الاختبار» · مذكرة الزبدة', '○ the slide → the «Practice» box goes with its quiz QR; the video QRs and the «Exam QR» box stay · Zubda booklet'] }
   ];
   // the Zubda booklet: the «تدرب وتفوق» box and everything on it (cup, title, line, quiz QR) go from the slide; the
   // video QRs elsewhere stay. Returns how many objects went.
@@ -1217,18 +1263,27 @@ const USUB = (() => {
   function ksaAnswers(pkg) {
     const doc = UR.parseXml(pkg.files.slide), K = SG.ksa.answers, C = SG.color, ROW = UR.ROW, M = UR.M;
     const items = topItems(doc).map(el => ({ el, c: core(el), n: cnvOf(core(el)), g: U.geomOf(el, pkg) })).filter(t => t.g && t.n);
-    const sel = items.filter(t => / #ursel$/.test(t.n.getAttribute('name') || '') && t.c.localName === 'sp').sort((a, b) => a.g.y - b.g.y);
-    let unit = '', lesson = '', letters = [];
+    // the selected boxes, or a selected table (its cells read row by row: Design test 2026-12-22, it was left as it was)
+    const sel = items.filter(t => / #ursel$/.test(t.n.getAttribute('name') || '') && (t.c.localName === 'sp' || desc(t.c, 'a', 'tbl').length)).sort((a, b) => a.g.y - b.g.y);
+    // every «الدرس …» starts its own group, numbered from 1 (p.139; a second lesson was lost and the د of «الدرس» became
+    // an answer: Design test 2026-12-22). A letter counts only as a word of its own (أ / ب) or after a number (1 أ, 1- ب)
+    let unit = '';
+    const groups = [];
+    const lineOf = p => desc(p, 'a', 't').map(x => x.textContent).join('').trim();
     for (const t of sel) for (const p of desc(t.c, 'a', 'p')) {
-      const line = desc(p, 'a', 't').map(x => x.textContent).join('').trim(); if (!line) continue;
-      if (/الوحدة/.test(line) && !unit) unit = line;
-      else if (/الدرس/.test(line) && !lesson) lesson = line;
-      else letters.push(...[...line.replace(/[0-9٠-٩]+\s*[-.)]?/g, ' ')].filter(ch => SG.ksa.letters.includes(ch)));
+      const line = lineOf(p); if (!line) continue;
+      if (/الوحدة/.test(line) && !unit && !groups.length) { unit = line; continue; }
+      if (/الدرس/.test(line)) { groups.push({ lesson: line, letters: [] }); continue; }
+      if (!groups.length) groups.push({ lesson: '', letters: [] });
+      const g = groups[groups.length - 1];
+      for (const w of line.replace(/[0-9٠-٩]+\s*[-.)]?/g, ' ').split(/[\s,،.)(\-–:]+/)) if (w && w.length === 1 && SG.ksa.letters.includes(w)) g.letters.push(w);
     }
-    const empty = !sel.length || !letters.length;
-    if (empty) { letters = Array(12).fill(''); if (!sel.length) { unit = unit || 'اسم الوحدة'; lesson = lesson || 'اسم الدرس'; } }
-    if (!lesson) lesson = 'اسم الدرس';
-    const n = letters.length, rows = Math.ceil(n / K.cols), CW = pkg.slideW - 2 * M, colW = Math.min(K.colW, Math.round(CW / (2 * K.cols)));   // p.139: 990000 a column
+    const found = groups.filter(g => g.letters.length);
+    const empty = !sel.length || !found.length;
+    let parts = found;
+    if (empty) { parts = [{ lesson: (groups[0] && groups[0].lesson) || 'اسم الدرس', letters: Array(12).fill('') }]; if (!sel.length) unit = unit || 'اسم الوحدة'; }
+    parts.forEach(g => { if (!g.lesson) g.lesson = 'اسم الدرس'; });
+    const n = parts.reduce((a, g) => a + g.letters.length, 0), CW = pkg.slideW - 2 * M, colW = Math.min(K.colW, Math.round(CW / (2 * K.cols)));   // p.139: 990000 a column
     const esc = x => x.replace(/&/g, '&amp;').replace(/</g, '&lt;');
     const font = '<a:latin typeface="UULA Sans"/><a:cs typeface="UULA Sans"/>';
     const lnAll = ['lnL', 'lnR', 'lnT', 'lnB'].map(x => '<a:' + x + ' w="6350"><a:solidFill><a:srgbClr val="' + C.tableBorder + '"/></a:solidFill></a:' + x + '>').join('');
@@ -1238,25 +1293,29 @@ const USUB = (() => {
       + (o.unused ? '<a:pattFill prst="' + SG.unusedCell.prst + '"><a:fgClr><a:srgbClr val="' + SG.unusedCell.fg + '"/></a:fgClr><a:bgClr><a:srgbClr val="' + SG.unusedCell.bg + '"/></a:bgClr></a:pattFill>'
         : '<a:solidFill><a:srgbClr val="' + fill + '"/></a:solidFill>') + '</a:tcPr></a:tc>';
     const head = (text, fill, b) => '<a:tr h="' + K.rowH + '">' + cell(text, fill, { span: 2 * K.cols, b }) + Array(2 * K.cols - 1).fill(cell('', fill, { hm: true })).join('') + '</a:tr>';
-    let trs = (unit ? head(unit, K.unit, false) : '') + head(lesson, K.lesson, true);
-    // numbers run down the columns, the first column at the right; the cells are written from the left
-    for (let r = 0; r < rows; r++) {
-      const fill = r % 2 ? C.tableAlt : 'FFFFFF', cells = [];
-      for (let c = 0; c < K.cols; c++) {
-        const k = c * rows + r, has = k < n;
-        // p.139: the cells after the last answer are unused cells (the diagonal pattern), not empty ones
-        const un = !has && !empty;
-        cells.unshift(cell(has ? letters[k] : '', fill, { color: K.letter, unused: un }));
-        cells.splice(1, 0, cell(has ? String(k + 1) : '', has ? K.num : fill, { b: true, unused: un }));
+    let trs = unit ? head(unit, K.unit, false) : '', rowsAll = unit ? 1 : 0;
+    for (const g of parts) {
+      trs += head(g.lesson, K.lesson, true); rowsAll++;
+      const m = g.letters.length, rows = Math.ceil(m / K.cols);
+      // numbers run down the columns, the first column at the right; the cells are written from the left
+      for (let r = 0; r < rows; r++) {
+        const fill = r % 2 ? C.tableAlt : 'FFFFFF', cells = [];
+        for (let c = 0; c < K.cols; c++) {
+          const k = c * rows + r, has = k < m;
+          // p.139: the cells after the last answer are unused cells (the diagonal pattern), not empty ones
+          const un = !has && !empty;
+          cells.unshift(cell(has ? g.letters[k] : '', fill, { color: K.letter, unused: un }));
+          cells.splice(1, 0, cell(has ? String(k + 1) : '', has ? K.num : fill, { b: true, unused: un }));
+        }
+        trs += '<a:tr h="' + K.rowH + '">' + cells.join('') + '</a:tr>'; rowsAll++;
       }
-      trs += '<a:tr h="' + K.rowH + '">' + cells.join('') + '</a:tr>';
     }
     // under the last object (the selected boxes go: they become the table)
     for (const t of sel) t.el.parentNode.removeChild(t.el);
     const rest = items.filter(t => !sel.includes(t) && !/^UULA (Footer|Watermark)|^CustomPageNumber_/.test(t.n.getAttribute('name') || '') && t.g.y < pkg.slideH - SG.grid.footer);
     const bottom = rest.length ? Math.max(...rest.map(t => t.g.y + t.g.h)) : null;
     const y = bottom == null ? (sel.length ? sel[0].g.y : UR.Y0) : UR.snapUp(bottom) + (unit ? K.gapUnit : K.gapLesson) * ROW;
-    const H = (rows + (unit ? 2 : 1)) * K.rowH, id = U.maxId(doc) + 1;
+    const H = rowsAll * K.rowH, id = U.maxId(doc) + 1;
     const gf = '<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="' + id + '" name="UULA KSA Answers #ursel"/><p:cNvGraphicFramePr><a:graphicFrameLocks noGrp="1"/></p:cNvGraphicFramePr><p:nvPr/></p:nvGraphicFramePr>'
       + '<p:xfrm><a:off x="' + Math.round(M) + '" y="' + Math.round(y) + '"/><a:ext cx="' + (colW * 2 * K.cols) + '" cy="' + H + '"/></p:xfrm>'
       + '<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/table"><a:tbl><a:tblPr firstRow="1" bandRow="1"/><a:tblGrid>'

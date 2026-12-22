@@ -899,10 +899,22 @@ function tableFit(pkg, o) {
   if (o.cells && o.cells.length) for (const c of o.cells) (cellRows[String(c.frame)] = cellRows[String(c.frame)] || new Set()).add(c.r);
   let tbls = items.filter(t => t.tbl && t.el.localName === 'graphicFrame' && (cellRows[idOf(t)] || sel.includes(t)));
   if (!tbls.length && !sel.length && o.width === 'auto' && o.rows === 'auto') tbls = items.filter(t => t.tbl && t.el.localName === 'graphicFrame');
+  // ↔ (Zaher 2026-12-22): every table with a picture, a grouped shape or a QR beside it (and nothing else beside it)
+  // takes the guide's width for that place — up to the picture with the gap of p.74, or 14.75 cm away from the QR
+  if (o.besidePics) {
+    const nextTo = (x, t) => x !== t && !fixed(x) && x.g.w > 0 && x.g.h > 0 && x.c.localName !== 'cxnSp'
+      && Math.min(x.g.y + x.g.h, t.g.y + t.g.h) - Math.max(x.g.y, t.g.y) > Math.min(x.g.h, t.g.h) * 0.3
+      && (x.g.x + x.g.w <= t.g.x + 2 * PT || x.g.x >= t.g.x + t.g.w - 2 * PT);
+    tbls = items.filter(t => t.tbl && t.el.localName === 'graphicFrame' && (!o.only || o.only.includes(idOf(t))) && !fixed(t)).filter(t => {
+      const b = items.filter(x => nextTo(x, t));
+      return b.length && b.every(x => picLike(x.el, x.c) && !x.tbl);
+    });
+    if (!tbls.length) return { xml: pkg.files.slide, count: 0, rows: 0, changed: 0 };
+  }
   if (!tbls.length) throw new Error('notable');
   const isPic = x => picLike(x.el, x.c);
   const isQR = x => isPic(x) && (/QR/i.test(x.name) || (x.g.w < 2 * CM && Math.abs(x.g.w / x.g.h - 0.86) < 0.2));
-  let count = 0, rowsN = 0;
+  let count = 0, rowsN = 0, changed = 0;
   for (const t of tbls.sort((a, b) => a.g.y - b.g.y)) {
     const beside = items.filter(x => x !== t && !fixed(x) && x.g.w > 0 && x.g.h > 0 && x.c.localName !== 'cxnSp'
       && Math.min(x.g.y + x.g.h, t.g.y + t.g.h) - Math.max(x.g.y, t.g.y) > Math.min(x.g.h, t.g.h) * 0.3
@@ -986,6 +998,7 @@ function tableFit(pkg, o) {
     // and when a row is lower than its text the measure is only an estimate: then nothing under the table goes up
     const grows = hs.some((h, k) => (need[k] || 0) > h);
     const H = hs.reduce((a, b) => a + b, 0), bottom0 = t.g.y + t.g.h, d0 = Math.round(t.g.y + Hreal - bottom0), d = grows ? Math.max(0, d0) : d0;
+    if (Math.abs(x - t.g.x) > 0.1 * PT || Math.abs(w - t.g.w) > 0.1 * PT || Math.abs(H - t.g.h) > 0.1 * PT) changed++;
     setGeom(t.el, { x, w, h: H });
     if (d) for (const b of items) {
       if (b === t || b.moved || fixed(b) || b.g.y < bottom0 - 2 * PT) continue;
@@ -993,7 +1006,7 @@ function tableFit(pkg, o) {
     }
     t.g = Object.assign({}, t.g, { x, w, h: H }); count++;
   }
-  return { xml: serialize(doc), count, rows: rowsN, all: !sel.length && !(o.cells && o.cells.length) };
+  return { xml: serialize(doc), count, rows: rowsN, changed, all: !sel.length && !(o.cells && o.cells.length) };
 }
 function tableCellBlue(tc, ctx) {
   const fills = desc(tc, 'a', 'rPr').map(r => colorOf(kid(r, 'solidFill', 'a'), ctx)).filter(Boolean);

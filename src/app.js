@@ -2452,7 +2452,7 @@ function wrapHeight(text, size, name, bold, width) {
   }
   return lines * size * 1.2;
 }
-async function spaceSlide(id, only) {
+async function spaceSlide(id, only, boxIds) {
   const { W, H } = await getSize();
   let fl = null;
   try { fl = UR.spaceFlags(await UR.openPackage(await exportSlide(id))); } catch (e) {}
@@ -2465,6 +2465,15 @@ async function spaceSlide(id, only) {
     await ctx.sync();
     const fills = sh.items.map(s => { try { s.fill.load('type'); return s.fill; } catch (e) { return null; } });
     sh.items.forEach(s => s.load('top,height'));
+    await ctx.sync();
+    // a picture, a grouped shape or a QR beside a table starts with it: its top on the table's top (SG p.80, as
+    // «عرض الجدول ← حتى الصورة» does; Zaher 2026-12-22)
+    for (const t of sh.items.filter(x => x.type === 'Table' && (!only || only.includes(x.id)))) for (const p of sh.items) {
+      if (p === t || !/^(Image|Group)$/.test(p.type) || (only && !only.includes(p.id)) || p.top >= H - 54) continue;
+      const side = p.left + p.width <= t.left + 2 || p.left >= t.left + t.width - 2;
+      const over = Math.min(p.top + p.height, t.top + t.height) - Math.max(p.top, t.top) > Math.min(p.height, t.height) * 0.3;
+      if (side && over && Math.abs(p.top - t.top) > 0.2 && Math.abs(p.top - t.top) < 3 * 13.39) p.top = t.top;
+    }
     await ctx.sync();
     const rects = sh.items.map((s, k) => {
       const nm = s.name || '';
@@ -2511,6 +2520,10 @@ async function spaceSlide(id, only) {
         if (f) { rects[k].q = f.q; rects[k].verse = f.verse; } });
     }
     sh.items.forEach((s, k) => { rects[k].pic = s.type === 'Image'; rects[k].pill = /Definition Pill/i.test(s.name || ''); });
+    // inside «ملاحظة مهمة», «نشاط» and «أسئلة من المريخ» the text is one row under the heading, even a question
+    // (SG p.58–60): not «a new question» there (it took 3 rows under the heading of «أسئلة من المريخ»)
+    if (boxIds && boxIds.length) for (const b of rects.filter(r => boxIds.includes(sh.items[r.key].id))) for (const r of rects)
+      if (r !== b && r.x + r.w / 2 >= b.x && r.x + r.w / 2 <= b.x + b.w && r.y + r.h / 2 >= b.y && r.y + r.h / 2 <= b.y + b.h) { r.q = false; r.verse = false; }
     // SG p.31: no picture beside the lesson name, only a QR code (Arabic: allowed when the teacher asks for it);
     // a picture beside it starts three rows under it instead (it becomes its own row, rowGap gives the 3 rows)
     const lessons = rects.filter(r => r.gapAfter === SG.spacing.afterLesson);
@@ -2624,6 +2637,78 @@ let hMode = load('ur-halign', 'auto');
 function setH(v) { hMode = v; save('ur-halign', v); $('hAlign').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === v))); }
 $('hAlign').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setH(b.dataset.v); });
 setH(hMode);
+// «ملاحظة مهمة», «نشاط» and «أسئلة من المريخ» as the guide draws them (SG 4.4 p.58–60, Zaher 2026-12-22: ↔ and ↕
+// set these boxes exactly like the inserted ones): the icon's right edge on the margin, the heading 2pt left of the
+// icon with its top 2pt under the icon's, the text under it one guide row lower with its right edge on the margin.
+// Boxes of an older version or moved by hand are set right; a box that is already right does not move. With a
+// selection: only the boxes that are selected or hold a selected object. Returns how far the box's bottom moved.
+const BOX_KEYS = /^\s*(ملاحظ|تذك|تنبيه|انتبه|هام|مهم|نشاط|أسئلة من المريخ|اسئلة من المريخ|من المريخ|Note|Remember|Activity|Questions from Mars)/i;
+async function boxLayout(id, only) {
+  const { W, H } = await getSize();
+  return run(async ctx => {
+    const sh = ctx.presentation.slides.getItem(id).shapes;
+    sh.load('items/id,items/name,items/type,items/left,items/top,items/width,items/height'); await ctx.sync();
+    const it = sh.items, M = SG.grid.margin / PT, G = SG.spacing.row / PT;
+    const prac = await practiceKeys(ctx, it, W);
+    const tr = it.map(s => { if (s.type === 'Image' || s.type === 'Table' || s.type === 'Group' || s.type === 'Line') return null; try { const r = s.textFrame.textRange; r.load('text'); return r; } catch (e) { return null; } });
+    const fills = it.map(s => { if (s.type !== 'GeometricShape' || s.width < W * 0.85) return null; try { s.fill.load('type,foregroundColor'); return s.fill; } catch (e) { return null; } });
+    await ctx.sync().catch(() => {});
+    const txt = k => { try { return tr[k] ? tr[k].text || '' : ''; } catch (e) { return ''; } };
+    const inside = (o, b) => { const cx = o.left + o.width / 2, cy = o.top + o.height / 2; return cx >= b.left && cx <= b.left + b.width && cy >= b.top && cy <= b.top + b.height; };
+    let moved = 0; const found = [];
+    for (const [b, B] of it.entries()) {
+      if (prac.has(b) || B.type !== 'GeometricShape' || B.width < W * 0.85 || B.height > H * 0.6) continue;
+      const named = /^UULA (Note|Activity|Challenge) Container/.test(B.name || '');
+      let fc = ''; try { fc = fills[b] && fills[b].type === 'Solid' ? String(fills[b].foregroundColor || '').replace('#', '').toUpperCase() : ''; } catch (e) {}
+      if (!named && !['FBEBD3', 'F1F1F1'].includes(fc)) continue;
+      const kids = it.map((o, k) => k).filter(k => k !== b && !prac.has(k) && inside(it[k], B) && it[k].width < B.width * 0.95);
+      const texts = kids.filter(k => tr[k] && txt(k).trim()).sort((x, y) => it[x].top - it[y].top);
+      if (!texts.length) continue;
+      const head = texts[0], hs = it[head];
+      if (!named && !BOX_KEYS.test(txt(head))) continue;
+      // the icon: a small picture beside the heading
+      const icon = kids.filter(k => it[k].type === 'Image' && it[k].width < 30 && it[k].height < 30 && Math.abs(it[k].top - hs.top) < 20).sort((x, y) => (it[y].left + it[y].width) - (it[x].left + it[x].width))[0];
+      if (icon == null) continue;
+      found.push(B.id);
+      if (only && !only.includes(B.id) && !kids.some(k => only.includes(it[k].id))) continue;
+      const set = (s, k, v) => { if (Math.abs(s[k] - v) > 0.3) { s[k] = v; moved++; } };
+      const ic = it[icon], iL = W - M - ic.width;
+      set(ic, 'left', iL); set(ic, 'top', hs.top - 2);
+      const hl = M; set(hs, 'left', hl); set(hs, 'width', iL - 2 - hl);
+      // the content under the heading: one guide row lower; the texts on the right side end on the margin
+      const below = kids.filter(k => k !== head && k !== icon && it[k].top >= hs.top + hs.height - 2);
+      if (below.length) {
+        const top = Math.min(...below.map(k => it[k].top)), d = hs.top + hs.height + G - top;
+        if (Math.abs(d) > 0.3) {
+          const bot = B.top + B.height;
+          below.forEach(k => { it[k].top += d; }); B.height = Math.max(B.height + d, 1); moved++;
+          // a taller box pushes what is under it down by as much (nothing lands on it); a shorter one leaves it
+          if (d > 0) it.forEach((o, k) => { if (k !== b && !kids.includes(k) && !prac.has(k) && o.top >= bot - 1 && o.top < H - 54 && !/^UULA (Footer|Watermark)|^CustomPageNumber_/.test(o.name || '')) o.top += d; });
+        }
+        for (const k of below) {
+          const s = it[k];
+          if (!tr[k] || s.type === 'Image' || s.type === 'Table') continue;
+          if (s.left + s.width < W - M - 40 || s.left + s.width > W) continue;   // a text in a column of its own (beside a figure) keeps its place
+          const l = Math.max(M, s.left); set(s, 'left', l); set(s, 'width', W - M - l);
+        }
+      }
+    }
+    await ctx.sync();
+    return { moved, boxes: found };
+  });
+}
+// ↔ and a table ready beside a picture, a grouped shape or a QR (Zaher 2026-12-22): after the picture went to its
+// margin, the table takes the guide's width for its place (UR.tableFit, width 'auto': up to the picture with the gap of
+// p.74, 14.75 cm away from a QR); its rows and text stay. A table's grid cannot be set in place: the slide is rebuilt
+// (only when a table changes). Returns the slide's id (new when rebuilt).
+async function tablesBeside(id) {
+  const pkg = await UR.openPackage(await exportSlide(id));
+  const r = UR.tableFit(pkg, { width: 'auto', rows: null, besidePics: true });
+  if (!r.changed) return id;
+  const newId = await insertAfter(await UR.buildPackage(pkg, r.xml, null), id);
+  await deleteSlide(id);
+  return newId;
+}
 async function alignSlide(id, mode, useSel) {
   const { W, H } = await getSize();
   return run(async ctx => {
@@ -2657,7 +2742,7 @@ async function spacingRun(kind) {
   try {
     const ids = await targetIds();
     if (!ids.length) { say(L('حدّد شريحة أولًا.', 'Select a slide first.')); return; }
-    const over = [], skipped = [], spread = [], warns = [];
+    const over = [], skipped = [], spread = [], warns = [], rebuilt = [];
     // two or more objects selected: only those are spaced (vertical, distribute and horizontal alike)
     const only = await run(async ctx => { const ss = ctx.presentation.getSelectedShapes(); ss.load('items/id'); await ctx.sync(); return ss.items.map(x => x.id); }).catch(() => []);
     const sel = only.length > 1 ? only : null;
@@ -2665,12 +2750,17 @@ async function spacingRun(kind) {
       prog(k / ids.length); say(L('تنسيق المسافات ', 'Spacing ') + (k + 1) + L(' من ', ' of ') + ids.length + '…');
       try {
         if (kind === 'hv') await alignSlide(ids[k], hMode, scope === 'cur');
-        if (kind === 'v' || kind === 'hv') { const r = await spaceSlide(ids[k], sel); if (r.status === 'big') over.push(ids[k]); (r.warn || []).forEach(w => warns.push(w)); }
+        const bx = kind !== 'd' ? await boxLayout(ids[k], sel).catch(() => null) : null;
+        if (kind === 'v' || kind === 'hv') { const r = await spaceSlide(ids[k], sel, bx && bx.boxes); if (r.status !== 'big' && bx && bx.boxes.length) await boxLayout(ids[k], sel).catch(() => null); if (r.status === 'big') over.push(ids[k]); (r.warn || []).forEach(w => warns.push(w)); }
         else if (kind === 'd') { const r = await distributeSlide(ids[k], sel); if (r.status === 'big') over.push(ids[k]); else if (r.status !== 'ok') skipped.push({ id: ids[k], why: r.status }); else spread.push(r.pts); }
-        else await alignSlide(ids[k], hMode, scope === 'cur');
+        else {
+          await alignSlide(ids[k], hMode, scope === 'cur'); await boxLayout(ids[k], sel).catch(() => null);
+          if (!sel) { const nid = await tablesBeside(ids[k]).catch(() => ids[k]); if (nid !== ids[k]) { rebuilt.push(nid); ids[k] = nid; } }
+        }
       } catch (e) { line('err', '✗ ' + esc(errText(e))); }
     }
     prog(null);
+    if (rebuilt.length) await run(async ctx => { ctx.presentation.setSelectedSlides(ids); await ctx.sync(); }).catch(() => {});
     const BIG = kind === 'hv' ? L('كمية المحتوى أكبر من حجم الشريحة، فلم يتحرك شيء رأسيًا', 'There is more content than the slide can hold, so nothing moved vertically') : L('كمية المحتوى أكبر من حجم الشريحة، فلم يتحرك شيء', 'There is more content than the slide can hold, so nothing moved');
     if (over.length && ids.length > 1) { const all = await allIds(); line('warn', '• ' + BIG + ': ' + slideLinks(over, i => all.indexOf(i) + 1)); }
     if (over.length && over.length === ids.length) { say(BIG + '.'); return; }

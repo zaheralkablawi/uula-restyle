@@ -360,14 +360,20 @@ function place(id, W, top, built, heights) {
     if (ik >= 0 && box.small) out[ik] = { x: W - M - 18 * PT, y: top + 2 * PT };
     else if (ik >= 0) {
       // SG 4.4 p.58–60: the icon's right edge on the margin (the bulb, the palette and Einstein alike), the heading just left of it
-      const iL = W - M - U.iconW(box.icon);
+      const iL = U.iconL(box.icon, W), gp = U.headGap(box.icon);
       out[ik] = { x: iL, y: top + G - 2 * PT };
       built.shapes.forEach((sh, k) => {
-        if (sh.role === 'cell' && sh.row === 0 && sh.t === 'text' && out[k].w != null && out[k].x + out[k].w > iL - 2 * PT) out[k].w = Math.max(40 * PT, iL - 2 * PT - out[k].x);
+        if (sh.role === 'cell' && sh.row === 0 && sh.t === 'text' && out[k].w != null && out[k].x + out[k].w > iL - gp) out[k].w = Math.max(40 * PT, iL - gp - out[k].x);
       });
     }
     const lk = built.shapes.findIndex(x => x.role === 'line');
-    if (lk >= 0) out[lk] = { x: W - 40 * PT, y: top + G + 17 * PT, w: 0, h: Math.max(ROW, bottom - (top + G + 17 * PT)) };
+    if (lk >= 0) {
+      // p.57: from under the first text's top to just above the bottom of the main text (the longest), not the source
+      const tx = built.shapes.map((sh, k) => sh.role === 'cell' && sh.t === 'text' && out[k] ? out[k] : null).filter(Boolean);
+      const y0 = tx.length ? Math.min(...tx.map(o => o.y)) : top + G, main = tx.reduce((a, o) => (!a || (o.h || 0) > (a.h || 0) ? o : a), null);
+      const yE = main && main.h ? main.y + main.h - SG.box.line.endUp : bottom;
+      out[lk] = { x: U.iconL(box.icon, W) + SG.box.line.dx, y: y0 + SG.box.line.top, w: 0, h: Math.max(ROW, yE - (y0 + SG.box.line.top)) };
+    }
     bottom = top + h;
   }
   return { pos: out, bottom };

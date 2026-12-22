@@ -666,7 +666,9 @@ async function insertTemplate(tid, beside) {
         const rest = sh.items.filter(x => !mine.has(x.id) && !/^UULA (Footer|Watermark)|^CustomPageNumber_/.test((x.name || '').replace(/ #ur\d+$/, '')) && !(x.width > W * 0.85 && x.height > H * 0.6) && x.top < H - 54);
         const onPage = rest.filter(x => x.left < W && x.left + x.width > 0);
         if (onPage.length) {
-          const ROWE = 13.39, Y0 = 22.58, want = Y0 + Math.ceil((pl.bottom / PT + ROWE - Y0 - 0.3) / (ROWE / 2)) * (ROWE / 2);
+          // as ↕ leaves it (SG p.22: three guide rows after the lesson name, from the row its text ends on)
+          const G = UR.G / PT, Y0 = 22.58, endRow = y => Y0 + Math.max(0, Math.ceil((y - Y0 - 0.3) / G - SG.spacing.overflowRow)) * G;
+          const want = endRow(pl.bottom / PT) + ((tid === 'lesson' || tid === 'header') ? SG.spacing.afterLesson : 1) * G;
           const dy = want - Math.min(...onPage.map(x => x.top));
           if (dy > 0.3) { rest.forEach(x => { x.top = x.top + dy; }); r.pushed = true; r.pushOver = Math.max(...onPage.map(x => x.top + x.height)) > H - 54 + 1; await ctx.sync(); }
         }
@@ -684,18 +686,35 @@ async function insertTemplate(tid, beside) {
           const t0 = Math.min(...own.map(x => x.top)), above = rest.filter(x => x.top < t0 - 2);
           const low = above.length ? Math.max(...above.map(x => x.top + x.height)) : -1, want = low + UR.G / PT;
           if (low > 0 && want - t0 > 1) { own.forEach(x => { x.top = x.top + (want - t0); }); pl.bottom += (want - t0) * PT; await ctx.sync(); }
-        }
+          // then ↕'s own rules between the new objects and the row just above them (Zaher 2026-12-22: an inserted
+          // question or frame moved when ↕ was pressed after it): the same functions, so a ↕ afterwards moves nothing
+          if (above.length) {
+            const lowest = above.reduce((a, b) => (b.top + b.height > a.top + a.height ? b : a));
+            const row = above.filter(x => x.top < lowest.top + lowest.height - 0.5 && x.top + x.height > lowest.top + 0.5 && !(x.width < 3 && x.height > H * 0.4) && !/^UULA Column Divider/.test(x.name || ''));
+            r.settle = { own: own.map(x => x.id), row: row.map(x => x.id) };
+          }
+        } else if (own.length) r.settle = { own: own.map(x => x.id), row: [] };
       }
       r.fitsReal = pl.bottom <= pkg.slideH - UR.FOOT;
       ctx.presentation.setSelectedSlides([newId]); await ctx.sync();
       try { ctx.presentation.slides.getItem(newId).setSelectedShapes([]); await ctx.sync(); } catch (e) {}
     });
     await unmark(newId);
+    if (r.settle) await settleNew(newId, r.settle).catch(() => {});
     const nm = tplName(tid); if (room) { tsay(L('أُضيف «' + nm[0] + '» بجانب الصورة، يملأ المكان حتى الصورة.', '«' + nm[1] + '» was added beside the picture, filling the room up to it.')); return; }
     if (URT.getOpt().pill) tsay(L('حُوِّل المربع إلى «' + nm[0] + '» في مكانه.', 'The box became a «' + nm[1] + '» in its place.')); else
     tsay(r.fitsReal === false ? L('تمت إضافة «' + nm[0] + '»، لكنه تجاوز أسفل الصفحة.', '«' + nm[1] + '» was added, but it goes past the bottom of the page.') : r.pushed ? (r.pushOver ? L('تمت إضافة «' + nm[0] + '» أعلى الصفحة ونزل المحتوى تحته، لكن المحتوى تجاوز أسفل الصفحة.', '«' + nm[1] + '» was added at the top and the content moved down, but it now goes past the bottom of the page.') : L('تمت إضافة «' + nm[0] + '» أعلى الصفحة، ونزل المحتوى تحته.', '«' + nm[1] + '» was added at the top; the content moved down under it.')) : URT.spec(tid, 6858000).fixed ? L('تمت إضافة «' + nm[0] + '» أعلى الصفحة.', '«' + nm[1] + '» was added at the top.') : L('تمت إضافة «' + nm[0] + '» في الأسفل.', '«' + nm[1] + '» was added at the bottom.'));
   } catch (e) { tsay(L('تعذّرت الإضافة: ', 'Could not insert: ') + errText(e)); }
   finally { busy = false; lock(); }
+}
+
+// an inserted template is laid out by ↕ itself (its boxes as boxLayout sets them, the gap above it as spaceSlide
+// gives it), only between the new objects and the row above them: nothing else on the slide moves
+async function settleNew(id, s) {
+  const bx = await boxLayout(id, s.own).catch(() => null);
+  const ids = [...s.row, ...s.own];
+  if (ids.length > 1) { const r = await spaceSlide(id, ids, bx && bx.boxes); if (r.status !== 'big' && bx && bx.boxes.length) await boxLayout(id, s.own).catch(() => null); }
+  await run(async ctx => { try { ctx.presentation.slides.getItem(id).setSelectedShapes([]); await ctx.sync(); } catch (e) {} });
 }
 
 // ---------- one object at a time ----------
@@ -1067,7 +1086,7 @@ async function objPress(kind) {
     } else r = UOBJ.insert(pkg, kind, { dir: mcqDir, letters: objLet, prevNum: pv.n, prevXml: pv.xml });
     const newId = await insertAfter(await UR.buildPackage(pkg, r.xml, null), slideId);
     await deleteSlide(slideId); slideId = null;
-    let over = false;
+    let over = false, settle = null;
     await run(async ctx => {
       const sh = ctx.presentation.slides.getItem(newId).shapes;
       sh.load('items/id,items/name,items/left,items/top,items/width,items/height'); await ctx.sync();
@@ -1099,10 +1118,19 @@ async function objPress(kind) {
       for (const [k, m] of Object.entries(mv)) if (m.y != null) sh.items[+k].top = m.y / PT;
       await ctx.sync();
       const lt = sh.items[parts[parts.length - 1].tk]; over = lt.top + lt.height > H - 54 + 1;
+      // a new table (nothing selected): laid out by ↕'s own rules against the row above it (Zaher 2026-12-22)
+      if (!marked && !room && !r.restyled) {
+        const own = group.map(k => sh.items[k]), t0 = Math.min(...own.map(s => s.top));
+        const above = sh.items.filter(s => !group.includes(sh.items.indexOf(s)) && !rects[sh.items.indexOf(s)].fixed && s.top + s.height <= t0 + 1 && !(s.width > W * 0.85 && s.height > H * 0.6));
+        let row = [];
+        if (above.length) { const lo = above.reduce((a, b) => (b.top + b.height > a.top + a.height ? b : a)); row = above.filter(x => x.top < lo.top + lo.height - 0.5 && x.top + x.height > lo.top + 0.5 && !(x.width < 3 && x.height > H * 0.4) && !/^UULA Column Divider/.test(x.name || '')); }
+        settle = { own: own.map(s => s.id), row: row.map(s => s.id) };
+      }
       ctx.presentation.setSelectedSlides([newId]); await ctx.sync();
       try { ctx.presentation.slides.getItem(newId).setSelectedShapes(parts.map(x => sh.items[x.tk].id)); await ctx.sync(); } catch (e) {}
     });
     await unmark(newId);
+    if (settle) await settleNew(newId, settle).catch(() => {});
     const look = (r.ar ? L(' (حروف أ ب', ' (letters أ ب') : L(' (حروف a b', ' (letters a b')) + (r.rtl ? L('، من اليمين)', ', from the right)') : L('، من اليسار)', ', from the left)'));
     const many = (r.parts || []).length > 1;
     if (r.restyled) { say(L('صُمِّم ' + (many ? r.parts.length + ' جداول' : 'الجدول') + ' بتصميم ' + nm, (many ? r.parts.length + ' tables were' : 'The table was') + ' restyled as a ' + nm) + look + '.'); return; }
@@ -2675,19 +2703,21 @@ async function boxLayout(id, only) {
       if (only && !only.includes(B.id) && !kids.some(k => only.includes(it[k].id))) return true;
       const ic = it[icon];
       // the book on the margin when it was near it (a box narrowed beside a figure keeps its own side)
-      if (Math.abs(ic.left + ic.width - (W - M)) < 30) set(ic, 'left', W - M - ic.width);
+      const over = (SG.box.icon.over.book || 0) / PT, gap = (SG.box.icon.headGap.book || 2 * PT) / PT;
+      if (Math.abs(ic.left + ic.width - (W - M)) < 30) set(ic, 'left', W - M + over - ic.width);   // p.57: the book a little past the margin
       set(ic, 'top', hs.top - 2);   // as the box is made (engine: the book 2pt over the heading's top)
       // the heading clear of the book
-      if (hs.left + hs.width > ic.left - 2 && hs.left < ic.left) set(hs, 'width', Math.max(10, ic.left - 2 - hs.left));
+      if (hs.left + hs.width > ic.left - gap && hs.left < ic.left) set(hs, 'width', Math.max(10, ic.left - gap - hs.left));
       // the green line: a thin upright line inside the box near the book
       const cx = ic.left + ic.width / 2;
       const ln = kids.find(k => k !== icon && (it[k].type === 'Line' || it[k].width < 4) && it[k].height > 12 && Math.abs(it[k].left + it[k].width / 2 - cx) < 20);
       if (ln != null) {
         // as the box is made: from 17pt under the heading's top to the bottom of the last thing in the box
-        const L = it[ln], top = hs.top + 17;
-        const ends = kids.filter(k => k !== ln && k !== icon && it[k].top > hs.top + 1 && it[k].width > 30).map(k => it[k].top + it[k].height);
-        const bot = ends.length ? Math.max(...ends) : L.top + L.height;
-        set(L, 'left', cx - L.width / 2); set(L, 'top', top); set(L, 'height', Math.max(G, bot - top));
+        // p.57: from 249659 under the first text's top to 51106 above the bottom of the main (longest) text, in the book's middle
+        const L = it[ln], top = hs.top + SG.box.line.top / PT;
+        const main = texts.reduce((a, k) => (a == null || it[k].height > it[a].height ? k : a), null);
+        const bot = main != null ? it[main].top + it[main].height - SG.box.line.endUp / PT : L.top + L.height;
+        set(L, 'left', ic.left + SG.box.line.dx / PT - L.width / 2); set(L, 'top', top); set(L, 'height', Math.max(G, bot - top));
       }
       return true;
     };
@@ -2708,8 +2738,10 @@ async function boxLayout(id, only) {
       found.push(B.id);
       if (only && !only.includes(B.id) && !kids.some(k => only.includes(it[k].id))) continue;
       const ic = it[icon], iL = W - M - ic.width;
+      // p.58–59: the room between the icon and its heading as the guide draws it (the bulb 67018, the palette 27630 EMU)
+      const ikey = /Activity/.test(B.name || '') || (fc === 'F1F1F1' && /نشاط|Activity/i.test(txt(head))) ? 'palette' : 'bulb';
       set(ic, 'left', iL); set(ic, 'top', hs.top - 2);
-      const hl = M; set(hs, 'left', hl); set(hs, 'width', iL - 2 - hl);
+      const hl = M; set(hs, 'left', hl); set(hs, 'width', iL - SG.box.icon.headGap[ikey] / PT - hl);
       // the content under the heading: one guide row lower; the texts on the right side end on the margin
       const below = kids.filter(k => k !== head && k !== icon && it[k].top >= hs.top + hs.height - 2);
       if (below.length) {

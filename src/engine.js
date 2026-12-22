@@ -1155,8 +1155,11 @@ function styleTable(it, ctx, W) {
 
 // container icons: their own proportions (the pictures are cropped to the drawing), about 14×16pt as in the skill
 // the box icons as SG 4.4 draws them (Zaher's legend file, 2026-12-21), in pt
-const ICON_WH = {"star": [13.5, 13.3], "bulb": [11.1, 15.4], "book": [14.1, 15.9], "target": [15.8, 19.8], "palette": [14.9, 13.3], "einstein": [14.6, 14.5], "alien": [12.8, 14.5]};
+const ICON_WH = {"star": [13.5, 13.3], "bulb": [11.1, 15.4], "book": [14.1, 15.9], "target": [15.8, 19.8], "palette": [13.52, 12.12], "einstein": [14.6, 14.5], "alien": [12.8, 14.5]};
 const iconW = k => (ICON_WH[k] || [14.1, 15.9])[0] * PT, iconH = k => (ICON_WH[k] || [14.1, 15.9])[1] * PT;
+// SG 4.4 p.57–59: a frame's icon on the right margin (the book 33340 EMU past it), and the green line in the book's middle
+const iconL = (k, W) => W - M + ((SG.box.icon.over || {})[k] || 0) - iconW(k);
+const headGap = k => (SG.box.icon.headGap || {})[k] || 2 * PT;
 // ---------- pictures ----------
 function stylePic(it, inBox) {
   const doc = it.c.ownerDocument;
@@ -2007,11 +2010,11 @@ function applyRole(pkg, role, opt) {
       rec.box = true; rec.boxType = role; rec.top = top; rec.x = tx; rec.w = tw; rec.boxX = bx; rec.boxW = bw;
       if (B.icon) {
         const bulb = B.icon === 'bulb';
-        const ic = frag(doc, picX('UULA ' + B.name + ' Icon', rels.image(B.icon), role === 'other' ? bx + bw - 18 * PT : Math.max(tx + tw + 2 * PT, W - M - iconW(B.icon)), role === 'other' ? top + 2 * PT : top + ROW - 2 * PT, iconW(B.icon), iconH(B.icon)));
+        const ic = frag(doc, picX('UULA ' + B.name + ' Icon', rels.image(B.icon), role === 'other' ? bx + bw - 18 * PT : Math.max(tx + tw + 2 * PT, iconL(B.icon, W)), role === 'other' ? top + 2 * PT : top + ROW - 2 * PT, iconW(B.icon), iconH(B.icon)));
         spTree.insertBefore(ic, t.el.nextSibling); rec.iconEl = ic;
       }
       // p.57: the green line only from three lines of text (up to two: no line)
-      if (B.line && est >= SG.box.quote.lineMinLines * 169277 * 0.85) { const ln = frag(doc, lineX(W - 40 * PT, top + ROW + 17 * PT, Math.max(ROW, est - 17 * PT), B.line)); spTree.insertBefore(ln, t.el.nextSibling); rec.lineEl = ln; }
+      if (B.line && est >= SG.box.quote.lineMinLines * 169277 * 0.85) { const ln = frag(doc, lineX(iconL(B.icon, W) + SG.box.line.dx, t.g.y + SG.box.line.top, Math.max(ROW, est - SG.box.line.top - SG.box.line.endUp), B.line)); spTree.insertBefore(ln, t.el.nextSibling); rec.lineEl = ln; }
       rec.boxEl = box;
       // the pane puts the object on the grid and moves what is under it (with the real heights)
     }
@@ -2567,12 +2570,12 @@ function wrapBox(pkg, type) {
   let icon = null, line = null;
   if (B.icon) {
     const bulb = B.icon === 'bulb';
-    icon = frag(doc, picX('UULA ' + B.name + ' Icon', rels.image(B.icon), small ? x1 + 6 * PT : besideR ? x1 - 16 * PT : W - M - iconW(B.icon), small ? top + 2 * PT : top + ROW - 2 * PT, iconW(B.icon), iconH(B.icon)));
+    icon = frag(doc, picX('UULA ' + B.name + ' Icon', rels.image(B.icon), small ? x1 + 6 * PT : besideR ? x1 - 16 * PT : iconL(B.icon, W), small ? top + 2 * PT : top + ROW - 2 * PT, iconW(B.icon), iconH(B.icon)));
     spTree.appendChild(icon);
   }
   // the green line at the frame's right side: beside something on the right, inside the narrowed frame (Design test
   // 2026-12-22: it stayed at the page's side, far from the frame, and pushed what was beside the frame down)
-  if (B.line && (y1 - y0) >= SG.box.quote.lineMinLines * 169277 * 0.85) { line = frag(doc, lineX(besideR ? x1 + 4 * PT : W - 40 * PT, top + ROW + 17 * PT, Math.max(ROW, (y1 - y0) - 17 * PT), B.line)); spTree.appendChild(line); }
+  if (B.line && (y1 - y0) >= SG.box.quote.lineMinLines * 169277 * 0.85) { line = frag(doc, lineX(besideR ? x1 + 4 * PT : iconL(B.icon, W) + SG.box.line.dx, y0 + SG.box.line.top, Math.max(ROW, (y1 - y0) - SG.box.line.top - SG.box.line.endUp), B.line)); spTree.appendChild(line); }
   markNames(doc);
   const order = topItems(doc);
   return { xml: serialize(doc), rels, W, H, small, minH: B.grad ? 68 * PT : 0,
@@ -3015,7 +3018,7 @@ return {
   NS, PT, ROW, M, FOOT, C, STY, BOX, openPackage, buildPackage, parseXml, serialize, restyle, layout, applyLayout, splitParts, splitPoint, markNames, MARK, applyRole, wrapBox, gridOver, flipChoices, arrangeChoices, qrLink, fillCorrect, WRAP, reflow, spacing, align, findSolutions, hideSolutions, showSolutions, hasSolutions, TEXT_ROLES, BOX_ROLES, G, Y0, snapUp, snapX,
   // used by the templates module
   tableSizes, rowHeights, tableWidth, tableFit, picRoom, picLike, picDims, takeText,
-  fixSwappedPics, util: { besideRoom, pX, txX, boxX, gradBoxX, practiceSepX, picX, pillX, pillW, lineX, tableX, otherFormX, otherFormRight, cancelledX, cancelledIcon, cancelledBounds, makeRels, frag, topItems, core, cnvOf, maxId, spTreeOf, kid, kids, desc, xfrmOf, geomOf, setNext: n => { NEXT = n; }, snapUp, yearText, pageNumX, estimateText, iconW, iconH }
+  fixSwappedPics, util: { besideRoom, pX, txX, boxX, gradBoxX, practiceSepX, picX, pillX, pillW, lineX, tableX, otherFormX, otherFormRight, cancelledX, cancelledIcon, cancelledBounds, makeRels, frag, topItems, core, cnvOf, maxId, spTreeOf, kid, kids, desc, xfrmOf, geomOf, setNext: n => { NEXT = n; }, snapUp, iconL, headGap, yearText, pageNumX, estimateText, iconW, iconH }
 };
 })();
 if (typeof module !== 'undefined') module.exports = UR;

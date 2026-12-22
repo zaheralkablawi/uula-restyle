@@ -301,6 +301,11 @@ const SG = (() => {
     box: {
       // p.58–60: under the heading of a note, an activity or «من المريخ» the text starts one guide row lower, its right edge on the margin (under the icon's)
       textGap: 1,
+      // the icons and the green line as the guide's XML draws them (p.57 book, p.58 bulb, p.59 palette): how far the icon's
+      // right edge goes past the right margin, the room between the icon and its heading, the line from the book's left
+      // edge (its middle), from 249659 under the first text's top to 51106 above the bottom of the main text
+      icon: { over: { book: 33340 }, headGap: { book: 45254, bulb: 67018, palette: 27630, alien: 67018, einstein: 67018 } },
+      line: { dx: 88398, top: 249659, endUp: 51106 },
       // «أسئلة من المريخ»: its heading in the grey of the unit title (A6A6A6, engine C.chapter), Zaher 2026-12-22
       mars: { head: 'A6A6A6' },
       note: { fill: 'FBEBD3' },
@@ -1739,8 +1744,11 @@ function styleTable(it, ctx, W) {
 
 // container icons: their own proportions (the pictures are cropped to the drawing), about 14×16pt as in the skill
 // the box icons as SG 4.4 draws them (Zaher's legend file, 2026-12-21), in pt
-const ICON_WH = {"star": [13.5, 13.3], "bulb": [11.1, 15.4], "book": [14.1, 15.9], "target": [15.8, 19.8], "palette": [14.9, 13.3], "einstein": [14.6, 14.5], "alien": [12.8, 14.5]};
+const ICON_WH = {"star": [13.5, 13.3], "bulb": [11.1, 15.4], "book": [14.1, 15.9], "target": [15.8, 19.8], "palette": [13.52, 12.12], "einstein": [14.6, 14.5], "alien": [12.8, 14.5]};
 const iconW = k => (ICON_WH[k] || [14.1, 15.9])[0] * PT, iconH = k => (ICON_WH[k] || [14.1, 15.9])[1] * PT;
+// SG 4.4 p.57–59: a frame's icon on the right margin (the book 33340 EMU past it), and the green line in the book's middle
+const iconL = (k, W) => W - M + ((SG.box.icon.over || {})[k] || 0) - iconW(k);
+const headGap = k => (SG.box.icon.headGap || {})[k] || 2 * PT;
 // ---------- pictures ----------
 function stylePic(it, inBox) {
   const doc = it.c.ownerDocument;
@@ -2591,11 +2599,11 @@ function applyRole(pkg, role, opt) {
       rec.box = true; rec.boxType = role; rec.top = top; rec.x = tx; rec.w = tw; rec.boxX = bx; rec.boxW = bw;
       if (B.icon) {
         const bulb = B.icon === 'bulb';
-        const ic = frag(doc, picX('UULA ' + B.name + ' Icon', rels.image(B.icon), role === 'other' ? bx + bw - 18 * PT : Math.max(tx + tw + 2 * PT, W - M - iconW(B.icon)), role === 'other' ? top + 2 * PT : top + ROW - 2 * PT, iconW(B.icon), iconH(B.icon)));
+        const ic = frag(doc, picX('UULA ' + B.name + ' Icon', rels.image(B.icon), role === 'other' ? bx + bw - 18 * PT : Math.max(tx + tw + 2 * PT, iconL(B.icon, W)), role === 'other' ? top + 2 * PT : top + ROW - 2 * PT, iconW(B.icon), iconH(B.icon)));
         spTree.insertBefore(ic, t.el.nextSibling); rec.iconEl = ic;
       }
       // p.57: the green line only from three lines of text (up to two: no line)
-      if (B.line && est >= SG.box.quote.lineMinLines * 169277 * 0.85) { const ln = frag(doc, lineX(W - 40 * PT, top + ROW + 17 * PT, Math.max(ROW, est - 17 * PT), B.line)); spTree.insertBefore(ln, t.el.nextSibling); rec.lineEl = ln; }
+      if (B.line && est >= SG.box.quote.lineMinLines * 169277 * 0.85) { const ln = frag(doc, lineX(iconL(B.icon, W) + SG.box.line.dx, t.g.y + SG.box.line.top, Math.max(ROW, est - SG.box.line.top - SG.box.line.endUp), B.line)); spTree.insertBefore(ln, t.el.nextSibling); rec.lineEl = ln; }
       rec.boxEl = box;
       // the pane puts the object on the grid and moves what is under it (with the real heights)
     }
@@ -3151,12 +3159,12 @@ function wrapBox(pkg, type) {
   let icon = null, line = null;
   if (B.icon) {
     const bulb = B.icon === 'bulb';
-    icon = frag(doc, picX('UULA ' + B.name + ' Icon', rels.image(B.icon), small ? x1 + 6 * PT : besideR ? x1 - 16 * PT : W - M - iconW(B.icon), small ? top + 2 * PT : top + ROW - 2 * PT, iconW(B.icon), iconH(B.icon)));
+    icon = frag(doc, picX('UULA ' + B.name + ' Icon', rels.image(B.icon), small ? x1 + 6 * PT : besideR ? x1 - 16 * PT : iconL(B.icon, W), small ? top + 2 * PT : top + ROW - 2 * PT, iconW(B.icon), iconH(B.icon)));
     spTree.appendChild(icon);
   }
   // the green line at the frame's right side: beside something on the right, inside the narrowed frame (Design test
   // 2026-12-22: it stayed at the page's side, far from the frame, and pushed what was beside the frame down)
-  if (B.line && (y1 - y0) >= SG.box.quote.lineMinLines * 169277 * 0.85) { line = frag(doc, lineX(besideR ? x1 + 4 * PT : W - 40 * PT, top + ROW + 17 * PT, Math.max(ROW, (y1 - y0) - 17 * PT), B.line)); spTree.appendChild(line); }
+  if (B.line && (y1 - y0) >= SG.box.quote.lineMinLines * 169277 * 0.85) { line = frag(doc, lineX(besideR ? x1 + 4 * PT : iconL(B.icon, W) + SG.box.line.dx, y0 + SG.box.line.top, Math.max(ROW, (y1 - y0) - SG.box.line.top - SG.box.line.endUp), B.line)); spTree.appendChild(line); }
   markNames(doc);
   const order = topItems(doc);
   return { xml: serialize(doc), rels, W, H, small, minH: B.grad ? 68 * PT : 0,
@@ -3599,7 +3607,7 @@ return {
   NS, PT, ROW, M, FOOT, C, STY, BOX, openPackage, buildPackage, parseXml, serialize, restyle, layout, applyLayout, splitParts, splitPoint, markNames, MARK, applyRole, wrapBox, gridOver, flipChoices, arrangeChoices, qrLink, fillCorrect, WRAP, reflow, spacing, align, findSolutions, hideSolutions, showSolutions, hasSolutions, TEXT_ROLES, BOX_ROLES, G, Y0, snapUp, snapX,
   // used by the templates module
   tableSizes, rowHeights, tableWidth, tableFit, picRoom, picLike, picDims, takeText,
-  fixSwappedPics, util: { besideRoom, pX, txX, boxX, gradBoxX, practiceSepX, picX, pillX, pillW, lineX, tableX, otherFormX, otherFormRight, cancelledX, cancelledIcon, cancelledBounds, makeRels, frag, topItems, core, cnvOf, maxId, spTreeOf, kid, kids, desc, xfrmOf, geomOf, setNext: n => { NEXT = n; }, snapUp, yearText, pageNumX, estimateText, iconW, iconH }
+  fixSwappedPics, util: { besideRoom, pX, txX, boxX, gradBoxX, practiceSepX, picX, pillX, pillW, lineX, tableX, otherFormX, otherFormRight, cancelledX, cancelledIcon, cancelledBounds, makeRels, frag, topItems, core, cnvOf, maxId, spTreeOf, kid, kids, desc, xfrmOf, geomOf, setNext: n => { NEXT = n; }, snapUp, iconL, headGap, yearText, pageNumX, estimateText, iconW, iconH }
 };
 })();
 if (typeof module !== 'undefined') module.exports = UR;
@@ -5353,14 +5361,20 @@ function place(id, W, top, built, heights) {
     if (ik >= 0 && box.small) out[ik] = { x: W - M - 18 * PT, y: top + 2 * PT };
     else if (ik >= 0) {
       // SG 4.4 p.58–60: the icon's right edge on the margin (the bulb, the palette and Einstein alike), the heading just left of it
-      const iL = W - M - U.iconW(box.icon);
+      const iL = U.iconL(box.icon, W), gp = U.headGap(box.icon);
       out[ik] = { x: iL, y: top + G - 2 * PT };
       built.shapes.forEach((sh, k) => {
-        if (sh.role === 'cell' && sh.row === 0 && sh.t === 'text' && out[k].w != null && out[k].x + out[k].w > iL - 2 * PT) out[k].w = Math.max(40 * PT, iL - 2 * PT - out[k].x);
+        if (sh.role === 'cell' && sh.row === 0 && sh.t === 'text' && out[k].w != null && out[k].x + out[k].w > iL - gp) out[k].w = Math.max(40 * PT, iL - gp - out[k].x);
       });
     }
     const lk = built.shapes.findIndex(x => x.role === 'line');
-    if (lk >= 0) out[lk] = { x: W - 40 * PT, y: top + G + 17 * PT, w: 0, h: Math.max(ROW, bottom - (top + G + 17 * PT)) };
+    if (lk >= 0) {
+      // p.57: from under the first text's top to just above the bottom of the main text (the longest), not the source
+      const tx = built.shapes.map((sh, k) => sh.role === 'cell' && sh.t === 'text' && out[k] ? out[k] : null).filter(Boolean);
+      const y0 = tx.length ? Math.min(...tx.map(o => o.y)) : top + G, main = tx.reduce((a, o) => (!a || (o.h || 0) > (a.h || 0) ? o : a), null);
+      const yE = main && main.h ? main.y + main.h - SG.box.line.endUp : bottom;
+      out[lk] = { x: U.iconL(box.icon, W) + SG.box.line.dx, y: y0 + SG.box.line.top, w: 0, h: Math.max(ROW, yE - (y0 + SG.box.line.top)) };
+    }
     bottom = top + h;
   }
   return { pos: out, bottom };
@@ -5765,13 +5779,19 @@ const INSTR_H = 169277, INSTR_GAP = 247914, INSTR_D = 214593, INSTR_UP = 34094;
 const INSTR_TF = ['ظلل        إذا كانت العبارة صحيحة و', '        إذا كانت العبارة خاطئة'], INSTR_MCQ = 'ظلل رمز الدائرة الدال على الإجابة الصحيحة :';
 const INSTR_MATCH = 'اختر من القائمة (2) ما يناسب كل تمرين في القائمة (1)';
 const redR = (t, lang) => '<a:r><a:rPr lang="' + (lang || 'ar-EG') + '" sz="1100" b="1" dirty="0"><a:solidFill><a:srgbClr val="FF0000"/></a:solidFill>' + FONT + '</a:rPr><a:t xml:space="preserve">' + esc(t) + '</a:t></a:r>';
+// Zaher 2026-12-22: the two letters are written in the line's own text, each in its circle (ⓐ ⓑ), not drawn circles
+// over it; Arabic letters have no circled character, so the letter takes the combining circle U+20DD
+function instrTF(ar) {
+  const c = l => ar ? l + '\u20DD' : l;
+  return redR('ظلل ') + redR(ar ? c('أ') : 'ⓐ', ar ? 'ar-KW' : 'en-US') + redR(' إذا كانت العبارة صحيحة و ') + redR(ar ? c('ب') : 'ⓑ', ar ? 'ar-KW' : 'en-US') + redR(' إذا كانت العبارة خاطئة');
+}
 function instrX(kind, W, y, ar) {
   const CW = W - 2 * M;
   let x = '<p:sp><p:nvSpPr><p:cNvPr id="' + nid() + '" name="UULA Objective Instruction"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="' + M + '" y="' + Math.round(y) + '"/><a:ext cx="' + CW + '" cy="' + INSTR_H + '"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></p:spPr>'
     + '<p:txBody><a:bodyPr wrap="square" lIns="0" tIns="0" rIns="0" bIns="0" rtlCol="0"><a:spAutoFit/></a:bodyPr><a:lstStyle/><a:p><a:pPr marR="0" algn="r" rtl="1">' + SPC + '<a:buNone/></a:pPr>'
-    + (kind === 'tf' ? redR(INSTR_TF[0]) + redR(INSTR_TF[1]) : redR(kind === 'match' ? INSTR_MATCH : INSTR_MCQ))
+    + (kind === 'tf' ? instrTF(ar) : redR(kind === 'match' ? INSTR_MATCH : INSTR_MCQ))
     + '<a:endParaRPr lang="ar-KW" sz="1100" b="1" dirty="0"><a:solidFill><a:srgbClr val="FF0000"/></a:solidFill>' + FONT + '</a:endParaRPr></a:p></p:txBody></p:sp>';
-  if (kind === 'tf') [[488823, ar ? 'أ' : 'a'], [2215388, ar ? 'ب' : 'b']].forEach(([off, l]) => {
+  if (kind === 'tf' && false) [[488823, ar ? 'أ' : 'a'], [2215388, ar ? 'ب' : 'b']].forEach(([off, l]) => {
     x += '<p:sp><p:nvSpPr><p:cNvPr id="' + nid() + '" name="UULA Instruction Circle"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="' + (M + CW - off) + '" y="' + Math.round(y - INSTR_UP) + '"/><a:ext cx="' + INSTR_D + '" cy="' + INSTR_D + '"/></a:xfrm>'
       + '<a:prstGeom prst="ellipse"><a:avLst/></a:prstGeom><a:noFill/><a:ln w="12700"><a:solidFill><a:srgbClr val="FF0000"/></a:solidFill></a:ln></p:spPr>'
       + '<p:txBody><a:bodyPr lIns="0" tIns="0" rIns="0" bIns="0" rtlCol="0" anchor="ctr"><a:noAutofit/></a:bodyPr><a:lstStyle/><a:p><a:pPr algn="ctr"><a:buNone/></a:pPr>' + redR(l, ar ? 'ar-KW' : 'en-US') + '</a:p></p:txBody></p:sp>';
@@ -7531,7 +7551,7 @@ if (typeof module !== 'undefined') module.exports = UW;
 <script>(() => {
 'use strict';
 const $ = id => document.getElementById(id);
-const VER = '2.0', BUILD = '2026-12-23 01:42';   // BUILD: filled by build.py (date and time of the build, Kuwait)
+const VER = '2.0', BUILD = '2026-12-23 02:04';   // BUILD: filled by build.py (date and time of the build, Kuwait)
 const PT = UR.PT;
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
 const load = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
@@ -8196,7 +8216,9 @@ async function insertTemplate(tid, beside) {
         const rest = sh.items.filter(x => !mine.has(x.id) && !/^UULA (Footer|Watermark)|^CustomPageNumber_/.test((x.name || '').replace(/ #ur\d+$/, '')) && !(x.width > W * 0.85 && x.height > H * 0.6) && x.top < H - 54);
         const onPage = rest.filter(x => x.left < W && x.left + x.width > 0);
         if (onPage.length) {
-          const ROWE = 13.39, Y0 = 22.58, want = Y0 + Math.ceil((pl.bottom / PT + ROWE - Y0 - 0.3) / (ROWE / 2)) * (ROWE / 2);
+          // as ↕ leaves it (SG p.22: three guide rows after the lesson name, from the row its text ends on)
+          const G = UR.G / PT, Y0 = 22.58, endRow = y => Y0 + Math.max(0, Math.ceil((y - Y0 - 0.3) / G - SG.spacing.overflowRow)) * G;
+          const want = endRow(pl.bottom / PT) + ((tid === 'lesson' || tid === 'header') ? SG.spacing.afterLesson : 1) * G;
           const dy = want - Math.min(...onPage.map(x => x.top));
           if (dy > 0.3) { rest.forEach(x => { x.top = x.top + dy; }); r.pushed = true; r.pushOver = Math.max(...onPage.map(x => x.top + x.height)) > H - 54 + 1; await ctx.sync(); }
         }
@@ -8214,18 +8236,35 @@ async function insertTemplate(tid, beside) {
           const t0 = Math.min(...own.map(x => x.top)), above = rest.filter(x => x.top < t0 - 2);
           const low = above.length ? Math.max(...above.map(x => x.top + x.height)) : -1, want = low + UR.G / PT;
           if (low > 0 && want - t0 > 1) { own.forEach(x => { x.top = x.top + (want - t0); }); pl.bottom += (want - t0) * PT; await ctx.sync(); }
-        }
+          // then ↕'s own rules between the new objects and the row just above them (Zaher 2026-12-22: an inserted
+          // question or frame moved when ↕ was pressed after it): the same functions, so a ↕ afterwards moves nothing
+          if (above.length) {
+            const lowest = above.reduce((a, b) => (b.top + b.height > a.top + a.height ? b : a));
+            const row = above.filter(x => x.top < lowest.top + lowest.height - 0.5 && x.top + x.height > lowest.top + 0.5 && !(x.width < 3 && x.height > H * 0.4) && !/^UULA Column Divider/.test(x.name || ''));
+            r.settle = { own: own.map(x => x.id), row: row.map(x => x.id) };
+          }
+        } else if (own.length) r.settle = { own: own.map(x => x.id), row: [] };
       }
       r.fitsReal = pl.bottom <= pkg.slideH - UR.FOOT;
       ctx.presentation.setSelectedSlides([newId]); await ctx.sync();
       try { ctx.presentation.slides.getItem(newId).setSelectedShapes([]); await ctx.sync(); } catch (e) {}
     });
     await unmark(newId);
+    if (r.settle) await settleNew(newId, r.settle).catch(() => {});
     const nm = tplName(tid); if (room) { tsay(L('أُضيف «' + nm[0] + '» بجانب الصورة، يملأ المكان حتى الصورة.', '«' + nm[1] + '» was added beside the picture, filling the room up to it.')); return; }
     if (URT.getOpt().pill) tsay(L('حُوِّل المربع إلى «' + nm[0] + '» في مكانه.', 'The box became a «' + nm[1] + '» in its place.')); else
     tsay(r.fitsReal === false ? L('تمت إضافة «' + nm[0] + '»، لكنه تجاوز أسفل الصفحة.', '«' + nm[1] + '» was added, but it goes past the bottom of the page.') : r.pushed ? (r.pushOver ? L('تمت إضافة «' + nm[0] + '» أعلى الصفحة ونزل المحتوى تحته، لكن المحتوى تجاوز أسفل الصفحة.', '«' + nm[1] + '» was added at the top and the content moved down, but it now goes past the bottom of the page.') : L('تمت إضافة «' + nm[0] + '» أعلى الصفحة، ونزل المحتوى تحته.', '«' + nm[1] + '» was added at the top; the content moved down under it.')) : URT.spec(tid, 6858000).fixed ? L('تمت إضافة «' + nm[0] + '» أعلى الصفحة.', '«' + nm[1] + '» was added at the top.') : L('تمت إضافة «' + nm[0] + '» في الأسفل.', '«' + nm[1] + '» was added at the bottom.'));
   } catch (e) { tsay(L('تعذّرت الإضافة: ', 'Could not insert: ') + errText(e)); }
   finally { busy = false; lock(); }
+}
+
+// an inserted template is laid out by ↕ itself (its boxes as boxLayout sets them, the gap above it as spaceSlide
+// gives it), only between the new objects and the row above them: nothing else on the slide moves
+async function settleNew(id, s) {
+  const bx = await boxLayout(id, s.own).catch(() => null);
+  const ids = [...s.row, ...s.own];
+  if (ids.length > 1) { const r = await spaceSlide(id, ids, bx && bx.boxes); if (r.status !== 'big' && bx && bx.boxes.length) await boxLayout(id, s.own).catch(() => null); }
+  await run(async ctx => { try { ctx.presentation.slides.getItem(id).setSelectedShapes([]); await ctx.sync(); } catch (e) {} });
 }
 
 // ---------- one object at a time ----------
@@ -8597,7 +8636,7 @@ async function objPress(kind) {
     } else r = UOBJ.insert(pkg, kind, { dir: mcqDir, letters: objLet, prevNum: pv.n, prevXml: pv.xml });
     const newId = await insertAfter(await UR.buildPackage(pkg, r.xml, null), slideId);
     await deleteSlide(slideId); slideId = null;
-    let over = false;
+    let over = false, settle = null;
     await run(async ctx => {
       const sh = ctx.presentation.slides.getItem(newId).shapes;
       sh.load('items/id,items/name,items/left,items/top,items/width,items/height'); await ctx.sync();
@@ -8629,10 +8668,19 @@ async function objPress(kind) {
       for (const [k, m] of Object.entries(mv)) if (m.y != null) sh.items[+k].top = m.y / PT;
       await ctx.sync();
       const lt = sh.items[parts[parts.length - 1].tk]; over = lt.top + lt.height > H - 54 + 1;
+      // a new table (nothing selected): laid out by ↕'s own rules against the row above it (Zaher 2026-12-22)
+      if (!marked && !room && !r.restyled) {
+        const own = group.map(k => sh.items[k]), t0 = Math.min(...own.map(s => s.top));
+        const above = sh.items.filter(s => !group.includes(sh.items.indexOf(s)) && !rects[sh.items.indexOf(s)].fixed && s.top + s.height <= t0 + 1 && !(s.width > W * 0.85 && s.height > H * 0.6));
+        let row = [];
+        if (above.length) { const lo = above.reduce((a, b) => (b.top + b.height > a.top + a.height ? b : a)); row = above.filter(x => x.top < lo.top + lo.height - 0.5 && x.top + x.height > lo.top + 0.5 && !(x.width < 3 && x.height > H * 0.4) && !/^UULA Column Divider/.test(x.name || '')); }
+        settle = { own: own.map(s => s.id), row: row.map(s => s.id) };
+      }
       ctx.presentation.setSelectedSlides([newId]); await ctx.sync();
       try { ctx.presentation.slides.getItem(newId).setSelectedShapes(parts.map(x => sh.items[x.tk].id)); await ctx.sync(); } catch (e) {}
     });
     await unmark(newId);
+    if (settle) await settleNew(newId, settle).catch(() => {});
     const look = (r.ar ? L(' (حروف أ ب', ' (letters أ ب') : L(' (حروف a b', ' (letters a b')) + (r.rtl ? L('، من اليمين)', ', from the right)') : L('، من اليسار)', ', from the left)'));
     const many = (r.parts || []).length > 1;
     if (r.restyled) { say(L('صُمِّم ' + (many ? r.parts.length + ' جداول' : 'الجدول') + ' بتصميم ' + nm, (many ? r.parts.length + ' tables were' : 'The table was') + ' restyled as a ' + nm) + look + '.'); return; }
@@ -10205,19 +10253,21 @@ async function boxLayout(id, only) {
       if (only && !only.includes(B.id) && !kids.some(k => only.includes(it[k].id))) return true;
       const ic = it[icon];
       // the book on the margin when it was near it (a box narrowed beside a figure keeps its own side)
-      if (Math.abs(ic.left + ic.width - (W - M)) < 30) set(ic, 'left', W - M - ic.width);
+      const over = (SG.box.icon.over.book || 0) / PT, gap = (SG.box.icon.headGap.book || 2 * PT) / PT;
+      if (Math.abs(ic.left + ic.width - (W - M)) < 30) set(ic, 'left', W - M + over - ic.width);   // p.57: the book a little past the margin
       set(ic, 'top', hs.top - 2);   // as the box is made (engine: the book 2pt over the heading's top)
       // the heading clear of the book
-      if (hs.left + hs.width > ic.left - 2 && hs.left < ic.left) set(hs, 'width', Math.max(10, ic.left - 2 - hs.left));
+      if (hs.left + hs.width > ic.left - gap && hs.left < ic.left) set(hs, 'width', Math.max(10, ic.left - gap - hs.left));
       // the green line: a thin upright line inside the box near the book
       const cx = ic.left + ic.width / 2;
       const ln = kids.find(k => k !== icon && (it[k].type === 'Line' || it[k].width < 4) && it[k].height > 12 && Math.abs(it[k].left + it[k].width / 2 - cx) < 20);
       if (ln != null) {
         // as the box is made: from 17pt under the heading's top to the bottom of the last thing in the box
-        const L = it[ln], top = hs.top + 17;
-        const ends = kids.filter(k => k !== ln && k !== icon && it[k].top > hs.top + 1 && it[k].width > 30).map(k => it[k].top + it[k].height);
-        const bot = ends.length ? Math.max(...ends) : L.top + L.height;
-        set(L, 'left', cx - L.width / 2); set(L, 'top', top); set(L, 'height', Math.max(G, bot - top));
+        // p.57: from 249659 under the first text's top to 51106 above the bottom of the main (longest) text, in the book's middle
+        const L = it[ln], top = hs.top + SG.box.line.top / PT;
+        const main = texts.reduce((a, k) => (a == null || it[k].height > it[a].height ? k : a), null);
+        const bot = main != null ? it[main].top + it[main].height - SG.box.line.endUp / PT : L.top + L.height;
+        set(L, 'left', ic.left + SG.box.line.dx / PT - L.width / 2); set(L, 'top', top); set(L, 'height', Math.max(G, bot - top));
       }
       return true;
     };
@@ -10238,8 +10288,10 @@ async function boxLayout(id, only) {
       found.push(B.id);
       if (only && !only.includes(B.id) && !kids.some(k => only.includes(it[k].id))) continue;
       const ic = it[icon], iL = W - M - ic.width;
+      // p.58–59: the room between the icon and its heading as the guide draws it (the bulb 67018, the palette 27630 EMU)
+      const ikey = /Activity/.test(B.name || '') || (fc === 'F1F1F1' && /نشاط|Activity/i.test(txt(head))) ? 'palette' : 'bulb';
       set(ic, 'left', iL); set(ic, 'top', hs.top - 2);
-      const hl = M; set(hs, 'left', hl); set(hs, 'width', iL - 2 - hl);
+      const hl = M; set(hs, 'left', hl); set(hs, 'width', iL - SG.box.icon.headGap[ikey] / PT - hl);
       // the content under the heading: one guide row lower; the texts on the right side end on the margin
       const below = kids.filter(k => k !== head && k !== icon && it[k].top >= hs.top + hs.height - 2);
       if (below.length) {

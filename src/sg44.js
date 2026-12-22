@@ -24,6 +24,11 @@ const SG = (() => {
     box: {
       // p.58–60: under the heading of a note, an activity or «من المريخ» the text starts one guide row lower, its right edge on the margin (under the icon's)
       textGap: 1,
+      // the icons and the green line as the guide's XML draws them (p.57 book, p.58 bulb, p.59 palette): how far the icon's
+      // right edge goes past the right margin, the room between the icon and its heading, the line from the book's left
+      // edge (its middle), from 249659 under the first text's top to 51106 above the bottom of the main text
+      icon: { over: { book: 33340 }, headGap: { book: 45254, bulb: 67018, palette: 27630, alien: 67018, einstein: 67018 } },
+      line: { dx: 88398, top: 249659, endUp: 51106 },
       // «أسئلة من المريخ»: its heading in the grey of the unit title (A6A6A6, engine C.chapter), Zaher 2026-12-22
       mars: { head: 'A6A6A6' },
       note: { fill: 'FBEBD3' },

@@ -1217,7 +1217,7 @@ function setMcqDir(v, store) {
 const subjLtr = () => !!(USUB.LIST.find(x => x.id === subject) || {}).ltr;
 function buildRoleList() {
   const host = $('roles');
-  { const park = document.querySelector('[data-pane="ins"]'); for (const k of ['solBox', 'numBox']) { const nb = $(k); if (nb && park && nb.parentNode !== park) park.appendChild(nb); } }
+  { const park = document.querySelector('[data-pane="ins"]'); for (const k of ['solBox', 'numBox', 'docxBox']) { const nb = $(k); if (nb && park && nb.parentNode !== park) park.appendChild(nb); } }
   host.innerHTML = '';
   { const x = USUB.LIST.find(y => y.id === subject); $('subjLbl').textContent = x ? L(x.short || x.ar, x.en) : subjName(subject); }   // the short name on the switch (the top row must not overflow)
   { const x = USUB.LIST.find(y => y.id === subject); const ic = $('subjBtn').querySelector('svg'); if (x && ic) ic.outerHTML = subjSvg(x, 14); }
@@ -1271,6 +1271,12 @@ function buildRoleList() {
       }
     }
     d.appendChild(grid); host.appendChild(d);
+  }
+  // Zaher 2026-12-22: «إدراج ملف وورد» is a card of the «عام» page (it was in ☰ since 12-15); PowerPoint only
+  if (subject === 'general' && $('docxBox') && !isWord) {
+    const { d } = groupCard('obj', 'docx', L('ملف وورد', 'Word file'), '2B579A');
+    d.querySelector('.gt').title = L('ملف وورد مميَّز ← كل جزء في مربع بستايل علا', 'Tagged Word file → each part in its own UULA-style box');
+    d.appendChild($('docxBox')); host.appendChild(d);
   }
   // Zaher 2026-12-21: the page numbers are a card of the «عام» page (the «أدوات» tab is gone)
   if (subject === 'general' && $('numBox')) {

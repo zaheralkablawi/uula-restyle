@@ -33,7 +33,9 @@ function paraSig(p, txBox) {
   const pr = kid(p, 'pPr', A);
   const g = (a, d) => (pr && pr.getAttribute(a)) || d;
   const bu = pr ? (kid(pr, 'buNone', A) ? 'none' : kid(pr, 'buChar', A) ? 'char:' + kid(pr, 'buChar', A).getAttribute('char') : kid(pr, 'buAutoNum', A) ? 'num' : txBox ? 'none' : 'inherit') : (txBox ? 'none' : 'inherit');
-  return [g('algn', 'l'), g('rtl', '0'), g('marL', '0'), g('indent', '0'), g('lvl', '0'), pct(pr, 'lnSpc', 'p100000'), pct(pr, 'spcBef', 's0'), pct(pr, 'spcAft', 's0'), bu].join(',');
+  return [g('algn', 'l'), g('rtl', '0'), g('marL', '0'), g('indent', '0'), g('lvl', '0'), pct(pr, 'lnSpc', 'p100000'), pct(pr, 'spcBef', 's0'), pct(pr, 'spcAft', 's0'), bu,
+    // tab stops (verse halves, Design re-test 2026-12-22): the API can't write them, so a change to them takes the full way
+    pr && kid(pr, 'tabLst', A) ? [...kid(pr, 'tabLst', A).children].map(t => t.getAttribute('pos') + t.getAttribute('algn')).join(';') : ''].join(',');
 }
 // the text of a paragraph, character by character with its look
 function runChars(p) {

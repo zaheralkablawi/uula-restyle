@@ -769,11 +769,14 @@ const USUB = (() => {
         if (!cut) continue;
         let pPr = kidsA(p, 'pPr')[0];
         if (!pPr) { pPr = mk(doc, 'pPr'); p.insertBefore(pPr, p.firstChild); }
-        pPr.setAttribute('marL', '0'); pPr.setAttribute('indent', '0'); pPr.setAttribute('algn', 'r'); pPr.setAttribute('rtl', '1');
+        // hanging indent at the second column: a long second half wraps under itself, not under the first half
+        // (Design re-test 2026-12-22)
+        const col2 = Math.round((P.right - P.half2) * k0);
+        pPr.setAttribute('marL', String(col2)); pPr.setAttribute('indent', String(-col2)); pPr.setAttribute('algn', 'r'); pPr.setAttribute('rtl', '1');
         kidsA(pPr, 'tabLst').forEach(x => pPr.removeChild(x));
         // algn="r": in an RTL paragraph PowerPoint for Mac starts the second half AT the stop (with "l" it ended there, so
         // normal-length halves stuck together; Design test 2026-12-22, tried on Mac)
-        const tl = U.frag(doc, '<a:tabLst><a:tab pos="' + Math.round((P.right - P.half2) * k0) + '" algn="r"/></a:tabLst>');
+        const tl = U.frag(doc, '<a:tabLst><a:tab pos="' + col2 + '" algn="r"/></a:tabLst>');
         const after = [...pPr.children].find(x => x.localName === 'defRPr' || x.localName === 'extLst') || null;
         pPr.insertBefore(tl, after);
         any = true;

@@ -3356,6 +3356,7 @@ function lock() {
   undoPaint(); opPaint();
   ['docxBtn', 'numDel', 'wAuto', 'wUntag', 'wClear', 'wMark', 'wUnmark'].forEach(k => { if ($(k)) $(k).disabled = busy || !supported; });
 }
+$('goMenu').addEventListener('click', () => { menu(false); if (!$('goBtn').disabled) $('goBtn').click(); });
 $('goBtn').addEventListener('click', async () => {
   if (busy || !supported) return;
   busy = true; lock(); res.innerHTML = '';

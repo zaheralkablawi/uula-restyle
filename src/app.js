@@ -2225,6 +2225,13 @@ function pickSymbol(btn, items) {
     const r = (btn || document.body).getBoundingClientRect();
     Object.assign(m.style, { position: 'fixed', top: Math.round(r.bottom + 2) + 'px', insetInlineStart: 'auto', left: Math.max(4, Math.round(Math.min(r.left, innerWidth - 190))) + 'px', minWidth: '180px', zIndex: 50 });
     document.body.appendChild(m);
+    // no room under the button (a card low in the pane: the menu was cut by the pane's bottom, Mac test 2026-12-22): open it above
+    const h = m.offsetHeight;
+    if (r.bottom + 2 + h > innerHeight - 4) {
+      const up = r.top - 2 - h;
+      if (up >= 4) m.style.top = Math.round(up) + 'px';
+      else Object.assign(m.style, { top: '4px', maxHeight: (innerHeight - 8) + 'px', overflowY: 'auto' });
+    }
     const close = v => { m.remove(); document.removeEventListener('click', away, true); document.removeEventListener('keydown', esc); done(v); };
     const away = e => { if (!m.contains(e.target)) { e.stopPropagation(); close(null); } };
     const esc = e => { if (e.key === 'Escape') close(null); };

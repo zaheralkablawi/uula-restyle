@@ -8,7 +8,11 @@ OUT = os.path.join(os.path.dirname(__file__), '..', 'src', 'toc.js')
 z = zipfile.ZipFile(SRC)
 def shapes(n):
     x = z.read('ppt/slides/slide%d.xml' % n).decode()
+    # drop the extension lists, but keep a link's colour (ahyp:hlinkClr val="tx"): without it the page number
+    # takes the theme's hyperlink blue and can't be read on the blue box (Mac test 2026-12-22)
+    x = re.sub(r'(<a:hlinkClick[^>]*>)<a:extLst>(.*?)</a:extLst>', lambda m: m.group(1) + '\x00' + m.group(2) + '\x01', x, flags=re.S)
     x = re.sub(r'<a:extLst>.*?</a:extLst>', '', x, flags=re.S)
+    x = x.replace('\x00', '<a:extLst>').replace('\x01', '</a:extLst>')
     out = []
     for sp in re.findall(r'<p:sp>.*?</p:sp>', x, flags=re.S):
         m = re.search(r'<a:off x="(-?\d+)" y="(-?\d+)"/><a:ext cx="(\d+)" cy="(\d+)"', sp)

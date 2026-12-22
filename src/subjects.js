@@ -251,6 +251,9 @@ const USUB = (() => {
   }
   // the Latin parts of a text, and in chemistry their subscripts and superscripts:
   // 1s², 2p⁶, 2px² (the electrons of a sub-level) and H₂O, CH₂O, (OH)₂, ₁H, ₁₁Na (an atom's count and its atomic number)
+  // the elements by atomic number: a number before a symbol is its atomic number (₁₁Na, ₁H) only when it is that element's
+  const ELEMENTS = ('H He Li Be B C N O F Ne Na Mg Al Si P S Cl Ar K Ca Sc Ti V Cr Mn Fe Co Ni Cu Zn Ga Ge As Se Br Kr Rb Sr Y Zr Nb Mo Tc Ru Rh Pd Ag Cd In Sn Sb Te I Xe ' +
+    'Cs Ba La Ce Pr Nd Pm Sm Eu Gd Tb Dy Ho Er Tm Yb Lu Hf Ta W Re Os Ir Pt Au Hg Tl Pb Bi Po At Rn Fr Ra Ac Th Pa U Np Pu Am Cm Bk Cf Es Fm Md No Lr Rf Db Sg Bh Hs Mt Ds Rg Cn Nh Fl Mc Lv Ts Og').split(' ');
   function chemPieces(seg, base) {
     const out = [];
     const re = /(\d[spdf][xyz]?)(\d+)|([A-Z][a-z]?|\))(\d+)|(\d+)(?=[A-Z])/g;
@@ -258,7 +261,9 @@ const USUB = (() => {
     while ((m = re.exec(seg))) {
       if (m[1]) { out.push({ text: seg.slice(at, m.index) + m[1], style: base }, { text: m[2], style: Object.assign({}, base, { baseline: S.chemistry.sup }) }); }
       else if (m[3]) { out.push({ text: seg.slice(at, m.index) + m[3], style: base }, { text: m[4], style: Object.assign({}, base, { baseline: S.chemistry.sub }) }); }
-      else { out.push({ text: seg.slice(at, m.index), style: base }, { text: m[5], style: Object.assign({}, base, { baseline: S.chemistry.sub }) }); }
+      else if (+m[5] === ELEMENTS.indexOf(seg.slice(re.lastIndex).match(/^[A-Z][a-z]?/)[0]) + 1) { out.push({ text: seg.slice(at, m.index), style: base }, { text: m[5], style: Object.assign({}, base, { baseline: S.chemistry.sub }) }); }
+      // a number before a symbol that is not its atomic number is a coefficient (2H₂O, 2Na): it stays on the line (Mac test 2026-12-22)
+      else { re.lastIndex = m.index + m[5].length; continue; }
       at = re.lastIndex;
     }
     out.push({ text: seg.slice(at), style: base });

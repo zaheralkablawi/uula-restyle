@@ -62,7 +62,7 @@ const SG = (() => {
       en: {
         trophy: { x: 679604, dy: -287053 },
         title: { text: 'Practice & Succeed', x: 1458409, w: 1862303, dy: 204784 },
-        sub: { text: 'Answer the lesson’s most important questions and prove to us your strength!', x: 1458409, w: 4137184, dy: 483726 },
+        sub: { text: 'Answer the lesson’s most important questions and prove to us your strength!', x: 1458409, w: 4137184, dy: 483726, sz: 950 },   // 9.5 pt (p.152; the Arabic line is 11)
         qr: { right: 6410337 }
       },
       // p.62: the French one, the same places with its own words

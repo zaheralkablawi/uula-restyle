@@ -221,7 +221,7 @@ function spec(id, W) {
         { cells: [
           { t: 'pic', key: 'trophy', w: P4.trophy.w, h: P4.trophy.h, x: E.trophy.x, dy: E.trophy.dy, crop: P4.trophy.crop, name: 'Trophy' },
           txt(U.pX(E.title.text, { sz: P4.title.sz, b: 1, c: P4.title.color, algn: 'l', ar: false }), { x: E.title.x, w: E.title.w, dy: E.title.dy }),
-          txt(U.pX(E.sub.text, { sz: P4.sub.sz, c: P4.sub.color, algn: 'l', ar: false }), { x: E.sub.x, w: E.sub.w, dy: E.sub.dy }),
+          txt(U.pX(E.sub.text, { sz: E.sub.sz || P4.sub.sz, c: P4.sub.color, algn: 'l', ar: false }), { x: E.sub.x, w: E.sub.w, dy: E.sub.dy }),
           { t: 'pic', key: 'qr', w: P4.qr.w, h: P4.qr.h, x: Math.round(E.qr.right * W / 6858000 - P4.qr.w), dy: Math.round((P4.h - P4.qr.h) / 2), name: 'QR' }
         ] }
       ] };

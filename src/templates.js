@@ -146,7 +146,8 @@ function spec(id, W) {
     }
     case 'note': return { gap: 1, box: { fill: 'FBEBD3', icon: 'bulb', name: 'Note' }, rows: [
       { cells: [txt(P.bold(OPT.noteHead || 'ملاحظة مهمه'), { w: CW - 15 * PT })] },
-      { gap: 0, cells: [txt(P.body('اكتب نص الملاحظة هنا.'), { w: CW - 15 * PT })] }
+      // SG 4.4 p.58: the text one guide row under the heading, and from the margin (its right edge under the bulb's)
+      { gap: SG.box.note.textGap, cells: [txt(P.body('اكتب نص الملاحظة هنا.'), { w: CW })] }
     ] };
     case 'quote': return { gap: 1, box: { fill: 'E1EFD8', icon: 'book', line: '2AB672', name: 'Quote' }, rows: [
       { cells: [txt(P.body('اكتب النص المقتطف هنا (آية، حديث، بيت شعر، اقتباس من كتاب).') + P.body('السطر الثاني من النص.') + P.body('السطر الثالث من النص.'), { w: CW - 15 * PT })] },

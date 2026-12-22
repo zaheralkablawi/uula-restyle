@@ -299,7 +299,7 @@ const SG = (() => {
     },
     // p.56–60 «Sections & Backgrounds»: the containers
     box: {
-      note: { fill: 'FBEBD3' },
+      note: { fill: 'FBEBD3', textGap: 1 },          // p.58: the text one guide row under the heading, right edge on the margin (under the bulb)
       quote: { fill: 'E1EFD8', line: '2AB672', lineW: 28575, lineCap: 'rnd', lineMinLines: 3 },   // the green line only from 3 lines
       formula: { fill: 'D3E4F5' },
       activity: { fill: 'F1F1F1' }
@@ -5081,7 +5081,8 @@ function spec(id, W) {
     }
     case 'note': return { gap: 1, box: { fill: 'FBEBD3', icon: 'bulb', name: 'Note' }, rows: [
       { cells: [txt(P.bold(OPT.noteHead || 'ملاحظة مهمه'), { w: CW - 15 * PT })] },
-      { gap: 0, cells: [txt(P.body('اكتب نص الملاحظة هنا.'), { w: CW - 15 * PT })] }
+      // SG 4.4 p.58: the text one guide row under the heading, and from the margin (its right edge under the bulb's)
+      { gap: SG.box.note.textGap, cells: [txt(P.body('اكتب نص الملاحظة هنا.'), { w: CW })] }
     ] };
     case 'quote': return { gap: 1, box: { fill: 'E1EFD8', icon: 'book', line: '2AB672', name: 'Quote' }, rows: [
       { cells: [txt(P.body('اكتب النص المقتطف هنا (آية، حديث، بيت شعر، اقتباس من كتاب).') + P.body('السطر الثاني من النص.') + P.body('السطر الثالث من النص.'), { w: CW - 15 * PT })] },
@@ -7464,7 +7465,7 @@ if (typeof module !== 'undefined') module.exports = UW;
 <script>(() => {
 'use strict';
 const $ = id => document.getElementById(id);
-const VER = '2.0', BUILD = '2026-12-22 06:00';   // BUILD: filled by build.py (date and time of the build, Kuwait)
+const VER = '2.0', BUILD = '2026-12-22 14:36';   // BUILD: filled by build.py (date and time of the build, Kuwait)
 const PT = UR.PT;
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
 const load = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };

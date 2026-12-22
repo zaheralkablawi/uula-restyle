@@ -211,6 +211,29 @@ async function picDims(pkg) {
   } catch (e) { /* no sizes */ }
   return out;
 }
+// the tool's own pictures whose file was swapped for another picture of the deck (a QR or a box icon showing an image
+// of text, Zaher 2026-12-22): told by the shape of the picture (a QR is about square, an equation image long), they get
+// the tool's picture back. PowerPoint re-saves pictures, so the bytes can't be compared, only their proportions.
+const OWN_PICS = [[/^UULA (Exam )?QR\b/, ['qr']], [/^UULA Trophy/, ['trophy']], [/^UULA Note Icon/, ['bulb']], [/^UULA Activity Icon/, ['palette']],
+  [/^UULA Challenge Icon/, ['alien', 'einstein']], [/^UULA (Quote|Definition) Icon/, ['book']], [/^UULA Other Form Icon/, ['star']], [/^UULA Cancelled Icon/, ['warn']]];
+const assetRatio = key => { try { const b = atob(UR_ASSETS[key].slice(0, 44)); const u32 = i => ((b.charCodeAt(i) << 24) >>> 0) + (b.charCodeAt(i + 1) << 16) + (b.charCodeAt(i + 2) << 8) + b.charCodeAt(i + 3); return u32(16) / u32(20); } catch (e) { return null; } };
+async function fixSwappedPics(pkg) {
+  if (!OWN_PICS.some(([re]) => new RegExp('name="' + re.source.slice(1)).test(pkg.files.slide))) return { count: 0 };
+  const dims = await picDims(pkg), doc = parseXml(pkg.files.slide), rels = makeRels(pkg);
+  let count = 0;
+  for (const pic of desc(doc, 'p', 'pic')) {
+    const nv = desc(pic, 'p', 'cNvPr')[0], name = nv ? nv.getAttribute('name') || '' : '';
+    const own = OWN_PICS.find(([re]) => re.test(name)); if (!own) continue;
+    const blip = desc(pic, 'a', 'blip')[0]; if (!blip) continue;
+    const d = dims[blip.getAttributeNS(NS.r, 'embed') || blip.getAttribute('r:embed')]; if (!d) continue;
+    const r = d.w / d.h;
+    if (own[1].some(k => { const a = assetRatio(k); return a && Math.abs(Math.log(r / a)) < Math.log(1.6); })) continue;
+    blip.setAttributeNS(NS.r, 'r:embed', rels.image(own[1][0]));
+    for (const e of [...blip.children]) blip.removeChild(e);   // an SVG twin (extLst) would still show the wrong picture
+    count++;
+  }
+  return count ? { count, xml: serialize(doc), rels } : { count: 0 };
+}
 // media + relationships added while building a slide
 function makeRels(pkg) {
   const doc = parseXml(pkg.files.rels);
@@ -242,9 +265,27 @@ function makeRels(pkg) {
 // strings go into the zip as UTF-8 bytes: JSZip's own encoder can split an emoji / math letter (surrogate pair)
 // that falls on one of its chunk borders, which PowerPoint then refuses
 const utf8 = s => new TextEncoder().encode(s);
+// every picture of the rebuilt slide gets a file name of its own before the slide goes back into the deck. An exported
+// slide names its pictures image1.png, image2.png… again, and in a big deck that already holds files of the same names
+// PowerPoint (Mac) showed another picture of the deck in their place: a QR or the book icon of a green box became an
+// image of text (Zaher 2026-12-22). The names only change: the files and every link to them stay the same.
+async function uniqueMedia(pkg) {
+  const stamp = Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36), map = {};
+  pkg.zip.forEach(n => { const m = /^ppt\/media\/([^/]+)$/.exec(n); if (m) map[m[1]] = 'u' + stamp + '_' + m[1].replace(/^u[0-9a-z]+_/, ''); });
+  const names = Object.keys(map);
+  if (!names.length) return;
+  for (const old of names) { const f = pkg.zip.file('ppt/media/' + old); const data = await f.async('uint8array'); pkg.zip.remove('ppt/media/' + old); pkg.zip.file('ppt/media/' + map[old], data); }
+  const relFiles = []; pkg.zip.forEach(n => { if (/\.rels$/.test(n)) relFiles.push(n); });
+  for (const n of relFiles) {
+    let x = await pkg.zip.file(n).async('string'), y = x;
+    y = y.replace(/Target="([^"]*?)media\/([^"/]+)"/g, (all, pre, f) => map[f] ? 'Target="' + pre + 'media/' + map[f] + '"' : all);
+    if (y !== x) pkg.zip.file(n, utf8(y));
+  }
+}
 async function buildPackage(pkg, slideXml, rels) {
   pkg.zip.file(pkg.slidePath, utf8(slideXml));
   if (rels) pkg.zip.file(pkg.relsPath, utf8(serialize(rels.doc)));
+  await uniqueMedia(pkg);
   let ct = await pkg.zip.file('[Content_Types].xml').async('string');
   const TYPES = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', bmp: 'image/bmp', tif: 'image/tiff', tiff: 'image/tiff', emf: 'image/x-emf', wmf: 'image/x-wmf', svg: 'image/svg+xml', wdp: 'image/vnd.ms-photo' };
   const exts = new Set(['png']);
@@ -2974,7 +3015,7 @@ return {
   NS, PT, ROW, M, FOOT, C, STY, BOX, openPackage, buildPackage, parseXml, serialize, restyle, layout, applyLayout, splitParts, splitPoint, markNames, MARK, applyRole, wrapBox, gridOver, flipChoices, arrangeChoices, qrLink, fillCorrect, WRAP, reflow, spacing, align, findSolutions, hideSolutions, showSolutions, hasSolutions, TEXT_ROLES, BOX_ROLES, G, Y0, snapUp, snapX,
   // used by the templates module
   tableSizes, rowHeights, tableWidth, tableFit, picRoom, picLike, picDims, takeText,
-  util: { besideRoom, pX, txX, boxX, gradBoxX, practiceSepX, picX, pillX, pillW, lineX, tableX, otherFormX, otherFormRight, cancelledX, cancelledIcon, cancelledBounds, makeRels, frag, topItems, core, cnvOf, maxId, spTreeOf, kid, kids, desc, xfrmOf, geomOf, setNext: n => { NEXT = n; }, snapUp, yearText, pageNumX, estimateText, iconW, iconH }
+  fixSwappedPics, util: { besideRoom, pX, txX, boxX, gradBoxX, practiceSepX, picX, pillX, pillW, lineX, tableX, otherFormX, otherFormRight, cancelledX, cancelledIcon, cancelledBounds, makeRels, frag, topItems, core, cnvOf, maxId, spTreeOf, kid, kids, desc, xfrmOf, geomOf, setNext: n => { NEXT = n; }, snapUp, yearText, pageNumX, estimateText, iconW, iconH }
 };
 })();
 if (typeof module !== 'undefined') module.exports = UR;

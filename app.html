@@ -795,6 +795,29 @@ async function picDims(pkg) {
   } catch (e) { /* no sizes */ }
   return out;
 }
+// the tool's own pictures whose file was swapped for another picture of the deck (a QR or a box icon showing an image
+// of text, Zaher 2026-12-22): told by the shape of the picture (a QR is about square, an equation image long), they get
+// the tool's picture back. PowerPoint re-saves pictures, so the bytes can't be compared, only their proportions.
+const OWN_PICS = [[/^UULA (Exam )?QR\b/, ['qr']], [/^UULA Trophy/, ['trophy']], [/^UULA Note Icon/, ['bulb']], [/^UULA Activity Icon/, ['palette']],
+  [/^UULA Challenge Icon/, ['alien', 'einstein']], [/^UULA (Quote|Definition) Icon/, ['book']], [/^UULA Other Form Icon/, ['star']], [/^UULA Cancelled Icon/, ['warn']]];
+const assetRatio = key => { try { const b = atob(UR_ASSETS[key].slice(0, 44)); const u32 = i => ((b.charCodeAt(i) << 24) >>> 0) + (b.charCodeAt(i + 1) << 16) + (b.charCodeAt(i + 2) << 8) + b.charCodeAt(i + 3); return u32(16) / u32(20); } catch (e) { return null; } };
+async function fixSwappedPics(pkg) {
+  if (!OWN_PICS.some(([re]) => new RegExp('name="' + re.source.slice(1)).test(pkg.files.slide))) return { count: 0 };
+  const dims = await picDims(pkg), doc = parseXml(pkg.files.slide), rels = makeRels(pkg);
+  let count = 0;
+  for (const pic of desc(doc, 'p', 'pic')) {
+    const nv = desc(pic, 'p', 'cNvPr')[0], name = nv ? nv.getAttribute('name') || '' : '';
+    const own = OWN_PICS.find(([re]) => re.test(name)); if (!own) continue;
+    const blip = desc(pic, 'a', 'blip')[0]; if (!blip) continue;
+    const d = dims[blip.getAttributeNS(NS.r, 'embed') || blip.getAttribute('r:embed')]; if (!d) continue;
+    const r = d.w / d.h;
+    if (own[1].some(k => { const a = assetRatio(k); return a && Math.abs(Math.log(r / a)) < Math.log(1.6); })) continue;
+    blip.setAttributeNS(NS.r, 'r:embed', rels.image(own[1][0]));
+    for (const e of [...blip.children]) blip.removeChild(e);   // an SVG twin (extLst) would still show the wrong picture
+    count++;
+  }
+  return count ? { count, xml: serialize(doc), rels } : { count: 0 };
+}
 // media + relationships added while building a slide
 function makeRels(pkg) {
   const doc = parseXml(pkg.files.rels);
@@ -826,9 +849,27 @@ function makeRels(pkg) {
 // strings go into the zip as UTF-8 bytes: JSZip's own encoder can split an emoji / math letter (surrogate pair)
 // that falls on one of its chunk borders, which PowerPoint then refuses
 const utf8 = s => new TextEncoder().encode(s);
+// every picture of the rebuilt slide gets a file name of its own before the slide goes back into the deck. An exported
+// slide names its pictures image1.png, image2.png… again, and in a big deck that already holds files of the same names
+// PowerPoint (Mac) showed another picture of the deck in their place: a QR or the book icon of a green box became an
+// image of text (Zaher 2026-12-22). The names only change: the files and every link to them stay the same.
+async function uniqueMedia(pkg) {
+  const stamp = Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36), map = {};
+  pkg.zip.forEach(n => { const m = /^ppt\/media\/([^/]+)$/.exec(n); if (m) map[m[1]] = 'u' + stamp + '_' + m[1].replace(/^u[0-9a-z]+_/, ''); });
+  const names = Object.keys(map);
+  if (!names.length) return;
+  for (const old of names) { const f = pkg.zip.file('ppt/media/' + old); const data = await f.async('uint8array'); pkg.zip.remove('ppt/media/' + old); pkg.zip.file('ppt/media/' + map[old], data); }
+  const relFiles = []; pkg.zip.forEach(n => { if (/\.rels$/.test(n)) relFiles.push(n); });
+  for (const n of relFiles) {
+    let x = await pkg.zip.file(n).async('string'), y = x;
+    y = y.replace(/Target="([^"]*?)media\/([^"/]+)"/g, (all, pre, f) => map[f] ? 'Target="' + pre + 'media/' + map[f] + '"' : all);
+    if (y !== x) pkg.zip.file(n, utf8(y));
+  }
+}
 async function buildPackage(pkg, slideXml, rels) {
   pkg.zip.file(pkg.slidePath, utf8(slideXml));
   if (rels) pkg.zip.file(pkg.relsPath, utf8(serialize(rels.doc)));
+  await uniqueMedia(pkg);
   let ct = await pkg.zip.file('[Content_Types].xml').async('string');
   const TYPES = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', bmp: 'image/bmp', tif: 'image/tiff', tiff: 'image/tiff', emf: 'image/x-emf', wmf: 'image/x-wmf', svg: 'image/svg+xml', wdp: 'image/vnd.ms-photo' };
   const exts = new Set(['png']);
@@ -3558,7 +3599,7 @@ return {
   NS, PT, ROW, M, FOOT, C, STY, BOX, openPackage, buildPackage, parseXml, serialize, restyle, layout, applyLayout, splitParts, splitPoint, markNames, MARK, applyRole, wrapBox, gridOver, flipChoices, arrangeChoices, qrLink, fillCorrect, WRAP, reflow, spacing, align, findSolutions, hideSolutions, showSolutions, hasSolutions, TEXT_ROLES, BOX_ROLES, G, Y0, snapUp, snapX,
   // used by the templates module
   tableSizes, rowHeights, tableWidth, tableFit, picRoom, picLike, picDims, takeText,
-  util: { besideRoom, pX, txX, boxX, gradBoxX, practiceSepX, picX, pillX, pillW, lineX, tableX, otherFormX, otherFormRight, cancelledX, cancelledIcon, cancelledBounds, makeRels, frag, topItems, core, cnvOf, maxId, spTreeOf, kid, kids, desc, xfrmOf, geomOf, setNext: n => { NEXT = n; }, snapUp, yearText, pageNumX, estimateText, iconW, iconH }
+  fixSwappedPics, util: { besideRoom, pX, txX, boxX, gradBoxX, practiceSepX, picX, pillX, pillW, lineX, tableX, otherFormX, otherFormRight, cancelledX, cancelledIcon, cancelledBounds, makeRels, frag, topItems, core, cnvOf, maxId, spTreeOf, kid, kids, desc, xfrmOf, geomOf, setNext: n => { NEXT = n; }, snapUp, yearText, pageNumX, estimateText, iconW, iconH }
 };
 })();
 if (typeof module !== 'undefined') module.exports = UR;
@@ -7490,7 +7531,7 @@ if (typeof module !== 'undefined') module.exports = UW;
 <script>(() => {
 'use strict';
 const $ = id => document.getElementById(id);
-const VER = '2.0', BUILD = '2026-12-22 19:12';   // BUILD: filled by build.py (date and time of the build, Kuwait)
+const VER = '2.0', BUILD = '2026-12-23 01:30';   // BUILD: filled by build.py (date and time of the build, Kuwait)
 const PT = UR.PT;
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
 const load = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
@@ -10145,10 +10186,42 @@ async function boxLayout(id, only) {
     const txt = k => { try { return tr[k] ? tr[k].text || '' : ''; } catch (e) { return ''; } };
     const inside = (o, b) => { const cx = o.left + o.width / 2, cy = o.top + o.height / 2; return cx >= b.left && cx <= b.left + b.width && cy >= b.top && cy <= b.top + b.height; };
     let moved = 0; const found = [];
+    const set = (s, k, v) => { if (Math.abs(s[k] - v) > 0.3) { s[k] = v; moved++; } };
+    // the green box («نص مقتطف»، تعريف، SG p.57): the book beside the first line of the heading, its right edge on the
+    // margin, and the green line from just under the book down to the end of the text (Zaher 2026-12-22: ↕ had put the
+    // book down on the line; old boxes are put right too). The texts keep their places.
+    const greenBox = (b, B) => {
+      const kids = it.map((o, k) => k).filter(k => k !== b && !prac.has(k) && inside(it[k], B) && it[k].width < B.width * 0.95);
+      const texts = kids.filter(k => tr[k] && txt(k).trim()).sort((x, y) => it[x].top - it[y].top);
+      if (!texts.length) return false;
+      const hs = it[texts[0]];
+      const icons = kids.filter(k => it[k].type === 'Image' && it[k].width < 30 && it[k].height < 30 && it[k].top < hs.top + hs.height + 40);
+      const icon = icons.sort((x, y) => (it[y].left + it[y].width) - (it[x].left + it[x].width))[0];
+      if (icon == null) return false;
+      if (only && !only.includes(B.id) && !kids.some(k => only.includes(it[k].id))) return true;
+      const ic = it[icon];
+      // the book on the margin when it was near it (a box narrowed beside a figure keeps its own side)
+      if (Math.abs(ic.left + ic.width - (W - M)) < 30) set(ic, 'left', W - M - ic.width);
+      set(ic, 'top', hs.top - 2);   // as the box is made (engine: the book 2pt over the heading's top)
+      // the heading clear of the book
+      if (hs.left + hs.width > ic.left - 2 && hs.left < ic.left) set(hs, 'width', Math.max(10, ic.left - 2 - hs.left));
+      // the green line: a thin upright line inside the box near the book
+      const cx = ic.left + ic.width / 2;
+      const ln = kids.find(k => k !== icon && (it[k].type === 'Line' || it[k].width < 4) && it[k].height > 12 && Math.abs(it[k].left + it[k].width / 2 - cx) < 20);
+      if (ln != null) {
+        // as the box is made: from 17pt under the heading's top to the bottom of the last thing in the box
+        const L = it[ln], top = hs.top + 17;
+        const ends = kids.filter(k => k !== ln && k !== icon && it[k].top > hs.top + 1 && it[k].width > 30).map(k => it[k].top + it[k].height);
+        const bot = ends.length ? Math.max(...ends) : L.top + L.height;
+        set(L, 'left', cx - L.width / 2); set(L, 'top', top); set(L, 'height', Math.max(G, bot - top));
+      }
+      return true;
+    };
     for (const [b, B] of it.entries()) {
       if (prac.has(b) || B.type !== 'GeometricShape' || B.width < W * 0.85 || B.height > H * 0.6) continue;
       const named = /^UULA (Note|Activity|Challenge) Container/.test(B.name || '');
       let fc = ''; try { fc = fills[b] && fills[b].type === 'Solid' ? String(fills[b].foregroundColor || '').replace('#', '').toUpperCase() : ''; } catch (e) {}
+      if (/^UULA (Quote|Definition) Container/.test(B.name || '') || ['E1EFD8', 'E2F0D9'].includes(fc)) { if (greenBox(b, B)) found.push(B.id); continue; }
       if (!named && !['FBEBD3', 'F1F1F1'].includes(fc)) continue;
       const kids = it.map((o, k) => k).filter(k => k !== b && !prac.has(k) && inside(it[k], B) && it[k].width < B.width * 0.95);
       const texts = kids.filter(k => tr[k] && txt(k).trim()).sort((x, y) => it[x].top - it[y].top);
@@ -10160,7 +10233,6 @@ async function boxLayout(id, only) {
       if (icon == null) continue;
       found.push(B.id);
       if (only && !only.includes(B.id) && !kids.some(k => only.includes(it[k].id))) continue;
-      const set = (s, k, v) => { if (Math.abs(s[k] - v) > 0.3) { s[k] = v; moved++; } };
       const ic = it[icon], iL = W - M - ic.width;
       set(ic, 'left', iL); set(ic, 'top', hs.top - 2);
       const hl = M; set(hs, 'left', hl); set(hs, 'width', iL - 2 - hl);
@@ -10190,6 +10262,16 @@ async function boxLayout(id, only) {
 // margin, the table takes the guide's width for its place (UR.tableFit, width 'auto': up to the picture with the gap of
 // p.74, 14.75 cm away from a QR); its rows and text stay. A table's grid cannot be set in place: the slide is rebuilt
 // (only when a table changes). Returns the slide's id (new when rebuilt).
+// ↔ and ↕ first give the tool's own pictures back where the deck showed another picture in their place (a QR or a box
+// icon showing an image of text, Zaher 2026-12-22; UR.fixSwappedPics). The slide is rebuilt only then; returns its id.
+async function fixPics(id) {
+  const pkg = await UR.openPackage(await exportSlide(id));
+  const r = await UR.fixSwappedPics(pkg);
+  if (!r.count) return id;
+  const newId = await insertAfter(await UR.buildPackage(pkg, r.xml, r.rels), id);
+  await deleteSlide(id);
+  return newId;
+}
 async function tablesBeside(id) {
   const pkg = await UR.openPackage(await exportSlide(id));
   const r = UR.tableFit(pkg, { width: 'auto', rows: null, besidePics: true });
@@ -10238,6 +10320,7 @@ async function spacingRun(kind) {
     for (let k = 0; k < ids.length; k++) {
       prog(k / ids.length); say(L('تنسيق المسافات ', 'Spacing ') + (k + 1) + L(' من ', ' of ') + ids.length + '…');
       try {
+        if (kind !== 'd' && !sel) { const nid = await fixPics(ids[k]).catch(() => ids[k]); if (nid !== ids[k]) { rebuilt.push(nid); ids[k] = nid; } }   // the shapes' ids change: not with a selection
         if (kind === 'hv') await alignSlide(ids[k], hMode, scope === 'cur');
         const bx = kind !== 'd' ? await boxLayout(ids[k], sel).catch(() => null) : null;
         if (kind === 'v' || kind === 'hv') { const r = await spaceSlide(ids[k], sel, bx && bx.boxes); if (r.status !== 'big' && bx && bx.boxes.length) await boxLayout(ids[k], sel).catch(() => null); if (r.status === 'big') over.push(ids[k]); (r.warn || []).forEach(w => warns.push(w)); }

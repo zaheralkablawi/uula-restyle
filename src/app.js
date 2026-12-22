@@ -2656,10 +2656,42 @@ async function boxLayout(id, only) {
     const txt = k => { try { return tr[k] ? tr[k].text || '' : ''; } catch (e) { return ''; } };
     const inside = (o, b) => { const cx = o.left + o.width / 2, cy = o.top + o.height / 2; return cx >= b.left && cx <= b.left + b.width && cy >= b.top && cy <= b.top + b.height; };
     let moved = 0; const found = [];
+    const set = (s, k, v) => { if (Math.abs(s[k] - v) > 0.3) { s[k] = v; moved++; } };
+    // the green box («نص مقتطف»، تعريف، SG p.57): the book beside the first line of the heading, its right edge on the
+    // margin, and the green line from just under the book down to the end of the text (Zaher 2026-12-22: ↕ had put the
+    // book down on the line; old boxes are put right too). The texts keep their places.
+    const greenBox = (b, B) => {
+      const kids = it.map((o, k) => k).filter(k => k !== b && !prac.has(k) && inside(it[k], B) && it[k].width < B.width * 0.95);
+      const texts = kids.filter(k => tr[k] && txt(k).trim()).sort((x, y) => it[x].top - it[y].top);
+      if (!texts.length) return false;
+      const hs = it[texts[0]];
+      const icons = kids.filter(k => it[k].type === 'Image' && it[k].width < 30 && it[k].height < 30 && it[k].top < hs.top + hs.height + 40);
+      const icon = icons.sort((x, y) => (it[y].left + it[y].width) - (it[x].left + it[x].width))[0];
+      if (icon == null) return false;
+      if (only && !only.includes(B.id) && !kids.some(k => only.includes(it[k].id))) return true;
+      const ic = it[icon];
+      // the book on the margin when it was near it (a box narrowed beside a figure keeps its own side)
+      if (Math.abs(ic.left + ic.width - (W - M)) < 30) set(ic, 'left', W - M - ic.width);
+      set(ic, 'top', hs.top - 2);   // as the box is made (engine: the book 2pt over the heading's top)
+      // the heading clear of the book
+      if (hs.left + hs.width > ic.left - 2 && hs.left < ic.left) set(hs, 'width', Math.max(10, ic.left - 2 - hs.left));
+      // the green line: a thin upright line inside the box near the book
+      const cx = ic.left + ic.width / 2;
+      const ln = kids.find(k => k !== icon && (it[k].type === 'Line' || it[k].width < 4) && it[k].height > 12 && Math.abs(it[k].left + it[k].width / 2 - cx) < 20);
+      if (ln != null) {
+        // as the box is made: from 17pt under the heading's top to the bottom of the last thing in the box
+        const L = it[ln], top = hs.top + 17;
+        const ends = kids.filter(k => k !== ln && k !== icon && it[k].top > hs.top + 1 && it[k].width > 30).map(k => it[k].top + it[k].height);
+        const bot = ends.length ? Math.max(...ends) : L.top + L.height;
+        set(L, 'left', cx - L.width / 2); set(L, 'top', top); set(L, 'height', Math.max(G, bot - top));
+      }
+      return true;
+    };
     for (const [b, B] of it.entries()) {
       if (prac.has(b) || B.type !== 'GeometricShape' || B.width < W * 0.85 || B.height > H * 0.6) continue;
       const named = /^UULA (Note|Activity|Challenge) Container/.test(B.name || '');
       let fc = ''; try { fc = fills[b] && fills[b].type === 'Solid' ? String(fills[b].foregroundColor || '').replace('#', '').toUpperCase() : ''; } catch (e) {}
+      if (/^UULA (Quote|Definition) Container/.test(B.name || '') || ['E1EFD8', 'E2F0D9'].includes(fc)) { if (greenBox(b, B)) found.push(B.id); continue; }
       if (!named && !['FBEBD3', 'F1F1F1'].includes(fc)) continue;
       const kids = it.map((o, k) => k).filter(k => k !== b && !prac.has(k) && inside(it[k], B) && it[k].width < B.width * 0.95);
       const texts = kids.filter(k => tr[k] && txt(k).trim()).sort((x, y) => it[x].top - it[y].top);
@@ -2671,7 +2703,6 @@ async function boxLayout(id, only) {
       if (icon == null) continue;
       found.push(B.id);
       if (only && !only.includes(B.id) && !kids.some(k => only.includes(it[k].id))) continue;
-      const set = (s, k, v) => { if (Math.abs(s[k] - v) > 0.3) { s[k] = v; moved++; } };
       const ic = it[icon], iL = W - M - ic.width;
       set(ic, 'left', iL); set(ic, 'top', hs.top - 2);
       const hl = M; set(hs, 'left', hl); set(hs, 'width', iL - 2 - hl);
@@ -2701,6 +2732,16 @@ async function boxLayout(id, only) {
 // margin, the table takes the guide's width for its place (UR.tableFit, width 'auto': up to the picture with the gap of
 // p.74, 14.75 cm away from a QR); its rows and text stay. A table's grid cannot be set in place: the slide is rebuilt
 // (only when a table changes). Returns the slide's id (new when rebuilt).
+// ↔ and ↕ first give the tool's own pictures back where the deck showed another picture in their place (a QR or a box
+// icon showing an image of text, Zaher 2026-12-22; UR.fixSwappedPics). The slide is rebuilt only then; returns its id.
+async function fixPics(id) {
+  const pkg = await UR.openPackage(await exportSlide(id));
+  const r = await UR.fixSwappedPics(pkg);
+  if (!r.count) return id;
+  const newId = await insertAfter(await UR.buildPackage(pkg, r.xml, r.rels), id);
+  await deleteSlide(id);
+  return newId;
+}
 async function tablesBeside(id) {
   const pkg = await UR.openPackage(await exportSlide(id));
   const r = UR.tableFit(pkg, { width: 'auto', rows: null, besidePics: true });
@@ -2749,6 +2790,7 @@ async function spacingRun(kind) {
     for (let k = 0; k < ids.length; k++) {
       prog(k / ids.length); say(L('تنسيق المسافات ', 'Spacing ') + (k + 1) + L(' من ', ' of ') + ids.length + '…');
       try {
+        if (kind !== 'd' && !sel) { const nid = await fixPics(ids[k]).catch(() => ids[k]); if (nid !== ids[k]) { rebuilt.push(nid); ids[k] = nid; } }   // the shapes' ids change: not with a selection
         if (kind === 'hv') await alignSlide(ids[k], hMode, scope === 'cur');
         const bx = kind !== 'd' ? await boxLayout(ids[k], sel).catch(() => null) : null;
         if (kind === 'v' || kind === 'hv') { const r = await spaceSlide(ids[k], sel, bx && bx.boxes); if (r.status !== 'big' && bx && bx.boxes.length) await boxLayout(ids[k], sel).catch(() => null); if (r.status === 'big') over.push(ids[k]); (r.warn || []).forEach(w => warns.push(w)); }

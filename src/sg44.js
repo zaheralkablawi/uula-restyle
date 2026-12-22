@@ -24,6 +24,8 @@ const SG = (() => {
     box: {
       // p.58–60: under the heading of a note, an activity or «من المريخ» the text starts one guide row lower, its right edge on the margin (under the icon's)
       textGap: 1,
+      // «أسئلة من المريخ»: its heading in the grey of the unit title (A6A6A6, engine C.chapter), Zaher 2026-12-22
+      mars: { head: 'A6A6A6' },
       note: { fill: 'FBEBD3' },
       quote: { fill: 'E1EFD8', line: '2AB672', lineW: 28575, lineCap: 'rnd', lineMinLines: 3 },   // the green line only from 3 lines
       formula: { fill: 'D3E4F5' },

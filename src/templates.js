@@ -168,7 +168,7 @@ function spec(id, W) {
       { gap: SG.box.textGap, cells: [txt(P.body('اكتب نص النشاط هنا.'), { w: CW })] }   // p.59, like the note
     ] };
     case 'mars': return { gap: 1, box: { fill: 'F1F1F1', icon: 'alien', name: 'Challenge' }, rows: [
-      { cells: [txt(P.bold('أسئلة من المريخ:'), { w: CW - 15 * PT })] },
+      { cells: [txt(U.pX('أسئلة من المريخ:', { b: 1, c: SG.box.mars.head }), { w: CW - 15 * PT })] },
       { gap: SG.box.textGap, cells: [txt(P.q('اكتب سؤال التحدي هنا؟'), { w: CW })] }   // p.60, like the note
     ] };
     // SG 4.4 p.141: on its own (nothing selected) the full width of the page, about 74pt high, «مــــعـــلـــق» and the icon in its middle

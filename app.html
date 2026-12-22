@@ -147,8 +147,9 @@ body.nosel .tbtn.kConv:hover{opacity:.7}
 /* narrow panes (Design test 2026-12-22: at 340px in English the top rows scrolled sideways): the rows shrink, never wrap */
 #goBtn{min-width:0!important;flex:0 1 auto;padding:0 10px!important}
 .tgroup:has(>#solBox)>.gt{grid-column:1/-1}.tgroup>#solBox,.tgroup>#docxBox{grid-column:1/-1}.tgroup:has(>#docxBox)>.gt{grid-column:1/-1}#docxBtn{white-space:nowrap;display:inline-flex;align-items:center;gap:6px;padding:0 12px;height:28px}.sprow2 .seg3{width:auto!important;min-width:0}.sprow2>*,#solBox *{min-width:0}#solLines button{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#solLines{grid-template-columns:repeat(3,minmax(0,1fr))!important}#solLines button{padding:0 3px}
-.panel>*,#roles>*{min-width:0}.tgroup .gt,.sublab{min-width:0;overflow:hidden;text-overflow:ellipsis}.tgroup .subrows{grid-template-columns:fit-content(34%) minmax(0,1fr)}.tgroup{grid-template-columns:fit-content(28%) minmax(0,1fr)}.sprow2{grid-template-columns:fit-content(30%) minmax(0,1fr)!important}.sprow2 .splab{overflow:hidden;text-overflow:ellipsis}
+#solLines{grid-template-columns:repeat(3,minmax(0,1fr))!important}#solLines button{padding:2px 3px;height:auto!important;min-height:24px;white-space:normal!important;line-height:1.2;overflow-wrap:anywhere}
+.sprow .splab{white-space:normal!important;line-height:1.2}#numBox *{min-width:0}#numBox button{white-space:normal}
+.panel>*,#roles>*{min-width:0}.tgroup .gt,.sublab{min-width:0;overflow:hidden;white-space:normal!important;overflow-wrap:anywhere;line-height:1.25}.tgroup .subrows{grid-template-columns:fit-content(34%) minmax(0,1fr)}.tgroup{grid-template-columns:fit-content(28%) minmax(0,1fr)}.sprow2{grid-template-columns:fit-content(30%) minmax(0,1fr)!important}.sprow2 .splab{overflow:hidden;text-overflow:ellipsis}
 </style></head><body>
 <div class="wrap">
   <header dir="rtl">
@@ -4316,7 +4317,9 @@ const USUB = (() => {
         if (!pPr) { pPr = mk(doc, 'pPr'); p.insertBefore(pPr, p.firstChild); }
         pPr.setAttribute('marL', '0'); pPr.setAttribute('indent', '0'); pPr.setAttribute('algn', 'r'); pPr.setAttribute('rtl', '1');
         kidsA(pPr, 'tabLst').forEach(x => pPr.removeChild(x));
-        const tl = U.frag(doc, '<a:tabLst><a:tab pos="' + Math.round((P.right - P.half2) * k0) + '" algn="l"/></a:tabLst>');
+        // algn="r": in an RTL paragraph PowerPoint for Mac starts the second half AT the stop (with "l" it ended there, so
+        // normal-length halves stuck together; Design test 2026-12-22, tried on Mac)
+        const tl = U.frag(doc, '<a:tabLst><a:tab pos="' + Math.round((P.right - P.half2) * k0) + '" algn="r"/></a:tabLst>');
         const after = [...pPr.children].find(x => x.localName === 'defRPr' || x.localName === 'extLst') || null;
         pPr.insertBefore(tl, after);
         any = true;
@@ -7449,7 +7452,7 @@ if (typeof module !== 'undefined') module.exports = UW;
 <script>(() => {
 'use strict';
 const $ = id => document.getElementById(id);
-const VER = '2.0', BUILD = '2026-12-22 04:43';   // BUILD: filled by build.py (date and time of the build, Kuwait)
+const VER = '2.0', BUILD = '2026-12-22 05:07';   // BUILD: filled by build.py (date and time of the build, Kuwait)
 const PT = UR.PT;
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
 const load = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
@@ -9044,6 +9047,18 @@ async function swapCopies(copies) {
   solSlideId = null; await solLabel().catch(() => {});
   return was;
 }
+// are the slides of this copy the same as they are now (only their slide XML is compared)?
+async function sameAsNow(copies) {
+  try {
+    for (const c of copies) {
+      const id = await run(async ctx => { const sl = ctx.presentation.slides; sl.load('items/id'); await ctx.sync(); return sl.items[c.pos] ? sl.items[c.pos].id : null; });
+      if (!id) return false;
+      const [a, b] = await Promise.all([UR.openPackage(c.b64), UR.openPackage(await exportSlide(id))]);
+      if (a.files.slide !== b.files.slide) return false;
+    }
+    return true;
+  } catch (e) { return false; }
+}
 async function undoOp() { await stepOp(-1); }
 async function redoOp() { await stepOp(1); }
 async function stepOp(dir) {
@@ -9052,7 +9067,10 @@ async function stepOp(dir) {
   busy = true; lock();
   res.innerHTML = '';   // the result lines of the operation being undone/redone (Design test 2026-12-22: «✓ تم تحويل…» stayed)
   try {
-    const e = from.pop();
+    let e = from.pop();
+    // a press that changed nothing still left a copy: skip those, so one ↶ always undoes something visible
+    // (Design test 2026-12-22: a second «تنظيف الزبدة» with no effect needed an extra ↶)
+    while (e && !e.added && from.length && await sameAsNow(e)) e = from.pop();
     if (e && e.added) {
       // the slides of a Word file: undo deletes them (the empty slide they replaced comes back); there is no redo
       if (e.restore) { const back = await insertAfter(e.restore, e.added[0]).catch(() => null); if (back) await run(async ctx => { ctx.presentation.setSelectedSlides([back]); await ctx.sync(); }).catch(() => {}); }
@@ -9702,7 +9720,7 @@ async function subjPress(id, btn, force) {
     // a table selected + «جدول المتغيرات»: the table takes the design in its place (Design test 2026-12-22: a new one was added)
     if (selNow && it.tpl === 'varsTable' && (await selTypes()).every(t => t === 'Table')) return pinRole('table');
     // p.145 «نموذج رسالة» is a whole page at the guide's places: only on an empty slide (it covered the content)
-    if (it.tpl === 'letter' && (await slideItems()) > 0) { say(L('«نموذج رسالة» صفحة كاملة: أدرجه في شريحة فارغة !', '«Letter» is a whole page: insert it on an empty slide!')); return; }
+    if (it.tpl === 'letter' && (await slideItems()) > 0) { const m = L('«نموذج رسالة» صفحة كاملة: أدرجه في شريحة فارغة !', '«Letter» is a whole page: insert it on an empty slide!'); say(m); toast(m); return; }
     return insertTemplate(it.tpl);
   }
   if (it.noteHeads) {
@@ -9811,7 +9829,7 @@ async function subjPress(id, btn, force) {
       : it.rowH != null ? L('صار ارتفاع ' + r.count + ' من الصفوف ' + ['0.71', '1.20', '1.65'][it.rowH] + ' سم.', r.count + ' rows are now ' + ['0.71', '1.20', '1.65'][it.rowH] + ' cm high.')
       : it.tWidth ? L('صار عرض ' + (r.count > 1 ? r.count + ' جداول ' : 'الجدول ') + (it.tWidth === 'full' ? '16.51 سم' : it.tWidth === 'qr' ? '14.75 سم بجانب QR' : 'حتى الصورة، والصورة على الهامش') + '.', 'The table' + (r.count > 1 ? 's are' : ' is') + ' now ' + (it.tWidth === 'full' ? '16.51 cm' : it.tWidth === 'qr' ? '14.75 cm beside the QR' : 'up to the picture, the picture on the margin') + '.')
       : it.tableBeside ? L('وُضع الجدول بجانب الصورة، ويملأ المكان حتى الصورة.', 'The table is beside the picture, filling the room up to it.')
-      : it.zubda ? L('حُذف «تدرب وتفوق» وQR الاختبار من الشريحة (' + r.count + ' عناصر)، وبقي QR الفيديو.', '«Practice» and the quiz QR went (' + r.count + ' objects); the video QRs stay.')
+      : it.zubda ? L('حُذف «تدرب وتفوق» مع QR الكويز (' + r.count + ' عناصر)، وبقي QR الفيديو وخانة «QR الاختبار».', '«Practice» and the quiz QR went (' + r.count + ' objects); the video QRs stay.')
       : it.line ? L('أُضيف الخط الفاصل.', 'The divider line was added.')
       : it.choices === 'pics' ? L('أُضيفت ' + r.count + ' نقاط O تحت الصور.', r.count + ' O bullets added under the pictures.')
       : it.choices && it.bullet ? L('رُتّبت ' + r.count + ' نقاط.', r.count + ' points arranged.')

@@ -1596,6 +1596,18 @@ async function swapCopies(copies) {
   solSlideId = null; await solLabel().catch(() => {});
   return was;
 }
+// are the slides of this copy the same as they are now (only their slide XML is compared)?
+async function sameAsNow(copies) {
+  try {
+    for (const c of copies) {
+      const id = await run(async ctx => { const sl = ctx.presentation.slides; sl.load('items/id'); await ctx.sync(); return sl.items[c.pos] ? sl.items[c.pos].id : null; });
+      if (!id) return false;
+      const [a, b] = await Promise.all([UR.openPackage(c.b64), UR.openPackage(await exportSlide(id))]);
+      if (a.files.slide !== b.files.slide) return false;
+    }
+    return true;
+  } catch (e) { return false; }
+}
 async function undoOp() { await stepOp(-1); }
 async function redoOp() { await stepOp(1); }
 async function stepOp(dir) {
@@ -1604,7 +1616,10 @@ async function stepOp(dir) {
   busy = true; lock();
   res.innerHTML = '';   // the result lines of the operation being undone/redone (Design test 2026-12-22: «✓ تم تحويل…» stayed)
   try {
-    const e = from.pop();
+    let e = from.pop();
+    // a press that changed nothing still left a copy: skip those, so one ↶ always undoes something visible
+    // (Design test 2026-12-22: a second «تنظيف الزبدة» with no effect needed an extra ↶)
+    while (e && !e.added && from.length && await sameAsNow(e)) e = from.pop();
     if (e && e.added) {
       // the slides of a Word file: undo deletes them (the empty slide they replaced comes back); there is no redo
       if (e.restore) { const back = await insertAfter(e.restore, e.added[0]).catch(() => null); if (back) await run(async ctx => { ctx.presentation.setSelectedSlides([back]); await ctx.sync(); }).catch(() => {}); }
@@ -2254,7 +2269,7 @@ async function subjPress(id, btn, force) {
     // a table selected + «جدول المتغيرات»: the table takes the design in its place (Design test 2026-12-22: a new one was added)
     if (selNow && it.tpl === 'varsTable' && (await selTypes()).every(t => t === 'Table')) return pinRole('table');
     // p.145 «نموذج رسالة» is a whole page at the guide's places: only on an empty slide (it covered the content)
-    if (it.tpl === 'letter' && (await slideItems()) > 0) { say(L('«نموذج رسالة» صفحة كاملة: أدرجه في شريحة فارغة !', '«Letter» is a whole page: insert it on an empty slide!')); return; }
+    if (it.tpl === 'letter' && (await slideItems()) > 0) { const m = L('«نموذج رسالة» صفحة كاملة: أدرجه في شريحة فارغة !', '«Letter» is a whole page: insert it on an empty slide!'); say(m); toast(m); return; }
     return insertTemplate(it.tpl);
   }
   if (it.noteHeads) {
@@ -2363,7 +2378,7 @@ async function subjPress(id, btn, force) {
       : it.rowH != null ? L('صار ارتفاع ' + r.count + ' من الصفوف ' + ['0.71', '1.20', '1.65'][it.rowH] + ' سم.', r.count + ' rows are now ' + ['0.71', '1.20', '1.65'][it.rowH] + ' cm high.')
       : it.tWidth ? L('صار عرض ' + (r.count > 1 ? r.count + ' جداول ' : 'الجدول ') + (it.tWidth === 'full' ? '16.51 سم' : it.tWidth === 'qr' ? '14.75 سم بجانب QR' : 'حتى الصورة، والصورة على الهامش') + '.', 'The table' + (r.count > 1 ? 's are' : ' is') + ' now ' + (it.tWidth === 'full' ? '16.51 cm' : it.tWidth === 'qr' ? '14.75 cm beside the QR' : 'up to the picture, the picture on the margin') + '.')
       : it.tableBeside ? L('وُضع الجدول بجانب الصورة، ويملأ المكان حتى الصورة.', 'The table is beside the picture, filling the room up to it.')
-      : it.zubda ? L('حُذف «تدرب وتفوق» وQR الاختبار من الشريحة (' + r.count + ' عناصر)، وبقي QR الفيديو.', '«Practice» and the quiz QR went (' + r.count + ' objects); the video QRs stay.')
+      : it.zubda ? L('حُذف «تدرب وتفوق» مع QR الكويز (' + r.count + ' عناصر)، وبقي QR الفيديو وخانة «QR الاختبار».', '«Practice» and the quiz QR went (' + r.count + ' objects); the video QRs stay.')
       : it.line ? L('أُضيف الخط الفاصل.', 'The divider line was added.')
       : it.choices === 'pics' ? L('أُضيفت ' + r.count + ' نقاط O تحت الصور.', r.count + ' O bullets added under the pictures.')
       : it.choices && it.bullet ? L('رُتّبت ' + r.count + ' نقاط.', r.count + ' points arranged.')

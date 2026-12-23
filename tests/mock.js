@@ -72,13 +72,16 @@ window.__mock = (() => {
     };
     const bset = (a, v) => { const b = bp(); if (b) b.setAttribute(a, String(v)); };
     return {
+      load() { return this; },
       set wordWrap(v) { bset('wrap', v ? 'square' : 'none'); },
       set leftMargin(v) { bset('lIns', Math.round(v * E)); }, set rightMargin(v) { bset('rIns', Math.round(v * E)); },
       set topMargin(v) { bset('tIns', Math.round(v * E)); }, set bottomMargin(v) { bset('bIns', Math.round(v * E)); },
+      get bottomMargin() { const b = bp(); return b && b.hasAttribute('bIns') ? +b.getAttribute('bIns') / E : 3.6; },
+      get topMargin() { const b = bp(); return b && b.hasAttribute('tIns') ? +b.getAttribute('tIns') / E : 3.6; },
       set verticalAlignment(v) { bset('anchor', { Top: 't', Middle: 'ctr', Bottom: 'b' }[v] || 't'); },
       set autoSizeSetting(v) {
         const b = bp(); if (b) { [...b.children].filter(x => /AutoFit$|Autofit$/.test(x.localName)).forEach(x => b.removeChild(x)); b.appendChild(doc.createElementNS(A, v === 'AutoSizeShapeToFitText' ? 'a:spAutoFit' : v === 'AutoSizeTextToFitShape' ? 'a:normAutofit' : 'a:noAutofit')); }
-        if (v === 'AutoSizeShapeToFitText' && !window.__keepH) { const est = UR.util.estimateText(c, o.width * E) / E; o.height = est; }
+        if (v === 'AutoSizeShapeToFitText' && !window.__keepH) { const b2 = bp(), bi = b2 && b2.hasAttribute('bIns') ? +b2.getAttribute('bIns') / E - 3.6 : 0; const est = UR.util.estimateText(c, o.width * E) / E; o.height = est + Math.max(0, bi); }
       },
       textRange: range(0, null)
     };

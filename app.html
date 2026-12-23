@@ -7572,7 +7572,7 @@ if (typeof module !== 'undefined') module.exports = UW;
 <script>(() => {
 'use strict';
 const $ = id => document.getElementById(id);
-const VER = '2.0', BUILD = '2026-12-23 02:14';   // BUILD: filled by build.py (date and time of the build, Kuwait)
+const VER = '2.0', BUILD = '2026-12-23 04:47';   // BUILD: filled by build.py (date and time of the build, Kuwait)
 const PT = UR.PT;
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
 const load = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
@@ -9738,40 +9738,100 @@ $('subjMenu').addEventListener('click', e => { const b = e.target.closest('butto
 document.addEventListener('click', e => { if (!$('subjMenu').hidden && !e.target.closest('#subjWrap')) subjMenu(false); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') subjMenu(false); });
 
-// «خلايا غير مستخدمة» on the cells the user selected (or put the cursor in), Zaher 2026-12-21. The API does not say
-// which cells are selected, so a marker colour goes on the selected text for a moment: the cells that carry it in
-// the slide's XML are the selected ones. The slide is then rebuilt from its XML before the marker (nothing of it stays)
+// The cells the user selected (or put the cursor in), for «خلايا غير مستخدمة», «ارتفاع الصف», «عرض الجدول».
+// The API does not say which cells are selected. In order, and never writing over selected text:
+// 1) the selected text (Office's own selection read, no change) matched against the tables' cells;
+// 2) a marker colour on the selected text, read back from the XML (Windows; the text itself is not touched);
+// 3) only a bare cursor (nothing selected): a hidden marker character inserted at the cursor.
+// Whatever was marked, the slide is put back AT ONCE from its XML exported before any mark (Zaher 2026-12-23: cells
+// selected on the Mac lost their text: the marker replaced the selection and an early «select first» return left it).
+// Returns { cells, pkg, slide } (slide = the id of the slide now, a restored copy if anything was marked) or null.
 const CELL_MARK = '010203', CELL_CH = '\u2063\u2063';
-async function selectedCells(slideId) {
-  const before = await exportSlide(slideId);
-  const find = async hit => {
-    const doc = UR.parseXml((await UR.openPackage(await exportSlide(slideId))).files.slide), cells = [];
-    for (const fr of doc.getElementsByTagNameNS(UR.NS.p, 'graphicFrame')) {
-      const id = (fr.getElementsByTagNameNS(UR.NS.p, 'cNvPr')[0] || { getAttribute: () => '' }).getAttribute('id');
-      for (const tbl of fr.getElementsByTagNameNS(UR.NS.a, 'tbl')) [...tbl.children].filter(x => x.localName === 'tr').forEach((tr, r) =>
-        [...tr.children].filter(x => x.localName === 'tc').forEach((tc, c) => { if (hit(tc)) cells.push({ frame: id, r, c }); }));
+function cellGrid(xml) {
+  const doc = UR.parseXml(xml), out = [];
+  for (const fr of doc.getElementsByTagNameNS(UR.NS.p, 'graphicFrame')) {
+    const id = (fr.getElementsByTagNameNS(UR.NS.p, 'cNvPr')[0] || { getAttribute: () => '' }).getAttribute('id');
+    for (const tbl of fr.getElementsByTagNameNS(UR.NS.a, 'tbl'))
+      out.push({ frame: id, rows: [...tbl.children].filter(x => x.localName === 'tr').map(tr => [...tr.children].filter(x => x.localName === 'tc')) });
+  }
+  return out;
+}
+const squash = s => (s || '').replace(/[\s\u200e\u200f\u2063\u00a0]+/g, '');
+// the cells whose text, read row by row, is the selected text: the one rectangle of cells that gives it
+function cellsByText(xml, sel) {
+  const want = squash(sel); if (!want) return [];
+  let best = null, n = 0;
+  for (const t of cellGrid(xml)) {
+    const txt = t.rows.map(r => r.map(tc => squash([...tc.getElementsByTagNameNS(UR.NS.a, 't')].map(x => x.textContent).join(''))));
+    const R = txt.length;
+    for (let r0 = 0; r0 < R; r0++) for (let r1 = r0; r1 < R; r1++) {
+      const C = Math.min(...txt.slice(r0, r1 + 1).map(r => r.length));
+      for (let c0 = 0; c0 < C; c0++) for (let c1 = c0; c1 < C; c1++) {
+        let s = ''; for (let r = r0; r <= r1 && s.length <= want.length; r++) for (let c = c0; c <= c1; c++) s += txt[r][c];
+        if (s !== want) continue;
+        const area = (r1 - r0 + 1) * (c1 - c0 + 1);
+        if (!best || area > best.area) { best = { t, r0, r1, c0, c1, area }; n = 1; } else if (area === best.area) n++;
+      }
     }
+  }
+  if (!best || n > 1) return [];                      // not found, or the same text in more than one place: unknown
+  const cells = [];
+  for (let r = best.r0; r <= best.r1; r++) for (let c = best.c0; c <= best.c1; c++) cells.push({ frame: best.t.frame, r, c });
+  return cells;
+}
+function officeSel() {
+  return new Promise(res => {
+    try {
+      const d = typeof Office !== 'undefined' && Office.context && Office.context.document;
+      if (!d || !d.getSelectedDataAsync) return res(null);
+      d.getSelectedDataAsync(Office.CoercionType.Text, r => res(r && r.status === 'succeeded' && typeof r.value === 'string' ? r.value : null));
+    } catch (e) { res(null); }
+  });
+}
+async function selectedCells(slideId) {
+  const before = await exportSlide(slideId), pkg = await UR.openPackage(before);
+  const find = async hit => {
+    const cells = [];
+    for (const t of cellGrid((await UR.openPackage(await exportSlide(slideId))).files.slide))
+      t.rows.forEach((row, r) => row.forEach((tc, c) => { if (hit(tc)) cells.push({ frame: t.frame, r, c }); }));
     return cells;
   };
-  const marked = tc => (tc.textContent || '').includes(CELL_CH);
-  // 1) cells with selected text: a marker colour on it
-  const ok = await run(async ctx => { const tr = ctx.presentation.getSelectedTextRange(); tr.font.color = '#' + CELL_MARK; await ctx.sync(); return true; }).catch(() => false);
-  let cells = ok ? await find(tc => [...tc.getElementsByTagNameNS(UR.NS.a, 'srgbClr')].some(x => (x.getAttribute('val') || '').toUpperCase() === CELL_MARK)) : [];
-  // 2) a text cursor in a cell (an unused cell is usually empty, so no colour reaches the XML): a marker character at
-  // the cursor. The slide is always rebuilt from its XML before the markers, so nothing of them stays
-  let put = false;
-  if (!cells.length) {
-    put = await run(async ctx => { const tr = ctx.presentation.getSelectedTextRange(); tr.text = CELL_CH; await ctx.sync(); return true; }).catch(() => false);
-    if (put) cells = await find(marked);
+  // what is selected, read only: the text range's text (Windows), else Office's selection as text (Mac cells)
+  const tr0 = await run(async ctx => { const tr = ctx.presentation.getSelectedTextRange(); tr.load('text'); await ctx.sync(); return { text: tr.text || '' }; }).catch(() => null);
+  const os = tr0 ? null : await officeSel();
+  const selText = tr0 ? tr0.text : os;
+  // 1) selected text: the cells that hold it, nothing written
+  let cells = selText ? cellsByText(pkg.files.slide, selText) : [];
+  if (cells.length) return { cells, pkg, slide: slideId };
+  let marked = false;
+  try {
+    // 2) a marker colour on the selected text (only the colour; the slide is restored below)
+    if (tr0 && selText) {
+      marked = await run(async ctx => { const tr = ctx.presentation.getSelectedTextRange(); tr.font.color = '#' + CELL_MARK; await ctx.sync(); return true; }).catch(() => false);
+      if (marked) cells = await find(tc => [...tc.getElementsByTagNameNS(UR.NS.a, 'srgbClr')].some(x => (x.getAttribute('val') || '').toUpperCase() === CELL_MARK));
+    }
+    // 3) a bare cursor only (the selection read back as empty text): a marker character inserted there
+    const has = tc => (tc.textContent || '').includes(CELL_CH);
+    if (!cells.length && tr0 && tr0.text === '') {
+      const put = await run(async ctx => { const tr = ctx.presentation.getSelectedTextRange(); tr.load('text,length'); await ctx.sync(); if (tr.text || tr.length) return false; tr.text = CELL_CH; await ctx.sync(); return true; }).catch(() => false);
+      if (put) { marked = true; cells = await find(has); }
+    }
+    // PowerPoint for Mac gives no text range for a cursor in a table cell: the older API, only if its selection is empty
+    if (!cells.length && !tr0 && os === '' && Office.context.document.setSelectedDataAsync) {
+      const done = await new Promise(res => { try { Office.context.document.setSelectedDataAsync(CELL_CH, { coercionType: Office.CoercionType.Text }, r => res(!!r && r.status === 'succeeded')); } catch (e) { res(false); } });
+      if (done) { marked = true; cells = await find(has); }
+    }
+  } finally {
+    // anything marked: the slide back from its XML before the marks, at once, whatever happens next
+    if (marked) {
+      const back = await insertAfter(await UR.buildPackage(pkg, pkg.files.slide, null), slideId);
+      await deleteSlide(slideId);
+      await run(async ctx => { ctx.presentation.setSelectedSlides([back]); await ctx.sync(); }).catch(() => {});
+      slideId = back;
+    }
   }
-  // 3) PowerPoint for Mac gives no text range for a cursor in a table cell (Zaher 2026-12-21: only the last row
-  // changed): the older Office API writes the marker at the selection instead
-  if (!cells.length && typeof Office !== 'undefined' && Office.context && Office.context.document && Office.context.document.setSelectedDataAsync) {
-    const done = await new Promise(res => { try { Office.context.document.setSelectedDataAsync(CELL_CH, { coercionType: Office.CoercionType.Text }, r => res(!!r && r.status === 'succeeded')); } catch (e) { res(false); } });
-    if (done) { put = true; cells = await find(marked); }
-  }
-  if (!ok && !put) return null;
-  return { cells, pkg: await UR.openPackage(before) };
+  if (selText == null && !marked) return null;
+  return { cells, pkg: await UR.openPackage(before), slide: slideId };
 }
 // «رموز إسلامية»: { none } = nothing selected (a new box), { at } = a text cursor in one box (no characters selected),
 // null = a selection (the button converts it)
@@ -9936,8 +9996,14 @@ async function subjPress(id, btn, force) {
     });
     if (!got) return;
     // «خلايا غير مستخدمة»: the selected cells (the slide is rebuilt from its XML before the marker colour)
-    const cellSel = (it.table === 'unused' || it.rowH != null || it.tWidth) ? await selectedCells(got.id).catch(() => null) : null;
-    if (cellSel && !cellSel.cells.length && it.rowH == null && !it.tWidth) { slideId = got.id; const back = await insertAfter(await UR.buildPackage(cellSel.pkg, cellSel.pkg.files.slide, null), got.id); await deleteSlide(got.id); slideId = null; await run(async ctx => { ctx.presentation.setSelectedSlides([back]); await ctx.sync(); }).catch(() => {}); await clearSel(back).catch(() => {}); say(L('حدّد الخلايا أولًا: ضع المؤشر في خلية أو حدّد عدة خلايا !', 'Select the cells first: put the cursor in a cell or select several cells!')); return; }
+    let cellSel = (it.table === 'unused' || it.rowH != null || it.tWidth) ? await selectedCells(got.id).catch(() => null) : null;
+    if (cellSel) got.id = cellSel.slide;      // restored at once if a marker was used
+    // cells selected but not known (Mac gives no shape and no text range for them): the slide's only table
+    if ((it.rowH != null || it.tWidth) && !got.n && !(cellSel && cellSel.cells.length)) {
+      const p0 = cellSel ? cellSel.pkg : await UR.openPackage(await exportSlide(got.id)), tb = cellGrid(p0.files.slide);
+      if (tb.length === 1) { const cells = []; tb[0].rows.forEach((row, r) => row.forEach((tc, c) => cells.push({ frame: tb[0].frame, r, c }))); cellSel = { cells, pkg: p0, slide: got.id, whole: true }; }
+    }
+    if (cellSel && !cellSel.cells.length && it.rowH == null && !it.tWidth) { await clearSel(got.id).catch(() => {}); say(L('حدّد الخلايا أولًا: ضع المؤشر في خلية أو حدّد عدة خلايا !', 'Select the cells first: put the cursor in a cell or select several cells!')); return; }
     // nothing selected: a button that can insert puts a new box under the last object, and converts it (Zaher 2026-12-21)
     const sample = !got.n && !it.line && !it.ksaAnswers && !it.zubda && !it.tableSizes && !cellSel ? (pick ? ['x'] : USUB.sample(it)) : null;
     if (!got.n && !it.line && !it.ksaAnswers && !it.zubda && !it.tableSizes && !sample && !(cellSel && cellSel.cells.length)) { if (it.rowH != null || it.tWidth) { say(L('حدّد الجدول أو ضع المؤشر في خلية أولًا !', 'Select the table or put the cursor in a cell first!')); return; } if (it.tableBeside) { say(L('حدّد الصورة أولًا !', 'Select the picture first!')); return; } return needSel(it); }
@@ -9982,6 +10048,7 @@ async function subjPress(id, btn, force) {
       : it.tableSizes ? (r.all ? L('ضُبطت مقاسات كل جداول الشريحة (' + r.count + ') على الدليل.', 'All the tables of the slide (' + r.count + ') now have the guide sizes.') : L('ضُبطت مقاسات الجدول على الدليل: العرض وارتفاع الصفوف.', 'The table has the guide sizes: width and row heights.'))
       : it.rowH === 'auto' ? L('صار ارتفاع ' + r.count + ' من الصفوف حسب أسطرها (0.71 / 1.20 / 1.65).', r.count + ' rows now fit their lines (0.71 / 1.20 / 1.65).')
       : it.rowH != null ? L('صار ارتفاع ' + r.count + ' من الصفوف ' + ['0.71', '1.20', '1.65'][it.rowH] + ' سم.', r.count + ' rows are now ' + ['0.71', '1.20', '1.65'][it.rowH] + ' cm high.')
+        + (cellSel && cellSel.whole ? L(' (لم يصل تحديد الخلايا، فشمل الجدول كله)', ' (the selected cells were not known, so the whole table)') : '')
       : it.tWidth ? L('صار عرض ' + (r.count > 1 ? r.count + ' جداول ' : 'الجدول ') + (it.tWidth === 'full' ? '16.51 سم' : it.tWidth === 'qr' ? '14.75 سم بجانب QR' : 'حتى الصورة، والصورة على الهامش') + '.', 'The table' + (r.count > 1 ? 's are' : ' is') + ' now ' + (it.tWidth === 'full' ? '16.51 cm' : it.tWidth === 'qr' ? '14.75 cm beside the QR' : 'up to the picture, the picture on the margin') + '.')
       : it.tableBeside ? L('وُضع الجدول بجانب الصورة، ويملأ المكان حتى الصورة.', 'The table is beside the picture, filling the room up to it.')
       : it.zubda ? L('حُذف «تدرب وتفوق» مع QR الكويز (' + r.count + ' عناصر)، وبقي QR الفيديو وخانة «QR الاختبار».', '«Practice» and the quiz QR went (' + r.count + ' objects); the video QRs stay.')

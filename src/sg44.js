@@ -122,6 +122,7 @@ const SG = (() => {
       related: 1, unrelated: 3,                   // p.22: 1 row between related objects, 3 between unrelated ones
       afterLesson: 3, aroundSubtitle: 3,          // p.22, p.31: compulsory, never less
       afterExamQuestion: 3,                       // p.86: «السؤال الأول» of an exam, then three rows
+      afterQuestionHead: 1,                       // p.22: «مثال 5», «تحقق من فهمك 5»… → its own question: related, 1 row
       oneLineQuestions: 1,                        // p.40: one-line questions back to back: 1 row, not 3
       aroundQR: 1, aroundPicture: 1,              // p.148, p.54: one row is enough by a picture or a QR, related or not
       containerTop: 1, containerBottom: 2, betweenContainers: 1,   // p.56 (and p.143 for «معلّق»)

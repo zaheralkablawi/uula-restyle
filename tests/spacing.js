@@ -5,6 +5,6 @@ const { open, save, status } = require('./common');
   const [file, outdir] = process.argv.slice(2);
   const { b, pg } = await open(file);
   await pg.evaluate(() => { window.__selText = []; });
-  for (const btn of ['#spH', '#spV', '#spV']) { await pg.click(btn, { force: true }); console.log(btn + ': ' + await status(pg, 'تم|خطأ|أكبر|تعذّر|وُزّعت|لا توجد')); }
+  for (const btn of ['#spH', '#spV', '#spV']) { await pg.click(btn, { force: true }); console.log(btn + ': ' + await status(pg, 'تم|خطأ|أكبر|تعذّر|وُزّعت|لا توجد|مضبوطة')); }
   await save(pg, outdir); await b.close();
 })();

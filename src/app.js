@@ -2503,7 +2503,11 @@ async function subjPress(id, btn, force) {
 const OBJ_GAP = { tt: 85039, it: 247914, ti: 235683 };
 function objGaps(list, mv) {
   const at = r => { const m = mv[r.key] || {}; return { y: m.y != null ? m.y : r.y, h: m.h != null ? m.h : r.h }; };
-  const live = list.filter(r => !r.fixed).map(r => Object.assign({ r }, at(r))).sort((a, b) => a.y - b.y);
+  // a picture or a grouped shape beside a table is left out of the bands (its tall frame joined the tables beside it
+  // into one band, so their gaps were never set, Zaher 2026-12-23): it moves with the object beside it
+  const side = UR.sideAnchors(list.filter(r => !r.fixed).map(r => Object.assign({}, r, at(r))));
+  const sideKeys = new Map([...side].map(([u, a]) => [u.key, a.key]));
+  const live = list.filter(r => !r.fixed && !sideKeys.has(r.key)).map(r => Object.assign({ r }, at(r))).sort((a, b) => a.y - b.y);
   if (!live.some(o => o.r.okind)) return;
   const bands = [];
   for (const o of live) { const b = bands[bands.length - 1]; if (b && o.y < b.bot - 0.5 * PT) { b.items.push(o); b.bot = Math.max(b.bot, o.y + o.h); } else bands.push({ items: [o], bot: o.y + o.h }); }
@@ -2530,6 +2534,9 @@ function objGaps(list, mv) {
     if (!d) continue;
     b.items.forEach(o => { o.y += d; }); shift += d;
   }
+  const byKey = new Map(live.map(o => [o.r.key, o]));
+  for (const [uk, ak] of sideKeys) { const a = byKey.get(ak), u = list.find(r => r.key === uk); if (!a || !u) continue;
+    const d = a.y - at(a.r).y; if (Math.abs(d) > 1) mv[uk] = Object.assign(mv[uk] || {}, { y: Math.round(at(u).y + d) }); }
   for (const b of bands) for (const o of b.items) if (Math.abs(o.y - at(o.r).y) > 1) mv[o.r.key] = Object.assign(mv[o.r.key] || {}, { y: o.y });
 }
 // only: the ids of the selected objects (two or more) — then the gaps are set between those only, the rest stays
@@ -2560,8 +2567,13 @@ async function spaceSlide(id, only, boxIds) {
     sh.load('items/id,items/name,items/type,items/left,items/top,items/width,items/height'); await ctx.sync();
     // text boxes take the height of their text (so the gaps are real)
     const prac = await practiceKeys(ctx, sh.items, W);
-    for (const [k, s] of sh.items.entries()) if (s.type === 'TextBox' && !prac.has(k) && (!only || only.includes(s.id))) { try { s.textFrame.autoSizeSetting = 'AutoSizeShapeToFitText'; } catch (e) {} }
-    await ctx.sync();
+    // and so does a shape that is only text (no fill, no line: a rectangle used as a text box): its frame was taller or
+    // shorter than its text, so the same gap looked different from one question to the next (Zaher 2026-12-23)
+    const looks = sh.items.map(s => { if (s.type !== 'GeometricShape') return null; try { s.fill.load('type'); s.lineFormat.load('visible'); s.textFrame.load('hasText'); return s; } catch (e) { return null; } });
+    await ctx.sync().catch(() => {});
+    const textOnly = k => { const s = looks[k]; try { return !!s && s.textFrame.hasText && s.fill.type === 'NoFill' && !s.lineFormat.visible; } catch (e) { return false; } };
+    for (const [k, s] of sh.items.entries()) if ((s.type === 'TextBox' || textOnly(k)) && !prac.has(k) && (!only || only.includes(s.id))) { try { s.textFrame.autoSizeSetting = 'AutoSizeShapeToFitText'; } catch (e) {} }
+    await ctx.sync().catch(() => {});
     const fills = sh.items.map(s => { try { s.fill.load('type'); return s.fill; } catch (e) { return null; } });
     sh.items.forEach(s => s.load('top,height'));
     await ctx.sync();
@@ -2574,7 +2586,11 @@ async function spaceSlide(id, only, boxIds) {
       // only the first thing beside the table on that side, and not an equation of Arabic Math (a column of text and
       // equations beside a table keeps its order: Zaher 2026-12-22, the equations went up onto the heading)
       const sameSide = q => q !== p && q !== t && q.top < p.top - 0.5 && q.top + q.height > t.top && q.top < t.top + t.height && (p.left + p.width <= t.left + 2 ? q.left + q.width <= t.left + 2 : q.left >= t.left + t.width - 2);
-      if (/^UULA Math/.test(p.name || '') || sh.items.some(sameSide)) continue;
+      // nor when a text beside the picture starts nearer to its top than the table (the picture belongs to that
+      // text, a heading or a question: UR.spacing moves it with it; it jumped onto the table at a second ↕, 2026-12-23)
+      const nearer = q => q !== p && q !== t && !/^(Image|Group)$/.test(q.type) && q.top < H - 54 && (q.left >= p.left + p.width - 1 || q.left + q.width <= p.left + 1)
+        && Math.min(q.top + q.height, p.top + p.height) - Math.max(q.top, p.top) > 0 && Math.abs(q.top - p.top) < Math.abs(t.top - p.top);
+      if (/^UULA Math/.test(p.name || '') || sh.items.some(sameSide) || sh.items.some(nearer)) continue;
       if (side && over && Math.abs(p.top - t.top) > 0.2 && Math.abs(p.top - t.top) < 3 * 13.39) p.top = t.top;
     }
     await ctx.sync();
@@ -2620,13 +2636,16 @@ async function spaceSlide(id, only, boxIds) {
     if (fl) {
       const byOrder = fl.length === sh.items.length && fl.every((f, k) => f.name === (sh.items[k].name || ''));
       sh.items.forEach((s, k) => { const f = byOrder ? fl[k] : fl.filter(x => x.name === (s.name || '')).length === 1 ? fl.find(x => x.name === (s.name || '')) : null;
-        if (f) { rects[k].q = f.q; rects[k].verse = f.verse; } });
+        if (f) { rects[k].q = f.q; rects[k].verse = f.verse; rects[k].head = f.head; } });
     }
-    sh.items.forEach((s, k) => { rects[k].pic = s.type === 'Image'; rects[k].pill = /Definition Pill/i.test(s.name || ''); });
+    sh.items.forEach((s, k) => { rects[k].pic = s.type === 'Image'; rects[k].pill = /Definition Pill/i.test(s.name || '');
+      // picture-like (a picture or a grouped shape, Zaher's rule: a group = one picture), not an equation of Arabic
+      // Math nor a group of the tool's own: beside a text or a table it moves with it (UR.spacing)
+      rects[k].pl = !rects[k].box && (s.type === 'Image' && !/^UULA Math/.test(s.name || '') || s.type === 'Group' && !/^UULA/.test(s.name || '')); });
     // inside «ملاحظة مهمة», «نشاط» and «أسئلة من المريخ» the text is one row under the heading, even a question
     // (SG p.58–60): not «a new question» there (it took 3 rows under the heading of «أسئلة من المريخ»)
     if (boxIds && boxIds.length) for (const b of rects.filter(r => boxIds.includes(sh.items[r.key].id))) for (const r of rects)
-      if (r !== b && r.x + r.w / 2 >= b.x && r.x + r.w / 2 <= b.x + b.w && r.y + r.h / 2 >= b.y && r.y + r.h / 2 <= b.y + b.h) { r.q = false; r.verse = false; }
+      if (r !== b && r.x + r.w / 2 >= b.x && r.x + r.w / 2 <= b.x + b.w && r.y + r.h / 2 >= b.y && r.y + r.h / 2 <= b.y + b.h) { r.q = false; r.verse = false; r.head = false; }
     // SG p.31: no picture beside the lesson name, only a QR code (Arabic: allowed when the teacher asks for it);
     // a picture beside it starts three rows under it instead (it becomes its own row, rowGap gives the 3 rows)
     const lessons = rects.filter(r => r.gapAfter === SG.spacing.afterLesson);

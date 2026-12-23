@@ -7633,7 +7633,7 @@ if (typeof module !== 'undefined') module.exports = UW;
 <script>(() => {
 'use strict';
 const $ = id => document.getElementById(id);
-const VER = '2.0', BUILD = '2026-12-23 05:11';   // BUILD: filled by build.py (date and time of the build, Kuwait)
+const VER = '2.0', BUILD = '2026-12-23 05:33';   // BUILD: filled by build.py (date and time of the build, Kuwait)
 const PT = UR.PT;
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
 const load = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
@@ -10533,6 +10533,10 @@ async function spacingRun(kind) {
     // two or more objects selected: only those are spaced (vertical, distribute and horizontal alike)
     const only = await run(async ctx => { const ss = ctx.presentation.getSelectedShapes(); ss.load('items/id'); await ctx.sync(); return ss.items.map(x => x.id); }).catch(() => []);
     const sel = only.length > 1 ? only : null;
+    // where everything is before, so a press that moves nothing says so (Zaher 2026-12-23: «↕ didn't seem to work» on
+    // tables already at the guide's gaps)
+    const geo = async list => run(async ctx => { const out = []; for (const i of list) { const sh = ctx.presentation.slides.getItem(i).shapes; sh.load('items/id,items/left,items/top,items/width,items/height'); out.push(sh); } await ctx.sync(); return out.map(sh => sh.items.map(x => [x.id, Math.round(x.left * 10), Math.round(x.top * 10), Math.round(x.width * 10), Math.round(x.height * 10)].join()).join(';')).join('|'); }).catch(() => null);
+    const geo0 = await geo(ids);
     for (let k = 0; k < ids.length; k++) {
       prog(k / ids.length); say(L('تنسيق المسافات ', 'Spacing ') + (k + 1) + L(' من ', ' of ') + ids.length + '…');
       try {
@@ -10561,6 +10565,7 @@ async function spacingRun(kind) {
     // SG p.31 (the tool adds no slides): what the designer has to move by hand
     if (warns.includes('lessonLow')) toast(L('اسم الدرس في آخر 30% من الصفحة: انقله إلى الصفحة التالية!', 'The lesson name is in the last 30% of the page: move it to the next page!'));
     else if (warns.includes('unitMid')) toast(L('الوحدة الجديدة تبدأ في صفحة مستقلة!', 'A new unit starts on a page of its own!'));
+    if (geo0 && !rebuilt.length && !warns.length && geo0 === await geo(ids)) { say(L('المسافات مضبوطة على الدليل، فلم يتحرك شيء.', 'The spacing already follows the guide, so nothing moved.')); return; }
     say(sel ? L('تم تنسيق المسافات بين ' + sel.length + ' عناصر محددة فقط.', 'Spacing done between the ' + sel.length + ' selected objects only.') : L('تم تنسيق المسافات.', 'Spacing done.'));
   } catch (e) { prog(null); say(L('حدث خطأ: ', 'Error: ') + errText(e)); }
   finally { busy = false; lock(); }

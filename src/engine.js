@@ -2199,7 +2199,9 @@ function rowGap(prev, r, opt, was) {
   else if (has(r, 'q')) {
     if (all(prev, 'head') && !has(r, 'head')) rule = S.afterQuestionHead;           // p.22: a heading and its own question
     else if (has(prev, 'q') && oneLine(prev) && oneLine(r)) rule = S.oneLineQuestions;   // p.40: one-line questions in a row
-    else rule = opt && opt.math ? Math.max(S.unrelated, was || 0) : S.unrelated;    // p.22 (p.126 for Math)
+    // Math keeps a bigger room before a question (p.126: the solution room under the question above) — not under a
+    // frame (a theorem, a note): there the guide has 3 rows (MA12S2_138: 15 frames → «مثال», all 3.0 rows, 2026-12-23)
+    else rule = opt && opt.math && !has(prev, 'box') ? Math.max(S.unrelated, was || 0) : S.unrelated;    // p.22 (p.126 for Math)
   } else if (has(r, 'verse') && !has(prev, 'verse')) rule = S.betweenVerses;         // p.103
   return Math.max(forced, rule);
 }

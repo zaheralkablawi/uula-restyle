@@ -90,7 +90,7 @@ function spec(id, W) {
     }
     // a selected «term: definition» box is rebuilt in its place (OPT.pill = { term, def }, Design test 2026-12-22)
     case 'pill': return { gap: 1, rows: [{ side: true, cells: [{ t: 'pill', term: OPT.pill ? OPT.pill.term : 'المصطلح' }, txt(P.body(OPT.pill ? OPT.pill.def : 'اكتب التعريف هنا بجانب الكبسولة.'), { pillText: true })] }] };
-    case 'qhead': return { gap: 3, rows: [{ cells: [txt(P.qhead('أجب عن الأسئلة التالية:'))] }] };
+    case 'qhead': return { gap: 3, rows: [{ cells: [txt(U.pX('أجب عن الأسئلة التالية:', { b: 1, c: '000000' }))] }] };   // black: the questions are complete without it (team rule 2026-12-24)
     case 'question': return { gap: 3, rows: [{ cells: [txt(P.q('اكتب نص السؤال هنا؟'))] }] };
     case 'qa': return { gap: 3, rows: [{ cells: [txt(P.q('اكتب نص السؤال هنا؟'))] }, { gap: 0, cells: [txt(P.a('اكتب الإجابة هنا.'))] }] };
     case 'answer': return { gap: 0, rows: [{ cells: [txt(P.a('اكتب الإجابة هنا.'))] }] };

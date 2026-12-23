@@ -740,7 +740,7 @@ const ROLE_TIP = {
   topic: ['عنوان موضوع داخل الدرس (أسود عريض)', 'A topic heading inside the lesson (bold black)'],
   body: ['فقرة شرح عادية بخط المذكرة', 'A normal paragraph in the booklet font'],
   bullets: ['قائمة نقاط، كل سطر نقطة', 'A bullet list, one point per line'],
-  qhead: ['عنوان قسم الأسئلة (أحمر عريض)', 'Heading of a questions section (bold red)'],
+  qhead: ['عنوان الأسئلة: أحمر عريض، وأسود عريض إذا اكتمل السؤال بدونه (أجب عن…، السؤال الأول)', 'Questions heading: bold red; bold black when the questions are complete without it'],
   question: ['نص السؤال مع علامة السؤال الحمراء', 'Question text with the red question mark'],
   choice: ['يحوّل المحدد إلى خيارات سؤال اختيار من متعدد (ⓐ ⓑ ⓒ ⓓ)', 'Turns the selection into the options of a multiple-choice question (ⓐ ⓑ ⓒ ⓓ)'],
   answer: ['يعلّم المحدد كحل ويلوّن نصه بالأزرق، فيُخفى عند «إخفاء الحلول». لا يتحرك شيء في الشريحة.', 'Marks the selection as a solution and colours its text blue, so «Hide solutions» hides it. Nothing on the slide moves.'],
@@ -3327,11 +3327,13 @@ async function nudgeSel(id, selIds, dir) {
     const above = sh.items.filter(s => !fixed(s) && !moving.includes(s) && s.top + s.height <= top + 0.5);
     const prevB = above.length ? Math.max(...above.map(s => s.top + s.height)) : null;
     // on the grid: the gap above becomes a whole number of guide rows, one more or one less than now
-    let d = dir * G;
-    if (prevB != null) { const base = endRow(prevB), now = Math.round((top - base) / G), want = now + dir;
+    // an edge between two lines goes to the nearest line in the button's direction (Zaher 2026-12-24), one on a line moves a whole row
+    const step = (pos, base) => { const k = (pos - base) / G; return dir > 0 ? Math.floor(k + 0.02) + 1 : Math.ceil(k - 0.02) - 1; };
+    let d;
+    if (prevB != null) { const base = endRow(prevB), want = step(top, base);
       if (want < 1) return { status: 'top' };
       d = base + want * G - top; }
-    else if (dir < 0 && top - G < Y0 - 0.3) return { status: 'top' };
+    else { const want = step(top, Y0); if (want < 0) return { status: 'top' }; d = Y0 + want * G - top; }
     if (dir < 0) {} else {
       const pracTop = pracS.size ? Math.min(...[...pracS].map(s => s.top)) : Infinity;
       const floorY = pracTop > top ? Math.min(H - 54, pracTop - G) : H - 54;

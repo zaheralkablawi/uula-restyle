@@ -41,6 +41,7 @@ const STY = {
   choice: { sz: 1100, c: '000000', keepB: 1, ind: 1 },
   boxtitle: { sz: 1100, b: 1, c: '000000' },
   qhead: { sz: 1100, b: 1, c: C.qhead },
+  qheadBlack: { sz: 1100, b: 1, c: '000000' },
   question: { sz: 1100, c: '000000', q: 1 },                 // the skill: question text is not bold
   answer: { sz: 1100, c: C.answer, ind: 1 },                 // the skill: answers are not bold
   source: { sz: 1100, b: 1, c: '000000' },
@@ -578,6 +579,9 @@ const Q_START = /^\s*(س\s*[0-9٠-٩]+|سؤال|السؤال|علل|عل+ل|اذ
 const Q_NUM = /^\s*([0-9٠-٩]{1,2}\s*[-.)]|[(]\s*[0-9٠-٩]{1,2}\s*[)])\s*\S/;
 const Q_PREFIX = /^\s*(س\s*[0-9٠-٩]*\s*[:/\-).]|السؤال\s*\S*\s*:|سؤال\s*[0-9٠-٩]*\s*:|[0-9٠-٩]{1,2}\s*[-.)]|[(]\s*[0-9٠-٩]{1,2}\s*[)]|Q\s*[0-9]*\s*[:.)])\s*/i;
 const A_START = /^\s*(ج\s*[0-9٠-٩]*\s*[:/\-]|الجواب|الإجابة|الاجابة|الحل\s*:|الحل$|Answer|Solution)/i;
+// design team rule (Zaher 2026-12-24): a heading the questions still make sense without is BLACK bold
+// («أجب عن الأسئلة التالية», «السؤال الأول», «من كراسة التمارين»); one they need («أكمل العبارات التالية», «تحقق من فهمك 5») stays red bold
+const QHEAD_BLACK = /^\s*(أجب|اجب|السؤال\s+(ال)?[\u0600-\u06FF]+\s*[:：]?\s*$|من\s+كراسة\s+التمارين|Answer\s+the\s+following)/i;
 const QHEAD = /^\s*(أجب|اجب|مثال|أمثلة|حاول أن تحل|حاول ان تحل|تدريب|تمرين|تمارين|التمارين|أسئلة|اسئلة|تحقق من فهمك|Example|Exercise|Try)/i;
 const PILL = /^\s*((?:تعريف|نظرية|خاصية|قاعدة|مسلّمة|مسلمة|نتيجة|Definition|Theorem|Property|Rule)\s*[0-9٠-٩]*\s*[:：])\s*/i;
 const CHOICE = /^\s*([\u24B6-\u24E9]|[(]?[a-dA-Dأبجد]\s*[)]\s)/;
@@ -869,7 +873,7 @@ function styleText(it, ctx, pkg, forcedRole) {
   const arAll = AR.test(it.text);
   let stripped = false;
   for (const pr of roles) {
-    const st = STY[pr.role] || STY.body;
+    const st = (pr.role === 'qhead' && QHEAD_BLACK.test(pr.text || '')) ? STY.qheadBlack : (STY[pr.role] || STY.body);
     let ar = pr.text ? AR.test(pr.text) : arAll;
     if (pr.role === 'choice' && ctx.choiceDir) { ar = ctx.choiceDir === 'rtl'; choiceLetterDir(pr.p, ar); }
     // an equation line inside an Arabic box stays on the right with the text around it
@@ -897,7 +901,7 @@ function styleText(it, ctx, pkg, forcedRole) {
     for (const r of desc(pr.p, 'a', 'fld')) { let rPr = kid(r, 'rPr', 'a'); if (rPr) styleRPr(rPr, st, pr.role, null, false); }
     for (const rPr of desc(pr.p, 'a', 'rPr').filter(x => inMath(x))) styleRPr(rPr, st, pr.role, keepCol ? colorOf(kid(rPr, 'solidFill', 'a'), ctx) : null, true);
     const e = kid(pr.p, 'endParaRPr', 'a'); if (e) styleRPr(e, st, pr.role, null, false);
-    if (pr.role === 'qhead') labelOnly(pr.p);
+    if (pr.role === 'qhead' && st !== STY.qheadBlack) labelOnly(pr.p);
   }
   return { roles: roles.map(r => r.role), stripped };
 }
@@ -2171,12 +2175,13 @@ function spaceFlags(pkg) {
     const clr = fillOf(rp) || (rp && desc(rp, 'a', 'srgbClr')[0]) || fillOf(dr);
     const redHead = !!(rs[0] && bold && clr && /^(FF0000|C00000)$/i.test(clr.getAttribute('val')));
     const q = /^UULA:(question|qhead|examq)/.test(name) || (p && desc(p, 'a', 'buChar').some(b => b.getAttribute('char') === 'Q'))
-      || redHead || (!!tx && Q_START.test(tx) && /[؟?:]\s*$|المطلوب/.test(tx));
+      || redHead || (!!tx && Q_START.test(tx) && /[؟?:]\s*$|المطلوب/.test(tx))
+      || (bold && ps.length === 1 && !!tx && tx.trim().length <= 45 && (QHEAD.test(tx) || QHEAD_BLACK.test(tx)));   // a black bold heading (team rule 2026-12-24)
     const verse = ps.length > 0 && ps.length <= 2 && ps.every(pp => /\S\s*\t+\s*\S/.test(desc(pp, 'a', 't').map(x => x.textContent).join('')) && /[\u0600-\u06FF]/.test(desc(pp, 'a', 't').map(x => x.textContent).join('')));
     // a heading on its own («مثال 5», «تحقق من فهمك 5», «حاول أن تحل», «عنوان الأسئلة»): the question under it is
     // related to it (1 row), not a new question (3 rows): only «مثال» got 1 row, as its question fitted on one line
     // (p.40); «تحقق من فهمك» with a longer question took 3, or kept the Math room (2026-12-23)
-    const head = !!q && ps.length === 1 && tx.trim().length <= 45 && (redHead || /^UULA:qhead/.test(name) || QHEAD.test(tx));
+    const head = !!q && ps.length === 1 && tx.trim().length <= 45 && (redHead || /^UULA:qhead/.test(name) || QHEAD.test(tx) || QHEAD_BLACK.test(tx));
     return { name, q: !!q, verse, head };
   });
 }

@@ -7710,7 +7710,7 @@ if (typeof module !== 'undefined') module.exports = UW;
 <script>(() => {
 'use strict';
 const $ = id => document.getElementById(id);
-const VER = '2.0', BUILD = '2026-12-24 02:20';   // BUILD: filled by build.py (date and time of the build, Kuwait)
+const VER = '2.0', BUILD = '2026-12-24 02:56';   // BUILD: filled by build.py (date and time of the build, Kuwait)
 const PT = UR.PT;
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
 const load = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
@@ -10327,6 +10327,21 @@ async function spaceSlide(id, only, boxIds) {
     await ctx.sync().catch(() => {});
     fit.forEach((o, k) => { try { if (!o || o.f.wordWrap === false) return; const need = wrapHeight(o.r.text || '', o.r.font.size, o.r.font.name, o.r.font.bold, sh.items[k].width - (o.f.leftMargin || 0) - (o.f.rightMargin || 0));
       if (need && need + (o.f.topMargin || 0) + (o.f.bottomMargin || 0) > sh.items[k].height + 3) { const h = need + (o.f.topMargin || 0) + (o.f.bottomMargin || 0); rects[k].h = h * PT; rects[k].grow = h; } } catch (e) {} });
+    // a text box ends on a grid line (Zaher 2026-12-24, option C): its bottom margin grows to the next line of the
+    // guide, so the gap from its edge is the same whole number of rows for every question and its text stays on the
+    // grid; auto-fit keeps the margin (the box goes back to its own height only when its text is edited, until ↕)
+    const pads = sh.items.map((s, k) => { if (!(s.type === 'TextBox' || textOnly(k)) || prac.has(k) || rects[k].fixed || (only && !only.includes(s.id))) return null; try { s.textFrame.load('bottomMargin'); return s.textFrame; } catch (e) { return null; } });
+    await ctx.sync().catch(() => {});
+    const Gp = SG.spacing.row / PT;
+    // not a box with something right under it (lines kept touching, an equation box on the next line): growing it
+    // would land it on that (MA12S2 slides 12 and 27)
+    const tight = k => { const a = sh.items[k], aB = a.top + a.height; return sh.items.some((o, j) => j !== k && o.left < a.left + a.width - 1 && o.left + o.width > a.left + 1
+      && o.top > a.top + 0.5 && o.top < aB + 0.75 * Gp && o.top + o.height > aB - 0.5); };
+    pads.forEach((f, k) => { if (!f || tight(k)) return; try {
+      const bm = typeof f.bottomMargin === 'number' ? f.bottomMargin : 3.6, keep = Math.min(bm, 3.6), base = rects[k].h / PT - (bm - keep);
+      const hn = Math.max(1, Math.ceil(base / Gp - 0.05)) * Gp;
+      if (Math.abs(hn - rects[k].h / PT) < 0.2) return;
+      rects[k].h = hn * PT; rects[k].grow = hn; rects[k].pad = keep + hn - base; } catch (e) {} });
     // «تدرب وتفوق» (Zaher 2026-12-13): never moved nor changed by the spacing buttons — the box and all on it stay
     // exactly where they are; the content above it must stay above its top (the trophy rises above the box)
     prac.forEach(k => { rects[k].fixed = true; });
@@ -10395,7 +10410,8 @@ async function spaceSlide(id, only, boxIds) {
       if (m.y != null && Math.abs(m.y / PT - s.top) > 0.2) { s.top = m.y / PT; moved++; }
       if (m.h != null) s.height = m.h / PT;
     }
-    rects.forEach(r => { if (r.grow && !(mv[r.key] && mv[r.key].h != null)) sh.items[r.key].height = r.grow; });
+    rects.forEach(r => { if (r.pad != null) { try { sh.items[r.key].textFrame.bottomMargin = r.pad; } catch (e) {} }
+      if (r.grow && !(mv[r.key] && mv[r.key].h != null)) sh.items[r.key].height = r.grow; });
     await ctx.sync();
     // SG p.31: a lesson does not start in the last 20–30% of a page, and a new unit starts on a page of its own —
     // the tool adds no slides (Zaher's rule), so it only says so
@@ -10632,6 +10648,49 @@ async function alignSlide(id, mode, useSel) {
     return Object.keys(mv).length;
   }).then(async r => { await frameTop(id); return r; });
 }
+// every text box between two lines of the guide (Zaher 2026-12-24: «حده العلوي عند خط أفقي وحده السفلي عند خط
+// أفقي آخر»): its top on the nearest line, its bottom margin grown so its bottom reaches the next line; never smaller
+// than its text, and «تدرب وتفوق», the footer and the frames are not touched. ↔ and ↕ both run it.
+async function snapTextBoxes(id, sel) {
+  const { W, H } = await getSize();
+  return run(async ctx => {
+    const sh = ctx.presentation.slides.getItem(id).shapes;
+    sh.load('items/id,items/name,items/type,items/left,items/top,items/width,items/height'); await ctx.sync();
+    const prac = await practiceKeys(ctx, sh.items, W);
+    const looks = sh.items.map(s => { if (s.type !== 'GeometricShape') return null; try { s.fill.load('type'); s.lineFormat.load('visible'); s.textFrame.load('hasText'); return s; } catch (e) { return null; } });
+    await ctx.sync().catch(() => {});
+    const textOnly = k => { const s = looks[k]; try { return !!s && s.textFrame.hasText && s.fill.type === 'NoFill' && !s.lineFormat.visible; } catch (e) { return false; } };
+    const G = SG.spacing.row / PT, Y0 = 22.58;
+    const pick = sh.items.map((s, k) => {
+      if (!(s.type === 'TextBox' || textOnly(k)) || prac.has(k) || (sel && !sel.includes(s.id))) return null;
+      if (/^UULA (Footer|Watermark)|^CustomPageNumber_/.test(s.name || '') || s.top >= H - 54 || s.top + s.height <= 0 || s.left >= W || s.left + s.width <= 0) return null;
+      try { s.textFrame.autoSizeSetting = 'AutoSizeShapeToFitText'; s.textFrame.load('bottomMargin'); return s.textFrame; } catch (e) { return null; } });
+    await ctx.sync().catch(() => {});
+    sh.items.forEach(s => s.load('top,height')); await ctx.sync();
+    let n = 0;
+    pick.forEach((f, k) => { if (!f) return; const s = sh.items[k]; try {
+      const bm = typeof f.bottomMargin === 'number' ? f.bottomMargin : 3.6, keep = Math.min(bm, 3.6), base = s.height - (bm - keep);
+      const top = Y0 + Math.max(0, Math.round((s.top - Y0) / G)) * G;
+      const bottom = Y0 + Math.ceil((top + base - Y0) / G - 0.05) * G, h = Math.max(G, bottom - top);
+      // only where there is room: the gap to what is above or under it does not shrink below one row (or below what
+      // it was); otherwise ↕ does it, moving what is under it (↔ moves nothing up or down)
+      const oT = s.top, oB = s.top + s.height, nB = top + h;
+      const room = sh.items.every((o, j) => { if (j === k || o.top >= H - 54) return true;
+        const oB2 = o.top + o.height;
+        if (o.left >= s.left + s.width - 1 || o.left + o.width <= s.left + 1) return true;                       // not in its columns
+        if (o.top <= oT + 0.5 && oB2 >= oB - 0.5) return true;                                                     // a frame around it
+        if (o.top >= oT - 0.5 && oB2 <= oB + 0.5) return true;                                                     // inside it
+        if (o.top >= oB - 0.5) return nB <= o.top - Math.min(G, Math.max(0, o.top - oB)) + 0.3;
+        if (oB2 <= oT + 0.5) return top >= oB2 + Math.min(G, Math.max(0, oT - oB2)) - 0.3;
+        return true; });
+      if (!room) return;
+      if (Math.abs(top - s.top) > 0.2) { s.top = top; n++; }
+      if (Math.abs(h - s.height) > 0.2) { f.bottomMargin = keep + h - base; s.height = h; n++; }
+    } catch (e) {} });
+    await ctx.sync();
+    return n;
+  });
+}
 async function spacingRun(kind, pre) {
   if (busy || !supported) return;
   busy = true; lock(); res.innerHTML = '';
@@ -10655,10 +10714,14 @@ async function spacingRun(kind, pre) {
         if (kind !== 'd' && !sel) { const nid = await fixPics(ids[k]).catch(() => ids[k]); if (nid !== ids[k]) { rebuilt.push(nid); ids[k] = nid; } }   // the shapes' ids change: not with a selection
         if (kind === 'hv') await alignSlide(ids[k], hMode, scope === 'cur');
         const bx = kind !== 'd' ? await boxLayout(ids[k], sel).catch(() => null) : null;
-        if (kind === 'v' || kind === 'hv') { const r = await spaceSlide(ids[k], sel, bx && bx.boxes); if (r.status !== 'big' && bx && bx.boxes.length) await boxLayout(ids[k], sel).catch(() => null); if (r.status === 'big') over.push(ids[k]); (r.warn || []).forEach(w => warns.push(w)); }
+        if (kind === 'v' || kind === 'hv') { const r = await spaceSlide(ids[k], sel, bx && bx.boxes); if (r.status !== 'big' && bx && bx.boxes.length) await boxLayout(ids[k], sel).catch(() => null); if (r.status !== 'big') { const sn = await snapTextBoxes(ids[k], sel).catch(() => 0);
+          // the boxes now on the lines change the gaps once more: a second pass inside the same press, so the next ↕ moves nothing
+          if (sn) { const r2 = await spaceSlide(ids[k], sel, bx && bx.boxes); if (r2.status !== 'big') { if (bx && bx.boxes.length) await boxLayout(ids[k], sel).catch(() => null); await snapTextBoxes(ids[k], sel).catch(() => 0); } } }
+          if (r.status === 'big') over.push(ids[k]); (r.warn || []).forEach(w => warns.push(w)); }
         else if (kind === 'd') { const r = await distributeSlide(ids[k], sel); if (r.status === 'big') over.push(ids[k]); else if (r.status !== 'ok') skipped.push({ id: ids[k], why: r.status }); else spread.push(r.pts); }
         else {
           await alignSlide(ids[k], hMode, scope === 'cur'); await boxLayout(ids[k], sel).catch(() => null);
+          await snapTextBoxes(ids[k], sel).catch(() => 0);
           if (!sel) { const nid = await tablesBeside(ids[k]).catch(() => ids[k]); if (nid !== ids[k]) { rebuilt.push(nid); ids[k] = nid; } }
         }
       } catch (e) { line('err', '✗ ' + esc(errText(e))); }

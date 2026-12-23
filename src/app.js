@@ -2638,6 +2638,9 @@ async function spaceSlide(id, only, boxIds) {
       sh.items.forEach((s, k) => { const f = byOrder ? fl[k] : fl.filter(x => x.name === (s.name || '')).length === 1 ? fl.find(x => x.name === (s.name || '')) : null;
         if (f) { rects[k].q = f.q; rects[k].verse = f.verse; rects[k].head = f.head; } });
     }
+    // ✨ the AI read the slide (aiSpace): what each object is (a new question, a heading, a part of the one above…)
+    // replaces the guess from fonts and colours; the gaps themselves still come from the guide's rules (UR rowGap)
+    if (aiRoles) sh.items.forEach((s, k) => { const role = aiRoles.byId.get(s.id) || (aiRoles.byName.get(s.name || '') || null); if (role) aiApply(rects[k], role); });
     sh.items.forEach((s, k) => { rects[k].pin = UR.gapPin(s.name); rects[k].pic = s.type === 'Image'; rects[k].pill = /Definition Pill/i.test(s.name || '');
       // picture-like (a picture or a grouped shape, Zaher's rule: a group = one picture), not an equation of Arabic
       // Math nor a group of the tool's own: beside a text or a table it moves with it (UR.spacing)
@@ -3010,6 +3013,166 @@ $('spG').addEventListener('click', async () => {
   const c = await pickSymbol($('spG'), GAP_CHOICES);
   if (!c) return;
   await spacingRun('v', () => gapTag(c.n));
+});
+// ---------- ✨ AI spacing (Zaher 2026-12-23: «صمم زر الذكاء الاصطناعي»; shown only when turned on in ☰, off by
+// default). The AI only tells what each object of the slide is — a lesson name, a subtitle, a heading of a question
+// (or of several), an object that starts a new question, or a part of the one above it (its text, choices, solution,
+// table, picture, a frame's content). The gaps come from the guide's rules as for ↕ (UR rowGap), the gaps set by hand
+// with ⇕ win, and nothing is written or moved before the AI's answer is checked: on any failure nothing moves. One
+// undo step. Each user brings their own key, kept on the device and shared with UULA Shapes and Arabic Math (the
+// «ushp-» keys of the same site), never in the code.
+let aiRoles = null;
+const AI_ROLES = ['lesson', 'subtitle', 'head', 'question', 'part', 'other'];
+function aiApply(r, role) {
+  if (role === 'other') return;
+  r.q = role === 'head' || role === 'question'; r.head = role === 'head';
+  if (role === 'lesson') r.gapAfter = Math.max(r.gapAfter || 0, SG.spacing.afterLesson);
+  if (role === 'subtitle') { r.gapBefore = Math.max(r.gapBefore || 0, SG.spacing.aroundSubtitle); r.gapAfter = Math.max(r.gapAfter || 0, SG.spacing.aroundSubtitle); }
+}
+const AIS = { get(k, d) { try { const v = localStorage.getItem('ushp-' + k); return v == null ? d : v; } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem('ushp-' + k, v); } catch (e) {} } };
+const AI_PROV = {
+  claude: { name: 'Claude (Anthropic)', model: 'claude-opus-5-5', key: true, url: 'https://platform.claude.com/settings/keys' },
+  gemini: { name: 'Gemini (Google)', model: 'gemini-flash-latest', key: true, url: 'https://aistudio.google.com/apikey' },
+  openai: { name: 'ChatGPT (OpenAI)', model: 'gpt-6.2-sol', key: true, url: 'https://platform.openai.com/api-keys' },
+  local: { name: L('على الجهاز (Ollama / LM Studio)', 'On this computer (Ollama / LM Studio)'), model: '', key: false }
+};
+const aiProv = () => AI_PROV[AIS.get('prov', '')] ? AIS.get('prov', '') : '';
+const aiModel = p => AIS.get('model-' + p, AI_PROV[p].model);
+const aiReady = () => { const p = aiProv(); return !!p && (!AI_PROV[p].key || !!AIS.get('key-' + p, '')) && !!aiModel(p) && (p !== 'local' || !!AIS.get('url', '')); };
+async function aiFetch(url, opt) {
+  let r; try { r = await fetch(url, opt); } catch (e) { throw new Error(L('تعذّر الاتصال بخدمة الذكاء الاصطناعي.', 'Could not reach the AI service.')); }
+  const t = await r.text(); let j = null; try { j = JSON.parse(t); } catch (e) {}
+  if (!r.ok) { const em = (j && (j.error && (j.error.message || j.error) || j.message)) || t.slice(0, 160);
+    throw new Error((r.status === 401 || r.status === 403 ? L('المفتاح غير صحيح. ', 'Wrong key. ') : r.status === 429 ? L('تجاوزت الحد المسموح، حاول بعد قليل. ', 'Rate limit, try again soon. ') : '') + '(' + r.status + ') ' + String(em).slice(0, 160)); }
+  return j;
+}
+const AI_SCHEMA = { type: 'object', additionalProperties: false, required: ['items'], properties: { items: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['id', 'role'], properties: { id: { type: 'string' }, role: { type: 'string', enum: AI_ROLES } } } } } };
+function aiPrompt(list) {
+  return 'You label the objects of ONE slide of an Arabic (or English) school study booklet (UULA), so a layout tool can set the vertical gaps from its design rules. '
+    + 'Give each object exactly one role:\n'
+    + '- lesson: the lesson name (big title at the top of a lesson).\n'
+    + '- subtitle: a topic subtitle inside the lesson (a section heading, not the heading of a question).\n'
+    + '- head: a heading alone on its line that introduces one question or a group of questions, e.g. «مثال 3», «تحقق من فهمك 2», «حاول أن تحل», «أسئلة الدرس», «السؤال الأول», «Example 2».\n'
+    + '- question: an object that STARTS a new question or exercise (it often begins with a red Q, a number or a question word, or ends with ؟ ? or :). The first question right under a head is still "question".\n'
+    + '- part: anything that continues the object above it: the rest of a question, sub-parts (أ، ب، a, b), choices, an answer, a solution, an explanation, a table/picture/equation/graph that belongs to a question or a text, the content of a frame, a source line.\n'
+    + '- other: footer, page number, watermark, decoration.\n'
+    + 'Frames (coloured boxes: note, definition, activity…) are "part" unless they start something new. Judge by meaning, not only by colour: the tool already guessed from fonts and colours ("guess") and is sometimes wrong.\n'
+    + 'Objects are listed from top to bottom; y and h are in points from the page top, x/w across the page; red/bold describe the first text run.\n'
+    + 'Answer with JSON only: {"items":[{"id":"<id>","role":"<role>"}]} with every id once.\n\n'
+    + JSON.stringify(list);
+}
+async function aiCall(text) {
+  const p = aiProv(), key = AIS.get('key-' + p, ''), model = aiModel(p);
+  let out;
+  if (p === 'claude') {
+    const j = await aiFetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
+      body: JSON.stringify({ model, max_tokens: 8000, output_config: { effort: 'medium', format: { type: 'json_schema', schema: AI_SCHEMA } }, messages: [{ role: 'user', content: text }] }) });
+    if (j.stop_reason === 'refusal') throw new Error(L('رفض الذكاء الاصطناعي الطلب.', 'The AI refused.'));
+    out = (j.content || []).filter(b => b.type === 'text').map(b => b.text).join('');
+  } else if (p === 'gemini') {
+    const j = await aiFetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent', { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
+      body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text }] }], generationConfig: { responseMimeType: 'application/json' } }) });
+    const c = (j.candidates || [])[0]; out = c && c.content && (c.content.parts || []).map(x => x.text || '').join('');
+  } else if (p === 'openai') {
+    const j = await aiFetch('https://api.openai.com/v1/responses', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + key },
+      body: JSON.stringify({ model, input: text, text: { format: { type: 'json_object' } } }) });
+    out = j.output_text || (j.output || []).flatMap(o => o.content || []).filter(c => c.type === 'output_text').map(c => c.text).join('');
+  } else {
+    const j = await aiFetch(AIS.get('url', '').replace(/\/+$/, '') + '/chat/completions', { method: 'POST', headers: Object.assign({ 'content-type': 'application/json' }, key ? { authorization: 'Bearer ' + key } : {}),
+      body: JSON.stringify({ model, messages: [{ role: 'user', content: text }], temperature: 0 }) });
+    out = j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content;
+  }
+  return aiParse(out);
+}
+function aiParse(t) {
+  if (t && typeof t === 'object') return t;
+  const s = String(t || '').trim().replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '');
+  try { return JSON.parse(s); } catch (e) {}
+  const a = s.indexOf('{'), b = s.lastIndexOf('}');
+  if (a >= 0 && b > a) try { return JSON.parse(s.slice(a, b + 1)); } catch (e) {}
+  return null;
+}
+// what the AI reads: each object of the slide with its kind, place, first text and the tool's own guess
+async function aiObjects(id) {
+  let fl = null; try { fl = UR.spaceFlags(await UR.openPackage(await exportSlide(id))); } catch (e) {}
+  const { H } = await getSize();
+  return run(async ctx => {
+    const sh = ctx.presentation.slides.getItem(id).shapes;
+    sh.load('items/id,items/name,items/type,items/left,items/top,items/width,items/height'); await ctx.sync();
+    const tr = sh.items.map(s => { if (!/^(TextBox|GeometricShape|Placeholder)$/.test(s.type)) return null; try { const r = s.textFrame.textRange; r.load('text,font/size,font/bold,font/color'); return r; } catch (e) { return null; } });
+    await ctx.sync().catch(() => {});
+    const byOrder = fl && fl.length === sh.items.length && fl.every((f, k) => f.name === (sh.items[k].name || ''));
+    return sh.items.map((s, k) => {
+      let t = '', sz = 0, b = false, c = '';
+      try { if (tr[k]) { t = (tr[k].text || '').replace(/\s+/g, ' ').trim(); sz = tr[k].font.size || 0; b = !!tr[k].font.bold; c = tr[k].font.color || ''; } } catch (e) {}
+      const f = byOrder ? fl[k] : null, o = { id: String(s.id), kind: s.type, name: (s.name || '').replace(/ #\S+/g, '').slice(0, 40), x: Math.round(s.left), y: Math.round(s.top), w: Math.round(s.width), h: Math.round(s.height) };
+      if (t) { o.text = t.slice(0, 220); if (sz) o.size = sz; if (b) o.bold = true; if (/^#?(FF0000|C00000)$/i.test(c)) o.red = true; }
+      if (f) o.guess = f.head ? 'head' : f.q ? 'question' : 'part';
+      return o;
+    }).filter(o => o.y < H - 54 && o.y + o.h > 0).sort((a, b) => a.y - b.y || b.x - a.x);
+  });
+}
+async function aiClassify() {
+  const ids = (await targetIds()).slice(0, 10), byId = new Map(), byName = new Map(), count = {};
+  for (let k = 0; k < ids.length; k++) {
+    say(L('✨ الذكاء الاصطناعي يقرأ الشريحة ', '✨ The AI is reading slide ') + (k + 1) + L(' من ', ' of ') + ids.length + '…');
+    const list = await aiObjects(ids[k]);
+    if (!list.length) continue;
+    const ans = await aiCall(aiPrompt(list));
+    // checked before anything moves: known ids, known roles, and most of the objects answered
+    const known = new Map(list.map(o => [o.id, o]));
+    const items = (ans && Array.isArray(ans.items) ? ans.items : []).filter(x => x && known.has(String(x.id)) && AI_ROLES.includes(x.role));
+    if (items.length < Math.ceil(list.length / 2)) throw new Error(L('رد الذكاء الاصطناعي غير مكتمل، فلم يتحرك شيء. حاول مرة أخرى.', 'The AI answer was incomplete, so nothing moved. Try again.'));
+    for (const x of items) {
+      byId.set(String(x.id), x.role); count[x.role] = (count[x.role] || 0) + 1;
+      const n = known.get(String(x.id)).name; if (n) byName.set(n, byName.has(n) ? null : x.role);
+    }
+  }
+  return { byId, byName, count };
+}
+function aiSettings() {
+  menu(false);
+  const p0 = aiProv() || 'claude';
+  modal(L('إعدادات الذكاء الاصطناعي', 'AI settings'),
+    '<p>' + L('مفتاحك يُحفظ على جهازك فقط، وهو نفسه في Shapes وArabic Math.', 'Your key stays on this device only; the same one as in Shapes and Arabic Math.') + '</p>'
+    + '<label class="aif">' + L('الخدمة', 'Service') + '<select id="aiP">' + Object.keys(AI_PROV).map(p => '<option value="' + p + '"' + (p === p0 ? ' selected' : '') + '>' + esc(AI_PROV[p].name) + '</option>').join('') + '</select></label>'
+    + '<label class="aif" id="aiUF">' + L('عنوان الخادم', 'Server address') + '<input id="aiU" dir="ltr" placeholder="http://localhost:11434/v1"></label>'
+    + '<label class="aif" id="aiKF">' + L('المفتاح (API key)', 'API key') + '<input id="aiK" type="password" dir="ltr" autocomplete="off" spellcheck="false"></label>'
+    + '<label class="aif">' + L('النموذج', 'Model') + '<input id="aiM" dir="ltr" spellcheck="false"></label>'
+    + '<p id="aiN" class="foot" style="text-align:start"></p>'
+    + '<button type="button" class="mini" id="aiSave">' + L('حفظ', 'Save') + '</button>');
+  const fill = () => { const p = $('aiP').value, P = AI_PROV[p];
+    $('aiKF').hidden = !P.key && p !== 'local'; $('aiUF').hidden = p !== 'local';
+    $('aiK').value = AIS.get('key-' + p, ''); $('aiM').value = aiModel(p); $('aiU').value = AIS.get('url', p === 'local' ? 'http://localhost:11434/v1' : '');
+    $('aiN').innerHTML = P.url ? L('أنشئ مفتاحًا من ', 'Create a key at ') + '<a href="' + P.url + '" target="_blank" rel="noopener">' + esc(P.url.replace(/^https:\/\//, '').split('/')[0]) + '</a>' : L('يعمل مع Ollama أو LM Studio على جهازك.', 'Works with Ollama or LM Studio on your computer.'); };
+  fill(); $('aiP').addEventListener('change', fill);
+  $('aiSave').addEventListener('click', () => { const p = $('aiP').value;
+    AIS.set('prov', p); AIS.set('key-' + p, $('aiK').value.trim()); AIS.set('model-' + p, $('aiM').value.trim() || AI_PROV[p].model); if (p === 'local') AIS.set('url', $('aiU').value.trim());
+    $('modal').hidden = true; say(aiReady() ? L('حُفظت إعدادات الذكاء الاصطناعي.', 'AI settings saved.') : L('أكمل الإعدادات: الخدمة والمفتاح والنموذج.', 'Complete the settings: service, key and model.')); });
+}
+function aiShow() {
+  const on = !!load('ur-ai', false);
+  $('spAI').hidden = !on; $('aiSetBtn').hidden = !on; $('aiToggle').setAttribute('aria-checked', String(on));
+}
+$('aiToggle').addEventListener('click', () => { save('ur-ai', !load('ur-ai', false)); aiShow(); menu(false); });
+$('aiSetBtn').addEventListener('click', aiSettings);
+aiShow();
+$('spAI').addEventListener('click', async () => {
+  if (busy || !supported) return;
+  if (!aiReady()) { aiSettings(); return; }
+  let got = null;
+  try {
+    await spacingRun('v', async () => {
+      try { got = aiRoles = await aiClassify(); return true; }
+      catch (e) { say('✨ ' + errText(e)); return false; }
+    });
+  } finally { aiRoles = null; }
+  if (got) { const c = got.count, part = [];
+    if (c.question) part.push(L(c.question + ' سؤال', c.question + ' question(s)'));
+    if (c.head) part.push(L(c.head + ' عنوان سؤال', c.head + ' question heading(s)'));
+    if (c.lesson || c.subtitle) part.push(L((c.lesson || 0) + (c.subtitle || 0) + ' عنوان درس', (c.lesson || 0) + (c.subtitle || 0) + ' lesson title(s)'));
+    if (part.length) line('ok', '✨ ' + L('قرأ الذكاء الاصطناعي: ', 'The AI found: ') + esc(part.join('، '))); }
 });
 // «مساحة الحل» (Math only, Zaher 2026-12-21; SG 4.4 p.126: Math may leave 5–6 rows, or the teacher's room, between
 // questions instead of 3). A question and its solution stay together as one block — nothing inside a block moves —
@@ -3692,7 +3855,7 @@ $('wClear').addEventListener('click', () => {
 function lock() {
   $('goBtn').disabled = busy || !supported;
   $('solBtn').disabled = busy || !supported;
-  $('spV').disabled = busy || !supported; $('spG').disabled = busy || !supported; $('spM').disabled = busy || !supported; $('spH').disabled = busy || !supported;
+  $('spV').disabled = busy || !supported; $('spG').disabled = busy || !supported; $('spAI').disabled = busy || !supported; $('spM').disabled = busy || !supported; $('spH').disabled = busy || !supported;
   document.querySelectorAll('.tbtn').forEach(b => { b.disabled = busy || !supported; });
   undoPaint(); opPaint();
   ['docxBtn', 'numDel', 'wAuto', 'wUntag', 'wClear', 'wMark', 'wUnmark'].forEach(k => { if ($(k)) $(k).disabled = busy || !supported; });

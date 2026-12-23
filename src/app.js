@@ -2133,7 +2133,6 @@ function setSubject(v, store) {
   subject = v;
   if (store) keepOpt('urSubject', v);
   buildRoleList(); lock();
-  $('spM').hidden = subject !== 'math';   // «مساحة الحل»: Math only (SG 4.4 p.126)
 }
 function subjIcon(it) {
   const o = it.op || {}, col = o.color || (it.line && it.line.color) || '333333';
@@ -3304,8 +3303,75 @@ async function solSpaceRun() {
   } catch (e) { say(L('حدث خطأ: ', 'Error: ') + errText(e)); }
   finally { busy = false; lock(); }
 }
-$('spM').addEventListener('click', solSpaceRun);
-$('spM').hidden = subject !== 'math';
+$('spM').addEventListener('click', solSpaceRun);   // «مساحة الحل»: button removed (Zaher 2026-12-23, ▲ ▼ instead), code kept
+// ▲ ▼ (Zaher 2026-12-23: «زر يحرك الشيء المحدد للأعلى خطوة واحدة وللأسفل خطوة واحدة… أسرع قليلًا»): ● the selection and
+// everything under it (both columns, as «مساحة الحل» did) move one guide row (G) up or down, in one quick Office.js
+// step with no rebuild. The new gap above the selection is kept in its name (« #gapN», as ⇕ does), so ↕ keeps it.
+// Never under one row above it, never past the footer or onto «تدرب وتفوق». Presses that follow each other on the same
+// slide share one undo copy (the copy is the slow part), so ↶ takes the whole series back at once.
+let nudgeLast = null;
+async function nudgeSel(id, selIds, dir) {
+  const { W, H } = await getSize();
+  return run(async ctx => {
+    const sh = ctx.presentation.slides.getItem(id).shapes;
+    sh.load('items/id,items/name,items/type,items/left,items/top,items/width,items/height'); await ctx.sync();
+    const prac = await practiceKeys(ctx, sh.items, W), pracS = new Set([...prac].map(k => sh.items[k]));
+    const G = SG.spacing.row / PT, Y0 = 22.58;
+    const endRow = y => Y0 + Math.max(0, Math.ceil((y - Y0 - 0.3) / G - SG.spacing.overflowRow)) * G;
+    const line = s => (s.width < 3 && s.height > H * 0.2) || /^UULA Column Divider/.test(s.name || '');
+    const fixed = s => pracS.has(s) || /^UULA (Footer|Watermark)|^CustomPageNumber_/.test(s.name || '') || s.top >= H - 54 || s.left + s.width <= 0 || s.left >= W || (s.width > W * 0.85 && s.height > H * 0.6) || line(s);
+    const sel = sh.items.filter(s => selIds.includes(s.id));
+    if (!sel.length) return { status: 'nosel' };
+    const top = Math.min(...sel.map(s => s.top));
+    const moving = sh.items.filter(s => !fixed(s) && (selIds.includes(s.id) || s.top >= top - 0.5));
+    const above = sh.items.filter(s => !fixed(s) && !moving.includes(s) && s.top + s.height <= top + 0.5);
+    const prevB = above.length ? Math.max(...above.map(s => s.top + s.height)) : null;
+    // on the grid: the gap above becomes a whole number of guide rows, one more or one less than now
+    let d = dir * G;
+    if (prevB != null) { const base = endRow(prevB), now = Math.round((top - base) / G), want = now + dir;
+      if (want < 1) return { status: 'top' };
+      d = base + want * G - top; }
+    else if (dir < 0 && top - G < Y0 - 0.3) return { status: 'top' };
+    if (dir < 0) {} else {
+      const pracTop = pracS.size ? Math.min(...[...pracS].map(s => s.top)) : Infinity;
+      const floorY = pracTop > top ? Math.min(H - 54, pracTop - G) : H - 54;
+      if (Math.max(...moving.map(s => s.top + s.height)) + d > floorY + 0.3) return { status: 'big' };
+    }
+    const heads = sel.filter(s => s.top < top + 0.6);
+    moving.forEach(s => { s.top = s.top + d; });
+    // a column line beside the selection grows or shrinks with the content; one under it moves with its row
+    sh.items.filter(s => line(s) && s.top < top - 0.5 && s.top + s.height > top - 0.5).forEach(s => { s.height = Math.max(1, s.height + d); });
+    sh.items.filter(s => line(s) && s.top >= top - 0.5).forEach(s => { s.top = s.top + d; });
+    let rows = null;
+    if (prevB != null) {
+      rows = Math.max(1, Math.round((top + d - endRow(prevB)) / G));
+      heads.forEach(s => { s.name = (s.name || '').replace(/ #gap\d+\b/g, '') + ' #gap' + rows; });
+    }
+    await ctx.sync();
+    return { status: 'ok', rows };
+  });
+}
+async function nudgeRun(dir) {
+  if (busy || !supported) return;
+  let only = await run(async ctx => { const ss = ctx.presentation.getSelectedShapes(); ss.load('items/id'); await ctx.sync(); return ss.items.map(x => x.id); }).catch(() => []);
+  if (!only.length) { const ts = await textSel().catch(() => null); if (ts && ts.id) only = [ts.id]; }
+  if (!only.length) { toast(L('حدّد العنصر أولًا', 'Select the object first') + ' !'); return; }
+  busy = true; lock();
+  try {
+    const id = await currentId();
+    if (!id) { say(L('حدّد شريحة أولًا.', 'Select a slide first.')); return; }
+    const key = id + '|' + only.join();
+    if (!(nudgeLast && nudgeLast.key === key && nudgeLast.n === opStack[opStack.length - 1] && Date.now() - nudgeLast.t < 15000)) await snapOp([id]);
+    const r = await nudgeSel(id, only, dir);
+    if (r.status === 'ok') { nudgeLast = { key, n: opStack[opStack.length - 1], t: Date.now() }; say(r.rows ? L('المسافة فوق المحدد ' + r.rows + (r.rows === 1 ? ' سطر' : ' أسطر') + ' من الدليل.', 'Gap above the selection: ' + r.rows + ' guide row(s).') : L('تم.', 'Done.')); }
+    else if (r.status === 'top') toast(L('لا يمكن أقل من سطر فوق المحدد', 'Not less than one row above the selection') + ' !');
+    else if (r.status === 'big') toast(L('لا مكان أسفل الشريحة', 'No room left at the bottom of the slide') + ' !');
+    else toast(L('حدّد العنصر أولًا', 'Select the object first') + ' !');
+  } catch (e) { say(L('حدث خطأ: ', 'Error: ') + errText(e)); }
+  finally { busy = false; lock(); }
+}
+$('spUp').addEventListener('click', () => nudgeRun(-1));
+$('spDn').addEventListener('click', () => nudgeRun(1));
 
 // ---------- hide / show the solutions ----------
 // an empty grid from a graph picture: the coloured drawing is removed and the grid lines / axes it covered are drawn again
@@ -3855,7 +3921,7 @@ $('wClear').addEventListener('click', () => {
 function lock() {
   $('goBtn').disabled = busy || !supported;
   $('solBtn').disabled = busy || !supported;
-  $('spV').disabled = busy || !supported; $('spG').disabled = busy || !supported; $('spAI').disabled = busy || !supported; $('spM').disabled = busy || !supported; $('spH').disabled = busy || !supported;
+  $('spV').disabled = busy || !supported; $('spG').disabled = busy || !supported; $('spAI').disabled = busy || !supported; $('spM').disabled = busy || !supported; $('spUp').disabled = busy || !supported; $('spDn').disabled = busy || !supported; $('spH').disabled = busy || !supported;
   document.querySelectorAll('.tbtn').forEach(b => { b.disabled = busy || !supported; });
   undoPaint(); opPaint();
   ['docxBtn', 'numDel', 'wAuto', 'wUntag', 'wClear', 'wMark', 'wUnmark'].forEach(k => { if ($(k)) $(k).disabled = busy || !supported; });

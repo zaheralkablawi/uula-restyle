@@ -2188,8 +2188,13 @@ function spaceFlags(pkg) {
 const endRow = y => Y0 + Math.max(0, Math.ceil((y - Y0 - 0.3 * PT) / G - SG.spacing.overflowRow)) * G;
 // the empty rows (of the guide: G each) between two rows of objects. rects may carry gapBefore / gapAfter (compulsory:
 // lesson name, subtitle, exam question), q (starts a question), verse, pic, box. opt.math: Math may keep 5–6 rows (p.126)
+const gapPin = name => { const m = / #gap(\d+)\b/.exec(name || ''); return m ? +m[1] : 0; };
 function rowGap(prev, r, opt, was) {
   const S = SG.spacing;
+  // a gap the designer set by hand with «المسافة فوق المحدد» (the « #gapN» tag in the shape's name, Zaher 2026-12-23):
+  // it wins over every rule, so ↕ keeps it
+  const pin = Math.max(0, ...r.items.map(u => u.pin || 0));
+  if (pin) return pin;
   const forced = Math.max(0, ...prev.items.map(u => u.gapAfter || 0), ...r.items.map(u => u.gapBefore || 0));
   const has = (row, f) => row.items.some(u => u[f]), all = (row, f) => row.items.every(u => u[f]);
   const oneLine = row => row.y1 - row.y0 <= 1.3 * ROW;
@@ -3124,7 +3129,7 @@ return {
   NS, PT, ROW, M, FOOT, C, STY, BOX, openPackage, buildPackage, parseXml, serialize, restyle, layout, applyLayout, splitParts, splitPoint, markNames, MARK, applyRole, wrapBox, gridOver, flipChoices, arrangeChoices, qrLink, fillCorrect, WRAP, reflow, spacing, align, findSolutions, hideSolutions, showSolutions, hasSolutions, TEXT_ROLES, BOX_ROLES, G, Y0, snapUp, snapX,
   // used by the templates module
   syncAlt, tableSizes, rowHeights, tableWidth, tableFit, picRoom, picLike, picDims, takeText,
-  fixSwappedPics, util: { besideRoom, pX, txX, boxX, gradBoxX, practiceSepX, picX, pillX, pillW, lineX, tableX, otherFormX, otherFormRight, cancelledX, cancelledIcon, cancelledBounds, makeRels, frag, topItems, core, cnvOf, maxId, spTreeOf, kid, kids, desc, xfrmOf, geomOf, setNext: n => { NEXT = n; }, snapUp, iconL, headGap, yearText, pageNumX, estimateText, iconW, iconH }
+  fixSwappedPics, gapPin, util: { besideRoom, pX, txX, boxX, gradBoxX, practiceSepX, picX, pillX, pillW, lineX, tableX, otherFormX, otherFormRight, cancelledX, cancelledIcon, cancelledBounds, makeRels, frag, topItems, core, cnvOf, maxId, spTreeOf, kid, kids, desc, xfrmOf, geomOf, setNext: n => { NEXT = n; }, snapUp, iconL, headGap, yearText, pageNumX, estimateText, iconW, iconH }
 };
 })();
 if (typeof module !== 'undefined') module.exports = UR;

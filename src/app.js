@@ -2529,7 +2529,7 @@ function objGaps(list, mv) {
     if (p.k === 'tbl' && c.k === 'tbl' && p.botOk && c.topOk) want = p.bot + OBJ_GAP.tt;
     else if (p.k === 'ins' && c.k === 'tbl' && c.topOk && c.top - p.bot > -PT) want = p.top + OBJ_GAP.it;
     else if (p.k === 'tbl' && c.k === 'ins' && p.botOk) want = p.bot + OBJ_GAP.ti;
-    if (want == null) continue;
+    if (want == null || b.items.some(o => o.r.pin)) continue;   // a gap set by hand stays
     const d = Math.round(want - c.top);
     if (!d) continue;
     b.items.forEach(o => { o.y += d; }); shift += d;
@@ -2638,7 +2638,7 @@ async function spaceSlide(id, only, boxIds) {
       sh.items.forEach((s, k) => { const f = byOrder ? fl[k] : fl.filter(x => x.name === (s.name || '')).length === 1 ? fl.find(x => x.name === (s.name || '')) : null;
         if (f) { rects[k].q = f.q; rects[k].verse = f.verse; rects[k].head = f.head; } });
     }
-    sh.items.forEach((s, k) => { rects[k].pic = s.type === 'Image'; rects[k].pill = /Definition Pill/i.test(s.name || '');
+    sh.items.forEach((s, k) => { rects[k].pin = UR.gapPin(s.name); rects[k].pic = s.type === 'Image'; rects[k].pill = /Definition Pill/i.test(s.name || '');
       // picture-like (a picture or a grouped shape, Zaher's rule: a group = one picture), not an equation of Arabic
       // Math nor a group of the tool's own: beside a text or a table it moves with it (UR.spacing)
       rects[k].pl = !rects[k].box && (s.type === 'Image' && !/^UULA Math/.test(s.name || '') || s.type === 'Group' && !/^UULA/.test(s.name || '')); });
@@ -2921,7 +2921,7 @@ async function alignSlide(id, mode, useSel) {
     return Object.keys(mv).length;
   }).then(async r => { await frameTop(id); return r; });
 }
-async function spacingRun(kind) {
+async function spacingRun(kind, pre) {
   if (busy || !supported) return;
   busy = true; lock(); res.innerHTML = '';
   await snapOp(await targetIds().catch(() => []));
@@ -2929,8 +2929,10 @@ async function spacingRun(kind) {
     const ids = await targetIds();
     if (!ids.length) { say(L('حدّد شريحة أولًا.', 'Select a slide first.')); return; }
     const over = [], skipped = [], spread = [], warns = [], rebuilt = [];
+    // «المسافة فوق المحدد»: the tag goes on the selected objects first (inside the same undo step), then the whole slide
+    if (pre && !(await pre())) return;
     // two or more objects selected: only those are spaced (vertical, distribute and horizontal alike)
-    const only = await run(async ctx => { const ss = ctx.presentation.getSelectedShapes(); ss.load('items/id'); await ctx.sync(); return ss.items.map(x => x.id); }).catch(() => []);
+    const only = pre ? [] : await run(async ctx => { const ss = ctx.presentation.getSelectedShapes(); ss.load('items/id'); await ctx.sync(); return ss.items.map(x => x.id); }).catch(() => []);
     const sel = only.length > 1 ? only : null;
     // where everything is before, so a press that moves nothing says so (Zaher 2026-12-23: «↕ didn't seem to work» on
     // tables already at the guide's gaps)
@@ -2972,6 +2974,43 @@ async function spacingRun(kind) {
 $('spV').addEventListener('click', () => spacingRun('v')); // Zaher 2026-12-21: ↕ and ↔ apart again (2026-12-15 they were one)
 $('spH').addEventListener('click', () => spacingRun('h'));
 $('spD').addEventListener('click', () => spacingRun('d'));
+// «المسافة فوق المحدد» (Zaher 2026-12-23: «زر يضمن كل الحالات: سطر، سطران، 3 أو أكثر»): ● objects → the gap above
+// each one is set by hand in guide rows and kept in its name (« #gapN»), then ↕ runs on the slide and keeps it for
+// good (UR rowGap). «سطر أكثر» adds one row to the kept gap (from 3); «تلقائي» takes the tag off (↕ decides again).
+// What the frames hold (the row under a frame's top, the 2 rows above its bottom, «معلّق») is set by ↕ itself.
+const GAP_CHOICES = [
+  { n: 1, ar: 'سطر · بين المترابط', en: '1 row · related' },
+  { n: 2, ar: 'سطران', en: '2 rows' },
+  { n: 3, ar: '3 أسطر · سؤال جديد', en: '3 rows · new question' },
+  { n: '+', ar: 'سطر أكثر', en: 'One more row' },
+  { n: 0, ar: 'تلقائي (إلغاء المحفوظ)', en: 'Automatic (clear)' }];
+async function gapTag(choice) {
+  // while typing in a box nothing is «selected»: the box comes from the text cursor (as for the honorifics)
+  const ts = await textSel().catch(() => null);
+  const n = await run(async ctx => {
+    const ss = ctx.presentation.getSelectedShapes(); ss.load('items/id,items/name'); await ctx.sync();
+    let items = ss.items;
+    if (!items.length && ts && ts.id) {
+      const sl = ctx.presentation.getSelectedSlides(); sl.load('items/id'); await ctx.sync();
+      if (sl.items.length) { const x = sl.items[0].shapes.getItem(ts.id); x.load('id,name'); await ctx.sync(); items = [x]; }
+    }
+    for (const x of items) {
+      const was = UR.gapPin(x.name), base = (x.name || '').replace(/ #gap\d+\b/g, '');
+      const g = choice === '+' ? Math.max(was || 3, 3) + 1 : choice;
+      x.name = g ? base + ' #gap' + g : base;
+    }
+    await ctx.sync();
+    return items.length;
+  }).catch(() => 0);
+  if (!n) { toast(L('حدّد العنصر أولًا !', 'Select the object first!')); return false; }
+  return true;
+}
+$('spG').addEventListener('click', async () => {
+  if (busy || !supported) return;
+  const c = await pickSymbol($('spG'), GAP_CHOICES);
+  if (!c) return;
+  await spacingRun('v', () => gapTag(c.n));
+});
 // «مساحة الحل» (Math only, Zaher 2026-12-21; SG 4.4 p.126: Math may leave 5–6 rows, or the teacher's room, between
 // questions instead of 3). A question and its solution stay together as one block — nothing inside a block moves —
 // and the room grows only between the end of one block (its solution) and the next question. A block starts at a
@@ -3653,7 +3692,7 @@ $('wClear').addEventListener('click', () => {
 function lock() {
   $('goBtn').disabled = busy || !supported;
   $('solBtn').disabled = busy || !supported;
-  $('spV').disabled = busy || !supported; $('spM').disabled = busy || !supported; $('spH').disabled = busy || !supported;
+  $('spV').disabled = busy || !supported; $('spG').disabled = busy || !supported; $('spM').disabled = busy || !supported; $('spH').disabled = busy || !supported;
   document.querySelectorAll('.tbtn').forEach(b => { b.disabled = busy || !supported; });
   undoPaint(); opPaint();
   ['docxBtn', 'numDel', 'wAuto', 'wUntag', 'wClear', 'wMark', 'wUnmark'].forEach(k => { if ($(k)) $(k).disabled = busy || !supported; });

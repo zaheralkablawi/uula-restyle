@@ -282,8 +282,43 @@ async function uniqueMedia(pkg) {
     if (y !== x) pkg.zip.file(n, utf8(y));
   }
 }
+// An object with equations is saved twice in the slide's XML (mc:AlternateContent): the mc:Choice copy with the
+// equations (OMML), which PowerPoint shows, and an mc:Fallback copy without them (Zaher 2026-12-23: «حلها من جذورها،
+// للمعادلات»). The tool reads and changes the Choice copy (core()); before the slide is built, the Fallback copy gets the
+// same place, size, name and, for a table, the same column widths and row heights, so the two never disagree.
+function syncAlt(xml) {
+  if (xml.indexOf('AlternateContent') < 0) return xml;
+  const doc = parseXml(xml);
+  const all = [...doc.getElementsByTagName('*')].filter(e => e.localName === 'AlternateContent');
+  if (!all.length) return xml;
+  const copyAttrs = (from, to) => { if (!from || !to) return; for (const a of [...from.attributes]) to.setAttribute(a.name, a.value); };
+  for (const ac of all) {
+    const ch = kid(ac, 'Choice', 'mc'), c = ch && ch.firstElementChild; if (!c) continue;
+    const xf = xfrmOf(c), nv = cnvOf(c), tbl = desc(c, 'a', 'tbl')[0];
+    for (const fb of kids(ac, 'Fallback', 'mc')) {
+      const f = fb.firstElementChild; if (!f) continue;
+      const fx = xfrmOf(f);
+      if (xf && fx) {
+        for (const a of ['rot', 'flipH', 'flipV']) { if (xf.hasAttribute(a)) fx.setAttribute(a, xf.getAttribute(a)); else fx.removeAttribute(a); }
+        for (const k of ['off', 'ext', 'chOff', 'chExt']) {
+          const a = [...xf.children].find(e => e.localName === k), b = [...fx.children].find(e => e.localName === k);
+          if (a && b) copyAttrs(a, b);
+        }
+      }
+      const fn = cnvOf(f); if (nv && fn) fn.setAttribute('name', nv.getAttribute('name') || '');
+      const ft = desc(f, 'a', 'tbl')[0];
+      if (tbl && ft) {
+        const g1 = kids(kid(tbl, 'tblGrid', 'a'), 'gridCol', 'a'), g2 = kids(kid(ft, 'tblGrid', 'a'), 'gridCol', 'a');
+        if (g1.length === g2.length) g2.forEach((g, k) => g.setAttribute('w', g1[k].getAttribute('w')));
+        const r1 = kids(tbl, 'tr', 'a'), r2 = kids(ft, 'tr', 'a');
+        if (r1.length === r2.length) r2.forEach((r, k) => r.setAttribute('h', r1[k].getAttribute('h')));
+      }
+    }
+  }
+  return serialize(doc);
+}
 async function buildPackage(pkg, slideXml, rels) {
-  pkg.zip.file(pkg.slidePath, utf8(slideXml));
+  pkg.zip.file(pkg.slidePath, utf8(syncAlt(slideXml)));
   if (rels) pkg.zip.file(pkg.relsPath, utf8(serialize(rels.doc)));
   await uniqueMedia(pkg);
   let ct = await pkg.zip.file('[Content_Types].xml').async('string');
@@ -898,8 +933,13 @@ function tableRowH(tr, colW) {
     const w = colW.slice(ci, ci + span).reduce((a, b) => a + b, 0) || colW[ci] || 0;
     let n = 0;
     for (const p of desc(tc, 'a', 'p')) {
+      // an equation is taller than a line (Zaher 2026-12-23: rows of equations set lower than their content): a matrix
+      // by its rows, a fraction, a sum or a limit by two lines
       const t = paraText(p), sz = (runSz(p) || 1100) / 100;
-      n += w ? Math.max(1, Math.ceil(t.length * sz * 0.5 * PT / Math.max(PT * 20, w - 2 * 91440))) : 1;
+      let tall = 1;
+      for (const m of desc(p, 'm', 'm')) tall = Math.max(tall, desc(m, 'm', 'mr').length);
+      if (['f', 'nary', 'limLow', 'limUpp'].some(k => desc(p, 'm', k).length)) tall = Math.max(tall, 2);
+      n += (w ? Math.max(1, Math.ceil(t.length * sz * 0.5 * PT / Math.max(PT * 20, w - 2 * 91440))) : 1) + (tall - 1);
     }
     lines = Math.max(lines, n);
   });
@@ -933,20 +973,24 @@ function tableWidth(pkg, mode, cells, o) { return tableFit(pkg, Object.assign({ 
 function tableFit(pkg, o) {
   const doc = parseXml(pkg.files.slide), W = pkg.slideW;
   const items = topItems(doc).map(el => { const c = core(el), n = cnvOf(c); return { el, c, n, name: n ? n.getAttribute('name') || '' : '', g: geomOf(el, pkg), tbl: desc(el, 'a', 'tbl')[0] || null }; }).filter(t => t.n && t.g);
-  const fixed = t => /^UULA (Footer|Watermark)|^CustomPageNumber_/.test(t.name) || t.g.y >= pkg.slideH - SG.grid.footer;
+  // the footer: by name or by its place BEFORE anything moves (a table pushed down near the bottom is not a footer)
+  const fixed0 = new Map(items.map(t => [t, /^UULA (Footer|Watermark)|^CustomPageNumber_/.test(t.name) || t.g.y >= pkg.slideH - SG.grid.footer]));
+  const fixed = t => fixed0.get(t);
   const sel = items.filter(t => / #ursel$/.test(t.name));
   const idOf = t => t.n.getAttribute('id');
+  // a table with equations is in mc:AlternateContent (its Fallback copy without them): every copy moves and resizes
+  const offsOf = b => allCores(b.el).map(c => kid(xfrmOf(c), 'off', 'a')).filter(Boolean);
   const cellRows = {};   // table id → the rows of its selected cells
   if (o.cells && o.cells.length) for (const c of o.cells) (cellRows[String(c.frame)] = cellRows[String(c.frame)] || new Set()).add(c.r);
-  let tbls = items.filter(t => t.tbl && t.el.localName === 'graphicFrame' && (cellRows[idOf(t)] || sel.includes(t)));
-  if (!tbls.length && !sel.length && o.width === 'auto' && o.rows === 'auto') tbls = items.filter(t => t.tbl && t.el.localName === 'graphicFrame');
+  let tbls = items.filter(t => t.tbl && t.c.localName === 'graphicFrame' && (cellRows[idOf(t)] || sel.includes(t)));
+  if (!tbls.length && !sel.length && o.width === 'auto' && o.rows === 'auto') tbls = items.filter(t => t.tbl && t.c.localName === 'graphicFrame');
   // ↔ (Zaher 2026-12-22): every table with a picture, a grouped shape or a QR beside it (and nothing else beside it)
   // takes the guide's width for that place — up to the picture with the gap of p.74, or 14.75 cm away from the QR
   if (o.besidePics) {
     const nextTo = (x, t) => x !== t && !fixed(x) && x.g.w > 0 && x.g.h > 0 && x.c.localName !== 'cxnSp'
       && Math.min(x.g.y + x.g.h, t.g.y + t.g.h) - Math.max(x.g.y, t.g.y) > Math.min(x.g.h, t.g.h) * 0.3
       && (x.g.x + x.g.w <= t.g.x + 2 * PT || x.g.x >= t.g.x + t.g.w - 2 * PT);
-    tbls = items.filter(t => t.tbl && t.el.localName === 'graphicFrame' && (!o.only || o.only.includes(idOf(t))) && !fixed(t)).filter(t => {
+    tbls = items.filter(t => t.tbl && t.c.localName === 'graphicFrame' && (!o.only || o.only.includes(idOf(t))) && !fixed(t)).filter(t => {
       const b = items.filter(x => nextTo(x, t));
       return b.length && b.every(x => picLike(x.el, x.c) && !x.tbl);
     });
@@ -955,7 +999,7 @@ function tableFit(pkg, o) {
   if (!tbls.length) throw new Error('notable');
   const isPic = x => picLike(x.el, x.c);
   const isQR = x => isPic(x) && (/QR/i.test(x.name) || (x.g.w < 2 * CM && Math.abs(x.g.w / x.g.h - 0.86) < 0.2));
-  let count = 0, rowsN = 0, changed = 0;
+  let count = 0, rowsN = 0, changed = 0, grownN = 0;
   for (const t of tbls.sort((a, b) => a.g.y - b.g.y)) {
     const beside = items.filter(x => x !== t && !fixed(x) && x.g.w > 0 && x.g.h > 0 && x.c.localName !== 'cxnSp'
       && Math.min(x.g.y + x.g.h, t.g.y + t.g.h) - Math.max(x.g.y, t.g.y) > Math.min(x.g.h, t.g.h) * 0.3
@@ -978,7 +1022,7 @@ function tableFit(pkg, o) {
       if (!ps.length) throw new Error('nopic');
       const cx = t.g.x + t.g.w / 2, L0 = ps.filter(b => b.g.x + b.g.w / 2 < cx), R0 = ps.filter(b => b.g.x + b.g.w / 2 >= cx);
       const top0 = Math.min(...ps.map(b => b.g.y));
-      const moveBy = (b, ddx, ddy) => { const off = kid(xfrmOf(b.c), 'off', 'a'); if (!off) return; b.g.x += ddx; b.g.y += ddy; off.setAttribute('x', String(Math.round(b.g.x))); off.setAttribute('y', String(Math.round(b.g.y))); b.moved = true; };
+      const moveBy = (b, ddx, ddy) => { const offs = offsOf(b); if (!offs.length) return; b.g.x += ddx; b.g.y += ddy; offs.forEach(off => { off.setAttribute('x', String(Math.round(b.g.x))); off.setAttribute('y', String(Math.round(b.g.y))); }); b.moved = true; };
       if (L0.length) { const d0 = M - Math.min(...L0.map(b => b.g.x)); L0.forEach(b => moveBy(b, d0, t.g.y - top0)); }
       if (R0.length) { const d0 = W - M - Math.max(...R0.map(b => b.g.x + b.g.w)); R0.forEach(b => moveBy(b, d0, t.g.y - top0)); }
       const r = besideRoom(t.g, ps, W); if (!r) throw new Error('noroom');
@@ -1020,7 +1064,18 @@ function tableFit(pkg, o) {
     // «تلقائي» (Zaher 2026-12-21 22:32): each row of the chosen ones by its own lines (p.73); the others keep theirs
     const autoH = o.rows === 'auto' ? tableRowsH(rows, grid.map(c => +c.getAttribute('w') || 0)) : null;
     const hs = oldRh0.map((h, k) => autoH && which.has(k) ? autoH[k] : h);
-    if (typeof o.rows === 'number') for (const k of which) hs[k] = Math.round(SG.table.rowH[o.rows]);
+    // a chosen height lower than the row's content (Zaher 2026-12-23, «حلك مناسب ومنطقي»): that row takes the next
+    // height of the guide (0.71 → 1.20 → 1.65), above 1.65 its content's height; the other rows keep the chosen one.
+    // No text or equation shrinks
+    let grown = 0;
+    if (typeof o.rows === 'number') {
+      const need0 = tableRowsH(rows, grid.map(c => +c.getAttribute('w') || 0)), RH = SG.table.rowH;
+      for (const k of which) {
+        const want = Math.round(RH[o.rows]), nd = need0[k] || 0;
+        hs[k] = nd <= want + 1 ? want : Math.round(RH.find((h, i) => i > o.rows && h + 1 >= nd) || nd);
+        if (hs[k] > want) grown++;
+      }
+    }
     for (const b of inside) { const need = Math.ceil((b.g.h + G) / G) * G; if (hs[b.cell.r] < need) hs[b.cell.r] = need; }
     rows.forEach((tr, k) => tr.setAttribute('h', String(hs[k])));
     const newCw = grid.map(c => +c.getAttribute('w') || 0);
@@ -1028,8 +1083,8 @@ function tableFit(pkg, o) {
       let a = 0; for (let k = 0; k < b.cell.c; k++) a += newCw[k];
       const cl = rtlT ? x + w - a - newCw[b.cell.c] : x + a;
       let yy = t.g.y; for (let k = 0; k < b.cell.r; k++) yy += hs[k];
-      const off = kid(xfrmOf(b.c), 'off', 'a');
-      if (off) { b.g.x = Math.round(cl + (newCw[b.cell.c] - b.g.w) / 2); b.g.y = Math.round(yy + (hs[b.cell.r] - b.g.h) / 2); off.setAttribute('x', String(b.g.x)); off.setAttribute('y', String(b.g.y)); }
+      const offs = offsOf(b);
+      if (offs.length) { b.g.x = Math.round(cl + (newCw[b.cell.c] - b.g.w) / 2); b.g.y = Math.round(yy + (hs[b.cell.r] - b.g.h) / 2); offs.forEach(off => { off.setAttribute('x', String(b.g.x)); off.setAttribute('y', String(b.g.y)); }); }
       b.moved = true;
     }
     // what is under the table follows its real bottom: PowerPoint grows a row whose text does not fit, so a row set
@@ -1041,13 +1096,19 @@ function tableFit(pkg, o) {
     const H = hs.reduce((a, b) => a + b, 0), bottom0 = t.g.y + t.g.h, d0 = Math.round(t.g.y + Hreal - bottom0), d = grows ? Math.max(0, d0) : d0;
     if (Math.abs(x - t.g.x) > 0.1 * PT || Math.abs(w - t.g.w) > 0.1 * PT || Math.abs(H - t.g.h) > 0.1 * PT) changed++;
     setGeom(t.el, { x, w, h: H });
+    // the Fallback copy of a table with equations: the same column widths, row heights and cell margins
+    for (const t2 of desc(t.el, 'a', 'tbl')) if (t2 !== tbl) {
+      kids(kid(t2, 'tblGrid', 'a'), 'gridCol', 'a').forEach((c, k) => { if (grid[k]) c.setAttribute('w', grid[k].getAttribute('w')); });
+      kids(t2, 'tr', 'a').forEach((tr, k) => { if (rows[k]) tr.setAttribute('h', rows[k].getAttribute('h'));
+        if (which.has(k)) for (const tc of kids(tr, 'tc', 'a')) { let pr = kid(tc, 'tcPr', 'a'); if (!pr) { pr = mk(doc, 'a', 'tcPr'); tc.appendChild(pr); } pr.setAttribute('marT', '0'); pr.setAttribute('marB', '0'); } });
+    }
     if (d) for (const b of items) {
       if (b === t || b.moved || fixed(b) || b.g.y < bottom0 - 2 * PT) continue;
-      const off = kid(xfrmOf(b.c), 'off', 'a'); if (off) { b.g.y += d; off.setAttribute('y', String(Math.round(b.g.y))); }
+      const offs = offsOf(b); if (offs.length) { b.g.y += d; offs.forEach(off => off.setAttribute('y', String(Math.round(b.g.y)))); }
     }
-    t.g = Object.assign({}, t.g, { x, w, h: H }); count++;
+    t.g = Object.assign({}, t.g, { x, w, h: H }); count++; grownN += grown;
   }
-  return { xml: serialize(doc), count, rows: rowsN, changed, all: !sel.length && !(o.cells && o.cells.length) };
+  return { xml: serialize(doc), count, rows: rowsN, changed, grown: grownN, all: !sel.length && !(o.cells && o.cells.length) };
 }
 function tableCellBlue(tc, ctx) {
   const fills = desc(tc, 'a', 'rPr').map(r => colorOf(kid(r, 'solidFill', 'a'), ctx)).filter(Boolean);
@@ -3017,7 +3078,7 @@ return {
   questionFlags, spaceFlags,
   NS, PT, ROW, M, FOOT, C, STY, BOX, openPackage, buildPackage, parseXml, serialize, restyle, layout, applyLayout, splitParts, splitPoint, markNames, MARK, applyRole, wrapBox, gridOver, flipChoices, arrangeChoices, qrLink, fillCorrect, WRAP, reflow, spacing, align, findSolutions, hideSolutions, showSolutions, hasSolutions, TEXT_ROLES, BOX_ROLES, G, Y0, snapUp, snapX,
   // used by the templates module
-  tableSizes, rowHeights, tableWidth, tableFit, picRoom, picLike, picDims, takeText,
+  syncAlt, tableSizes, rowHeights, tableWidth, tableFit, picRoom, picLike, picDims, takeText,
   fixSwappedPics, util: { besideRoom, pX, txX, boxX, gradBoxX, practiceSepX, picX, pillX, pillW, lineX, tableX, otherFormX, otherFormRight, cancelledX, cancelledIcon, cancelledBounds, makeRels, frag, topItems, core, cnvOf, maxId, spTreeOf, kid, kids, desc, xfrmOf, geomOf, setNext: n => { NEXT = n; }, snapUp, iconL, headGap, yearText, pageNumX, estimateText, iconW, iconH }
 };
 })();

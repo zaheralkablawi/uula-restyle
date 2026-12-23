@@ -2178,8 +2178,10 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') subjMenu(fal
 const CELL_MARK = '010203', CELL_CH = '\u2063\u2063';
 function cellGrid(xml) {
   const doc = UR.parseXml(xml), out = [];
+  const seen = new Set();   // a table with equations is twice in the XML (mc:Choice and its Fallback): the first
   for (const fr of doc.getElementsByTagNameNS(UR.NS.p, 'graphicFrame')) {
     const id = (fr.getElementsByTagNameNS(UR.NS.p, 'cNvPr')[0] || { getAttribute: () => '' }).getAttribute('id');
+    if (seen.has(id)) continue; seen.add(id);
     for (const tbl of fr.getElementsByTagNameNS(UR.NS.a, 'tbl'))
       out.push({ frame: id, rows: [...tbl.children].filter(x => x.localName === 'tr').map(tr => [...tr.children].filter(x => x.localName === 'tc')) });
   }
@@ -2191,7 +2193,8 @@ function cellsByText(xml, sel) {
   const want = squash(sel); if (!want) return [];
   let best = null, n = 0;
   for (const t of cellGrid(xml)) {
-    const txt = t.rows.map(r => r.map(tc => squash([...tc.getElementsByTagNameNS(UR.NS.a, 't')].map(x => x.textContent).join(''))));
+    // the text of the cell with its equations (m:t), in order
+    const txt = t.rows.map(r => r.map(tc => squash([...tc.getElementsByTagName('*')].filter(x => x.localName === 't').map(x => x.textContent).join(''))));
     const R = txt.length;
     for (let r0 = 0; r0 < R; r0++) for (let r1 = r0; r1 < R; r1++) {
       const C = Math.min(...txt.slice(r0, r1 + 1).map(r => r.length));
@@ -2477,6 +2480,7 @@ async function subjPress(id, btn, force) {
       : it.tableSizes ? (r.all ? L('ضُبطت مقاسات كل جداول الشريحة (' + r.count + ') على الدليل.', 'All the tables of the slide (' + r.count + ') now have the guide sizes.') : L('ضُبطت مقاسات الجدول على الدليل: العرض وارتفاع الصفوف.', 'The table has the guide sizes: width and row heights.'))
       : it.rowH === 'auto' ? L('صار ارتفاع ' + r.count + ' من الصفوف حسب أسطرها (0.71 / 1.20 / 1.65).', r.count + ' rows now fit their lines (0.71 / 1.20 / 1.65).')
       : it.rowH != null ? L('صار ارتفاع ' + r.count + ' من الصفوف ' + ['0.71', '1.20', '1.65'][it.rowH] + ' سم.', r.count + ' rows are now ' + ['0.71', '1.20', '1.65'][it.rowH] + ' cm high.')
+        + (r.grown ? L(' محتوى ' + r.grown + ' منها أكبر، فأخذ المقاس التالي.', ' ' + r.grown + ' of them took the next height for their content.') : '')
         + (cellSel && cellSel.whole ? L(' (لم يصل تحديد الخلايا، فشمل الجدول كله)', ' (the selected cells were not known, so the whole table)') : '')
       : it.tWidth ? L('صار عرض ' + (r.count > 1 ? r.count + ' جداول ' : 'الجدول ') + (it.tWidth === 'full' ? '16.51 سم' : it.tWidth === 'qr' ? '14.75 سم بجانب QR' : 'حتى الصورة، والصورة على الهامش') + '.', 'The table' + (r.count > 1 ? 's are' : ' is') + ' now ' + (it.tWidth === 'full' ? '16.51 cm' : it.tWidth === 'qr' ? '14.75 cm beside the QR' : 'up to the picture, the picture on the margin') + '.')
       : it.tableBeside ? L('وُضع الجدول بجانب الصورة، ويملأ المكان حتى الصورة.', 'The table is beside the picture, filling the room up to it.')

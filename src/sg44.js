@@ -51,7 +51,8 @@ const SG = (() => {
       line: 'FFC000', lineW: 19050,               // 1.5pt
       adj: 2257, text: '  مــــعـــلـــق', sz: 1600, textColor: 'FFD42A',
       icon: { w: 22.8 * PT, h: 20.9 * PT, dx: 29.8 * PT, dy: -12.8 * PT },   // right of the word, from the box's centre
-      padRows: 1,                                 // one empty row above and below the content
+      padRows: 0,                                 // exactly as tall as the content (p.141 drawing; Zaher's team 2026-12-23)
+      nearRows: 4,                                // a container ending ≤ 4 guide rows above (or starting under): 1 row from it (p.142)
       // p.143: when everything on the page is cancelled the box covers the whole page (from its top edge down to
       // 9222377 of a 9601200 page, above the page number), even if the content fills only half of it
       fullPage: { top: 0, gapBottom: 9601200 - 9222377 }

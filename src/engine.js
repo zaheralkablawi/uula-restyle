@@ -2685,20 +2685,22 @@ function wrapBox(pkg, type) {
   return { xml: serialize(doc), rels, W, H, small, minH: B.grad ? 68 * PT : 0,
     sel: sel.map(t => order.indexOf(t.el)), box: order.indexOf(box), icon: icon ? order.indexOf(icon) : null, line: line ? order.indexOf(line) : null };
 }
-// «معلّق» over the selection (SG 4.4 p.141–143): the full width of the page, on top of the content (which shows faded
-// under it), one empty row above and below it; at the top of the page it reaches the page edge; next to another
-// container it keeps one row from it. The content does not move.
+// «معلّق» over the selection (SG 4.4 p.141–143, measured on the guide's drawings; Zaher's team 2026-12-23): the full
+// width of the page, on top of the content (which shows faded under it), exactly as tall as the content: from the top
+// of the question to the end of its answer, no empty row above or below (p.141). A container just above (the usual 3
+// rows over the question) → the box starts one guide row under it (p.142: frame end 57.57 rows, box 58.52, question
+// 60.47); the same under it. Content that starts the page → from the page edge (p.142). The content does not move.
 function cancelledBounds(all, sel, y0, y1) {
-  const pad = SG.cancelled.padRows * ROW;
+  const pad = SG.cancelled.padRows * G, near = SG.cancelled.nearRows * G;
   let top = y0 - pad, bottom = y1 + pad;
-  const boxes = all.filter(t => !sel.includes(t) && / Container( #ur\d+)?$/.test(t.name) && t.g && t.g.w);
+  const boxes = all.filter(t => !sel.includes(t) && / Container( #ur\d+)?$/.test(t.name) && !/^UULA Cancelled/.test(t.name) && t.g && t.g.w);
   for (const b of boxes) {
     const bb = b.g.y + b.g.h;
-    if (bb <= y0 + 2 * PT && bb > top - ROW) top = bb + ROW;                 // a container just above
-    if (b.g.y >= y1 - 2 * PT && b.g.y < bottom + ROW) bottom = b.g.y - ROW;  // a container just under
+    if (bb <= y0 + 2 * PT && bb >= y0 - near) top = Math.min(top, bb + G);              // a container just above
+    if (b.g.y >= y1 - 2 * PT && b.g.y <= y1 + near) bottom = Math.max(bottom, b.g.y - G); // a container just under
   }
-  if (top <= Y0 + 2 * PT && !boxes.some(b => b.g.y + b.g.h <= y0 + 2 * PT)) top = 0;   // the page starts with it
-  return { top, bottom: Math.max(bottom, top + ROW) };
+  if (y0 <= Y0 + G && !boxes.some(b => b.g.y + b.g.h <= y0 + 2 * PT)) top = 0;          // the page starts with it
+  return { top, bottom: Math.max(bottom, top + G) };
 }
 function cancelledOver(doc, rels, all, sel, y0, y1, W, H) {
   const spTree = spTreeOf(doc);
@@ -2712,7 +2714,7 @@ function cancelledOver(doc, rels, all, sel, y0, y1, W, H) {
   spTree.appendChild(box); spTree.appendChild(icon);
   markNames(doc);
   const order = topItems(doc);
-  return { xml: serialize(doc), rels, W, H, small: false, minH: 0, cancelled: { top0: top === 0, padTop: y0 - top, padBot: bottom - y1 },
+  return { xml: serialize(doc), rels, W, H, small: false, minH: 0, cancelled: { top0: top === 0, padTop: y0 - top, padBot: bottom - y1, full: !rest.length ? bottom : null },
     sel: sel.map(t => order.indexOf(t.el)), box: order.indexOf(box), icon: order.indexOf(icon), line: null };
 }
 // ---------- hide / show the solutions ----------

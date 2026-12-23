@@ -568,9 +568,9 @@ async function wrapSelected(id, tid) {
     const G = 13.39;
     const bk = byIdx[r.box];
     if (r.cancelled && bk != null) {
-      // SG 4.4: on top of the content with its real size, one row above and below (or from the page edge); nothing moves
+      // SG 4.4 p.141–143: on top of the content with its real size, no row above or below (or from the page edge); nothing moves
       const b = sh.items[bk], c = r.cancelled;
-      const top = c.top0 ? 0 : y0 - c.padTop / PT, bottom = y1 + c.padBot / PT;
+      const top = c.top0 ? 0 : y0 - c.padTop / PT, bottom = c.full != null ? c.full / PT : y1 + c.padBot / PT;
       b.top = top; b.height = Math.max(G, bottom - top);
       if (r.icon != null && byIdx[r.icon] != null) { const ic = UR.util.cancelledIcon(0, top * PT, r.W, (bottom - top) * PT), s = sh.items[byIdx[r.icon]]; s.left = ic.x / PT; s.top = ic.y / PT; }
       await ctx.sync();

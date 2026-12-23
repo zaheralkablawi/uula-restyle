@@ -328,7 +328,8 @@ const SG = (() => {
       line: 'FFC000', lineW: 19050,               // 1.5pt
       adj: 2257, text: '  مــــعـــلـــق', sz: 1600, textColor: 'FFD42A',
       icon: { w: 22.8 * PT, h: 20.9 * PT, dx: 29.8 * PT, dy: -12.8 * PT },   // right of the word, from the box's centre
-      padRows: 1,                                 // one empty row above and below the content
+      padRows: 0,                                 // exactly as tall as the content (p.141 drawing; Zaher's team 2026-12-23)
+      nearRows: 4,                                // a container ending ≤ 4 guide rows above (or starting under): 1 row from it (p.142)
       // p.143: when everything on the page is cancelled the box covers the whole page (from its top edge down to
       // 9222377 of a 9601200 page, above the page number), even if the content fills only half of it
       fullPage: { top: 0, gapBottom: 9601200 - 9222377 }
@@ -3275,20 +3276,22 @@ function wrapBox(pkg, type) {
   return { xml: serialize(doc), rels, W, H, small, minH: B.grad ? 68 * PT : 0,
     sel: sel.map(t => order.indexOf(t.el)), box: order.indexOf(box), icon: icon ? order.indexOf(icon) : null, line: line ? order.indexOf(line) : null };
 }
-// «معلّق» over the selection (SG 4.4 p.141–143): the full width of the page, on top of the content (which shows faded
-// under it), one empty row above and below it; at the top of the page it reaches the page edge; next to another
-// container it keeps one row from it. The content does not move.
+// «معلّق» over the selection (SG 4.4 p.141–143, measured on the guide's drawings; Zaher's team 2026-12-23): the full
+// width of the page, on top of the content (which shows faded under it), exactly as tall as the content: from the top
+// of the question to the end of its answer, no empty row above or below (p.141). A container just above (the usual 3
+// rows over the question) → the box starts one guide row under it (p.142: frame end 57.57 rows, box 58.52, question
+// 60.47); the same under it. Content that starts the page → from the page edge (p.142). The content does not move.
 function cancelledBounds(all, sel, y0, y1) {
-  const pad = SG.cancelled.padRows * ROW;
+  const pad = SG.cancelled.padRows * G, near = SG.cancelled.nearRows * G;
   let top = y0 - pad, bottom = y1 + pad;
-  const boxes = all.filter(t => !sel.includes(t) && / Container( #ur\d+)?$/.test(t.name) && t.g && t.g.w);
+  const boxes = all.filter(t => !sel.includes(t) && / Container( #ur\d+)?$/.test(t.name) && !/^UULA Cancelled/.test(t.name) && t.g && t.g.w);
   for (const b of boxes) {
     const bb = b.g.y + b.g.h;
-    if (bb <= y0 + 2 * PT && bb > top - ROW) top = bb + ROW;                 // a container just above
-    if (b.g.y >= y1 - 2 * PT && b.g.y < bottom + ROW) bottom = b.g.y - ROW;  // a container just under
+    if (bb <= y0 + 2 * PT && bb >= y0 - near) top = Math.min(top, bb + G);              // a container just above
+    if (b.g.y >= y1 - 2 * PT && b.g.y <= y1 + near) bottom = Math.max(bottom, b.g.y - G); // a container just under
   }
-  if (top <= Y0 + 2 * PT && !boxes.some(b => b.g.y + b.g.h <= y0 + 2 * PT)) top = 0;   // the page starts with it
-  return { top, bottom: Math.max(bottom, top + ROW) };
+  if (y0 <= Y0 + G && !boxes.some(b => b.g.y + b.g.h <= y0 + 2 * PT)) top = 0;          // the page starts with it
+  return { top, bottom: Math.max(bottom, top + G) };
 }
 function cancelledOver(doc, rels, all, sel, y0, y1, W, H) {
   const spTree = spTreeOf(doc);
@@ -3302,7 +3305,7 @@ function cancelledOver(doc, rels, all, sel, y0, y1, W, H) {
   spTree.appendChild(box); spTree.appendChild(icon);
   markNames(doc);
   const order = topItems(doc);
-  return { xml: serialize(doc), rels, W, H, small: false, minH: 0, cancelled: { top0: top === 0, padTop: y0 - top, padBot: bottom - y1 },
+  return { xml: serialize(doc), rels, W, H, small: false, minH: 0, cancelled: { top0: top === 0, padTop: y0 - top, padBot: bottom - y1, full: !rest.length ? bottom : null },
     sel: sel.map(t => order.indexOf(t.el)), box: order.indexOf(box), icon: order.indexOf(icon), line: null };
 }
 // ---------- hide / show the solutions ----------
@@ -7685,7 +7688,7 @@ if (typeof module !== 'undefined') module.exports = UW;
 <script>(() => {
 'use strict';
 const $ = id => document.getElementById(id);
-const VER = '2.0', BUILD = '2026-12-23 15:29';   // BUILD: filled by build.py (date and time of the build, Kuwait)
+const VER = '2.0', BUILD = '2026-12-23 19:14';   // BUILD: filled by build.py (date and time of the build, Kuwait)
 const PT = UR.PT;
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
 const load = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
@@ -8252,9 +8255,9 @@ async function wrapSelected(id, tid) {
     const G = 13.39;
     const bk = byIdx[r.box];
     if (r.cancelled && bk != null) {
-      // SG 4.4: on top of the content with its real size, one row above and below (or from the page edge); nothing moves
+      // SG 4.4 p.141–143: on top of the content with its real size, no row above or below (or from the page edge); nothing moves
       const b = sh.items[bk], c = r.cancelled;
-      const top = c.top0 ? 0 : y0 - c.padTop / PT, bottom = y1 + c.padBot / PT;
+      const top = c.top0 ? 0 : y0 - c.padTop / PT, bottom = c.full != null ? c.full / PT : y1 + c.padBot / PT;
       b.top = top; b.height = Math.max(G, bottom - top);
       if (r.icon != null && byIdx[r.icon] != null) { const ic = UR.util.cancelledIcon(0, top * PT, r.W, (bottom - top) * PT), s = sh.items[byIdx[r.icon]]; s.left = ic.x / PT; s.top = ic.y / PT; }
       await ctx.sync();

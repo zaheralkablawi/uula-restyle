@@ -188,7 +188,21 @@ window.__mock = (() => {
     onReady: () => Promise.resolve({ host: 'PowerPoint' }),
     context: { requirements: { isSetSupported: () => true }, document: {
       // the cursor in a table cell (window.__cellCaret = { name, r, c }): the text goes into that cell, like PowerPoint
+      // window.__cellSel = { name, r0, r1, c0, c1 }: cells selected (Mac: no text range); their text, row by row
+      getSelectedDataAsync(opt, cb) {
+        const q = window.__cellSel || window.__cellCaret, s = slides.find(x => selected.includes(x.id));
+        if (!q) { cb({ status: 'failed' }); return; }
+        if (!window.__cellSel) { cb({ status: 'succeeded', value: '' }); return; }
+        const fr = [...s.doc.getElementsByTagNameNS(P, 'graphicFrame')].find(f => (f.getElementsByTagNameNS(P, 'cNvPr')[0].getAttribute('name') || '').includes(q.name));
+        const rows = [...fr.getElementsByTagNameNS(A, 'tr')].slice(q.r0, q.r1 + 1).map(tr => [...tr.children].filter(x => x.localName === 'tc').slice(q.c0, q.c1 + 1).map(tc => tc.textContent).join('\t'));
+        cb({ status: 'succeeded', value: rows.join('\n') });
+      },
       setSelectedDataAsync(text, opt, cb) {
+        // cells selected: like the Mac, the text REPLACES every selected cell's text (the bug of 2026-12-23)
+        if (window.__cellSel) { const q = window.__cellSel, s = slides.find(x => selected.includes(x.id));
+          const fr = [...s.doc.getElementsByTagNameNS(P, 'graphicFrame')].find(f => (f.getElementsByTagNameNS(P, 'cNvPr')[0].getAttribute('name') || '').includes(q.name));
+          [...fr.getElementsByTagNameNS(A, 'tr')].slice(q.r0, q.r1 + 1).forEach(tr => [...tr.children].filter(x => x.localName === 'tc').slice(q.c0, q.c1 + 1).forEach(tc => [...tc.getElementsByTagNameNS(A, 't')].forEach(t => { t.textContent = text; })));
+          cb({ status: 'succeeded' }); return; }
         const q = window.__cellCaret, s = slides.find(x => selected.includes(x.id));
         const fr = q && s && [...s.doc.getElementsByTagNameNS(P, 'graphicFrame')].find(f => (f.getElementsByTagNameNS(P, 'cNvPr')[0].getAttribute('name') || '').includes(q.name));
         const tr = fr && [...fr.getElementsByTagNameNS(A, 'tr')][q.r], tc = tr && [...tr.children].filter(x => x.localName === 'tc')[q.c];

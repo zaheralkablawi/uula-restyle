@@ -7688,7 +7688,7 @@ if (typeof module !== 'undefined') module.exports = UW;
 <script>(() => {
 'use strict';
 const $ = id => document.getElementById(id);
-const VER = '2.0', BUILD = '2026-12-23 19:14';   // BUILD: filled by build.py (date and time of the build, Kuwait)
+const VER = '2.0', BUILD = '2026-12-23 22:42';   // BUILD: filled by build.py (date and time of the build, Kuwait)
 const PT = UR.PT;
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
 const load = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
@@ -10488,6 +10488,18 @@ async function boxLayout(id, only) {
       // the green line: a thin upright line inside the box near the book
       const cx = ic.left + ic.width / 2;
       const ln = kids.find(k => k !== icon && (it[k].type === 'Line' || it[k].width < 4) && it[k].height > 12 && Math.abs(it[k].left + it[k].width / 2 - cx) < 20);
+      // p.57: what is under the heading (or under the quote's first text) starts one guide row under it, like the note
+      // (Zaher 2026-12-23: «تعاريف متعلقة بالدائرة» had ~6 rows under its heading, «تعريف الدائرة» one); the box
+      // follows by as much, and a taller box pushes what is under it down
+      const below = kids.filter(k => k !== texts[0] && k !== icon && k !== ln && it[k].top >= hs.top + hs.height - 2);
+      if (below.length) {
+        const top = Math.min(...below.map(k => it[k].top)), d = hs.top + hs.height + G - top;
+        if (Math.abs(d) > 0.3) {
+          const bot = B.top + B.height;
+          below.forEach(k => { it[k].top += d; }); B.height = Math.max(B.height + d, 1); moved++;
+          if (d > 0) it.forEach((o, k) => { if (k !== b && !kids.includes(k) && !prac.has(k) && o.top >= bot - 1 && o.top < H - 54 && !/^UULA (Footer|Watermark)|^CustomPageNumber_/.test(o.name || '')) o.top += d; });
+        }
+      }
       if (ln != null) {
         // as the box is made: from 17pt under the heading's top to the bottom of the last thing in the box
         // p.57: from 249659 under the first text's top to 51106 above the bottom of the main (longest) text, in the book's middle

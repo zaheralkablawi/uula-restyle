@@ -532,7 +532,11 @@ function tableX(u, name, x, y, w, h, ctx) {
     if (c.vmerge === 'restart') { let n = 1; for (let k = ri + 1; k < grid.length; k++) { const o = grid[k].find(z => z.ci === c.ci); if (o && o.vmerge === 'cont') n++; else break; } c.rowSpan = n; }
   }));
   const rowH = 22 * PT;
-  let x0 = '<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="' + ctx.nextId() + '" name="' + xe(name) + '"/><p:cNvGraphicFramePr><a:graphicFrameLocks noGrp="1"/></p:cNvGraphicFramePr><p:nvPr/></p:nvGraphicFramePr>'
+  // equations in the cells stay equations (Zaher 2026-12-23: «the root fix for equations»; they were dropped): the table
+  // goes in mc:AlternateContent, the Fallback copy with each equation as its plain text
+  const fid = ctx.nextId(), hasMath = u.rows.some(r => r.some(c => c.paras.some(p => /<a14:m>/.test(p.runs))));
+  const tbl = math => {
+  let x0 = '<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="' + fid + '" name="' + xe(name) + '"/><p:cNvGraphicFramePr><a:graphicFrameLocks noGrp="1"/></p:cNvGraphicFramePr><p:nvPr/></p:nvGraphicFramePr>'
     + '<p:xfrm><a:off x="' + x + '" y="' + y + '"/><a:ext cx="' + w + '" cy="' + (rowH * u.rows.length) + '"/></p:xfrm>'
     + '<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/table"><a:tbl><a:tblPr firstRow="1" bandRow="1"' + (u.rtl ? ' rtl="1"' : '') + '/><a:tblGrid>'
     + cols.map(c => '<a:gridCol w="' + c + '"/>').join('') + '</a:tblGrid>';
@@ -540,7 +544,8 @@ function tableX(u, name, x, y, w, h, ctx) {
     x0 += '<a:tr h="' + rowH + '">';
     let used = 0;
     for (const c of row) {
-      const paras = c.paras.length ? c.paras.map(p => paraX(Object.assign({}, p, { runs: p.runs.replace(/<a14:m>[\s\S]*?<\/a14:m>/g, m => '') || '' }))).join('') : '<a:p><a:endParaRPr lang="ar-SA"/></a:p>';
+      const asText = m => { const t = (m.match(/<m:t[^>]*>([^<]*)<\/m:t>/g) || []).map(z => z.replace(/<[^>]+>/g, '')).join(''); return t ? '<a:r><a:rPr lang="en-US"/><a:t>' + t + '</a:t></a:r>' : ''; };
+      const paras = c.paras.length ? c.paras.map(p => paraX(math ? p : Object.assign({}, p, { runs: p.runs.replace(/<a14:m>[\s\S]*?<\/a14:m>/g, asText) || '' }))).join('') : '<a:p><a:endParaRPr lang="ar-SA"/></a:p>';
       const attrs = (c.span > 1 ? ' gridSpan="' + c.span + '"' : '') + (c.rowSpan > 1 ? ' rowSpan="' + c.rowSpan + '"' : '') + (c.vmerge === 'cont' ? ' vMerge="1"' : '');
       x0 += '<a:tc' + attrs + '><a:txBody><a:bodyPr/><a:lstStyle/>' + (c.vmerge === 'cont' ? '<a:p><a:endParaRPr lang="ar-SA"/></a:p>' : paras) + '</a:txBody><a:tcPr anchor="ctr"/></a:tc>';
       for (let k = 1; k < c.span; k++) x0 += '<a:tc hMerge="1"><a:txBody><a:bodyPr/><a:lstStyle/><a:p><a:endParaRPr lang="ar-SA"/></a:p></a:txBody><a:tcPr/></a:tc>';
@@ -550,6 +555,9 @@ function tableX(u, name, x, y, w, h, ctx) {
     x0 += '</a:tr>';
   }
   return x0 + '</a:tbl></a:graphicData></a:graphic></p:graphicFrame>';
+  };
+  if (!hasMath) return tbl(false);
+  return '<mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:a14="http://schemas.microsoft.com/office/drawing/2010/main"><mc:Choice Requires="a14">' + tbl(true) + '</mc:Choice><mc:Fallback>' + tbl(false) + '</mc:Fallback></mc:AlternateContent>';
 }
 
 // ---------- batches: about one page of content each (the pane then splits what is still too long) ----------

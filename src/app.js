@@ -2664,9 +2664,11 @@ async function spaceSlide(id, only, boxIds) {
     // would land it on that (MA12S2 slides 12 and 27)
     const tight = k => { const a = sh.items[k], aB = a.top + a.height; return sh.items.some((o, j) => j !== k && o.left < a.left + a.width - 1 && o.left + o.width > a.left + 1
       && o.top > a.top + 0.5 && o.top < aB + 0.75 * Gp && o.top + o.height > aB - 0.5); };
-    pads.forEach((f, k) => { if (!f || tight(k)) return; try {
+    pads.forEach((f, k) => { if (!f) return; try {
       const bm = typeof f.bottomMargin === 'number' ? f.bottomMargin : 3.6, keep = Math.min(bm, 3.6), base = rects[k].h / PT - (bm - keep);
       const hn = Math.max(1, Math.ceil(base / Gp - 0.05)) * Gp;
+      if (subject !== 'math') rects[k].h1 = base * PT;   // the text's own height
+      if (tight(k)) return;
       if (Math.abs(hn - rects[k].h / PT) < 0.2) return;
       rects[k].h = hn * PT; rects[k].grow = hn; rects[k].pad = keep + hn - base; } catch (e) {} });
     // «تدرب وتفوق» (Zaher 2026-12-13): never moved nor changed by the spacing buttons — the box and all on it stay
@@ -2724,7 +2726,7 @@ async function spaceSlide(id, only, boxIds) {
     }
     for (const b of rects) if (b.box) for (const r of rects) if (r !== b && !r.box && r.gapAfter === SG.spacing.aroundSubtitle && r.x + r.w / 2 >= b.x && r.x + r.w / 2 <= b.x + b.w && r.y + r.h / 2 >= b.y && r.y + r.h / 2 <= b.y + b.h) r.gapBefore = r.gapAfter = 0;
     let numRoom = 0, apart = strictGaps === true, snug = false;
-    const lay = list => { const m = UR.spacing(list, W * PT, H * PT, !only, ceil, { math: subject === 'math' && !strictGaps, strict: apart, numRoom, tight: snug }); objGaps(list, m); return m; };
+    const lay = list => { const m = UR.spacing(list, W * PT, H * PT, !only, ceil, { math: subject === 'math' && !strictGaps, maths: subject === 'math', strict: apart, numRoom, tight: snug }); objGaps(list, m); return m; };
     // laid out again from where it would land, so that a second ↕ finds nothing left to move (a figure the text was
     // inside before may be clear of it now, and then it takes its row under it)
     const settle = () => { const mv = lay(mine); for (let k = 0; k < 2; k++) {
@@ -2733,7 +2735,9 @@ async function spaceSlide(id, only, boxIds) {
       for (const r of mine) { const a = mv[r.key] || {}, b = m2[r.key]; if (!b) continue;
         for (const f of ['y', 'h']) if (b[f] != null && Math.abs(b[f] - (a[f] != null ? a[f] : r[f])) > 0.3 * PT) { more = true; mv[r.key] = Object.assign(mv[r.key] || {}, { [f]: b[f] }); } }
       if (!more) break;
-    } return mv; };
+    }
+    if (!only) for (const [k, y] of Object.entries(UR.clearQrs(rects.map(r => Object.assign({}, r, mv[r.key] || {})), rects, W * PT, H * PT))) mv[k] = Object.assign(mv[k] || {}, { y });
+    return mv; };
     let mv = settle();
     // with a selection, the others stay where they are but still count: a selected object that would land on one of
     // them goes under it (one grid row lower, on the page grid), and the selected ones after it follow by as much
@@ -3040,6 +3044,10 @@ async function snapTextBoxes(id, sel) {
     await ctx.sync().catch(() => {});
     sh.items.forEach(s => s.load('top,height')); await ctx.sync();
     let n = 0;
+    // an answer a few points off the line it is written on goes to it first, so both round to the same line of the guide
+    const rs = sh.items.map((s, k) => { const f = pick[k]; let bm = 3.6; try { if (f && typeof f.bottomMargin === 'number') bm = f.bottomMargin; } catch (e) {}
+      return { k, x: s.left * PT, y: s.top * PT, w: s.width * PT, h: s.height * PT, h1: (s.height - Math.max(0, bm - 3.6)) * PT, tx: !!f, pin: UR.gapPin(s.name) }; });
+    if (subject !== 'math') for (const [r, y] of UR.onLine(rs)) { sh.items[r.k].top = y / PT; n++; }
     pick.forEach((f, k) => { if (!f) return; const s = sh.items[k]; try {
       const bm = typeof f.bottomMargin === 'number' ? f.bottomMargin : 3.6, keep = Math.min(bm, 3.6), base = s.height - (bm - keep);
       const top = Y0 + Math.max(0, Math.round((s.top - Y0) / G)) * G;

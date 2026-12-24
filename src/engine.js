@@ -405,6 +405,15 @@ function fillCorrect(pkg, all) {
 // With a selection (#ursel) only the selected pictures / addresses count; the missing half is the nearest one.
 const URL_RE = /(https?:\/\/[^\s<>"]+|www\.[^\s<>"]+)/i;
 const CM = 360000;
+// the height for a QR (all in EMU): y0 where nothing hard (a figure, a table, a short text) is under it, else the nearest
+// free one: level with a text, a row over or under something hard, or the last one above the footer (a page with none keeps y0)
+function qrFreeY(y0, h, hard, texts, H) {
+  const top = 22.58 * PT, end = H - 54 * PT - h, hits = y => hard.some(g => g.y < y + h - PT && g.y + g.h > y + PT);
+  if (!hits(y0) && (y0 <= end + PT || y0 >= end + h)) return y0;
+  const ys = [...texts, ...hard.flatMap(g => [g.y - h - G, g.y + g.h + G]), end]
+    .filter(y => y >= top - PT && y <= end + PT && !hits(y)).sort((a, b) => Math.abs(a - y0) - Math.abs(b - y0));
+  return ys.length ? Math.round(ys[0]) : y0;
+}
 function qrLink(pkg, opts) {
   opts = opts || {};
   const doc = parseXml(pkg.files.slide);
@@ -443,14 +452,7 @@ function qrLink(pkg, opts) {
   const away = t => t.g.x + t.g.w <= 0 || t.g.x >= pkg.slideW;
   const hard = items.filter(t => !usedP.has(t) && !usedU.has(t) && !away(t) && t.g.w > 0 && t.g.h > 0 && t.g.w < 0.95 * pkg.slideW
     && Math.min(t.g.x + t.g.w, qX + qW) - Math.max(t.g.x, qX) > PT && (t.c.localName !== 'sp' ? t.g.w > 20 * PT : t.g.w < 0.45 * pkg.slideW));
-  const freeY = y0 => {
-    const hits = y => [...hard.map(t => t.g), ...placed].some(g => g.y < y + qH - PT && g.y + g.h > y + PT);
-    if (!hits(y0)) return y0;
-    const top = 22.58 * PT, end = H - 54 * PT - qH;
-    const ys = [...items.filter(t => t.txt && !away(t) && t.g.w > 0.45 * pkg.slideW).map(t => t.g.y), ...hard.flatMap(t => [t.g.y - qH - G, t.g.y + t.g.h + G])]
-      .filter(y => y >= top - PT && y <= end && Math.abs(y - y0) <= 220 * PT && !hits(y)).sort((a, b) => Math.abs(a - y0) - Math.abs(b - y0));
-    return ys.length ? Math.round(ys[0]) : y0;
-  };
+  const freeY = y0 => qrFreeY(y0, qH, [...hard.map(t => t.g), ...placed], items.filter(t => t.txt && !away(t) && t.g.w > 0.45 * pkg.slideW).map(t => t.g.y), H);
   pairs.forEach(({ p, u }, k) => {
     const url0 = URL_RE.exec(u.txt)[1].replace(/[.,;:)\]]+$/, '');
     const url = /^https?:/i.test(url0) ? url0 : 'https://' + url0;
@@ -2330,6 +2332,43 @@ function rides(o, p, PT = 12700) {
   const ix = Math.min(o.x + ow, p.x + p.w) - Math.max(o.x, p.x), iy = Math.min(o.y + oh, p.y + p.h) - Math.max(o.y, p.y);
   return ix > 0 && iy > 0 && ix * iy >= 0.8 * ow * oh;
 }
+// ↕ moved the texts and a QR with the one beside it: it must not land on a table, a figure or a short text at the margin
+// (Science 9 p.63, 65, 102, 2026-12-24). rects: as they stand after the press, was: before it (what a QR already lay on is the page's own
+// design: maths booklets keep one over the edge of a figure) → { key: y } of the QRs to move
+function clearQrs(rects, was, W, H) {
+  const old = new Map(was.map(r => [r.key, r])), over = (a, b) => Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
+  const out = {}, qrs = rects.filter(r => r.qr && !r.fixed).sort((a, b) => a.y - b.y), done = [];
+  for (const q of qrs) {
+    const side = r => Math.min(r.x + r.w, q.x + q.w) - Math.max(r.x, q.x) > PT;
+    const hard = rects.filter(r => !r.qr && !r.fixed && !r.box && !r.pill && side(r) && r.h > 3 * PT && r.w < 0.95 * W && (r.tx ? r.w < 0.45 * W : r.w > 20 * PT));
+    const q0 = old.get(q.key), low = q.y + q.h > H - 53 * PT;
+    if (!low && !hard.some(r => over(q, r) > PT && !(over(q0, old.get(r.key)) > PT && side(old.get(r.key))))) { done.push({ y: q.y, h: q.h }); continue; }
+    const y = qrFreeY(q.y, q.h, [...hard, ...done], rects.filter(r => r.tx && !r.fixed && r.w >= 0.45 * W).map(r => r.y), H);
+    if (Math.abs(y - q.y) > 0.2 * PT) out[q.key] = y;
+    done.push({ y, h: q.h });
+  }
+  return out;
+}
+// an answer written on the blank or between the brackets of a one-line question, in a box of its own a few points above
+// or under that line: it belongs on the line. On its own height it took a row of its own, or was rounded to the next line
+// of the guide (Science 9 p.27 and p.127, 2026-12-24). rects in EMU, h1 = the text's own height → Map(rect → its new y)
+function onLine(rects) {
+  const out = new Map(), hh = r => r.h1 || r.h, line = r => r.tx && !r.fixed && !r.box && hh(r) > 5 * PT && hh(r) <= 1.7 * ROW;
+  const plain = r => !(r.q || r.num || r.head || r.begins || r.topic || r.own || r.pin || r.verse || r.pill);
+  const lines = rects.filter(line);
+  for (const u of lines) {
+    if (!plain(u)) continue;
+    const hosts = lines.filter(o => o !== u && u.w <= 0.35 * o.w && u.x >= o.x - 2 * PT && u.x + u.w <= o.x + o.w + 2 * PT)
+      .map(o => { const mid = o.y + (hh(o) - hh(u)) / 2; return { o, y: Math.abs(hh(o) - hh(u)) <= 2 * PT || Math.abs(o.y - u.y) < Math.abs(mid - u.y) ? o.y : mid }; }).sort((a, b) => Math.abs(a.y - u.y) - Math.abs(b.y - u.y));
+    const h = hosts[0]; if (!h) continue;
+    const d = Math.abs(h.y - u.y);
+    if (d <= 1.5 * PT || d > 1.05 * G) continue;
+    // its place on the line is taken by another box
+    if (rects.some(r => r !== u && r !== h.o && !r.fixed && !r.box && Math.min(r.x + r.w, u.x + u.w) - Math.max(r.x, u.x) > PT && r.w < 0.95 * h.o.w && Math.min(r.y + r.h, h.y + hh(u)) - Math.max(r.y, h.y) > 0.3 * hh(u))) continue;
+    out.set(u, Math.round(h.y));
+  }
+  return out;
+}
 function sideAnchors(units) {
   const side = new Map();
   for (const u of units) {
@@ -2349,6 +2388,8 @@ function sideAnchors(units) {
   return side;
 }
 function spacing(rects, W, H, toTop, ceil, opt) {
+  const lev = opt && (opt.math || opt.maths) ? new Map() : onLine(rects);
+  if (lev.size) rects = rects.map(r => lev.has(r) ? Object.assign({}, r, { y: lev.get(r) }) : r);
   // a long vertical line (the line between two columns) runs beside many rows: it is not laid out as a row (it joined
   // the rows above with the ones under it, and a second ↕ moved them again, 2026-12-15). It follows the objects
   // beside it instead: its top moves as the highest of them, its bottom as the lowest.
@@ -2397,7 +2438,7 @@ function spacing(rects, W, H, toTop, ceil, opt) {
         && Math.abs(a.y + a.h / 2 - b.y - b.h / 2) <= 0.7 * G; };
     const clash = (a, b) => { if (!a.tx || !b.tx || sameLine(a, b)) return false; const [up, lo] = a.y <= b.y ? [a, b] : [b, a];
       return Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > Math.min(a.w, b.w) * 0.3
-        && lo.y - up.y > 0.5 * ROW && lo.y + lo.h > up.y + up.h + 3 * PT && up.y + up.h - lo.y > PT; };
+        && lo.y - up.y > 0.5 * ROW && lo.y + (lo.h1 || lo.h) > up.y + up.h + (lo.h1 ? 4.5 : 3) * PT && up.y + up.h - lo.y > PT; };
     const rows = [];
     for (const u of s) {
       const r = rows[rows.length - 1];
@@ -3332,7 +3373,7 @@ function splitPoint(plan, lay) {
 }
 
 return {
-  questionFlags, spaceFlags, mathSources, sideAnchors, besideQr, rides,
+  questionFlags, spaceFlags, mathSources, sideAnchors, besideQr, rides, clearQrs, onLine,
   NS, PT, ROW, M, FOOT, C, STY, BOX, openPackage, buildPackage, parseXml, serialize, restyle, layout, applyLayout, splitParts, splitPoint, markNames, MARK, applyRole, wrapBox, gridOver, flipChoices, arrangeChoices, qrLink, fillCorrect, WRAP, reflow, spacing, align, findSolutions, hideSolutions, showSolutions, hasSolutions, TEXT_ROLES, BOX_ROLES, G, Y0, snapUp, snapX,
   // used by the templates module
   syncAlt, tableSizes, rowHeights, tableWidth, tableFit, picRoom, picLike, picDims, takeText,

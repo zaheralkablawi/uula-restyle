@@ -2570,7 +2570,7 @@ function wrapHeight(text, size, name, bold, width) {
 // where the written lines of a text reach in its box (UR.spaceFlags' ink): { x, w } in pt, 10% and 8pt to be safe;
 // null = unknown, or a line that fills the box and wraps
 function inkBox(ink, left, width) {
-  if (!ink) return null;
+  if (!ink || !ink.lines) return null;
   wrapCv = wrapCv || document.createElement('canvas').getContext('2d');
   let w = 0;
   for (const l of ink.lines) {
@@ -2678,7 +2678,7 @@ async function spaceSlide(id, only, boxIds) {
       const byOrder = fl.length === sh.items.length && fl.every((f, k) => f.name === (sh.items[k].name || ''));
       sh.items.forEach((s, k) => { const f = byOrder ? fl[k] : fl.filter(x => x.name === (s.name || '')).length === 1 ? fl.find(x => x.name === (s.name || '')) : null;
         if (f) { rects[k].q = f.q; rects[k].num = f.num; rects[k].verse = f.verse; rects[k].head = f.head; rects[k].own = f.own; rects[k].ans = f.ans;
-          const ib = rects[k].tx ? inkBox(f.ink, s.left, s.width) : null; if (ib) { rects[k].ix = ib.x * PT; rects[k].iw = ib.w * PT; } } });
+          rects[k].side = f.ink ? f.ink.side : ''; const ib = rects[k].tx ? inkBox(f.ink, s.left, s.width) : null; if (ib) { rects[k].ix = ib.x * PT; rects[k].iw = ib.w * PT; } } });
     }
     // ✨ the AI read the slide (aiSpace): what each object is (a new question, a heading, a part of the one above…)
     // replaces the guess from fonts and colours; the gaps themselves still come from the guide's rules (UR rowGap)
@@ -2749,6 +2749,16 @@ async function spaceSlide(id, only, boxIds) {
     rects.forEach(r => { if (r.pad != null) { try { sh.items[r.key].textFrame.bottomMargin = r.pad; } catch (e) {} }
       if (r.grow && !(mv[r.key] && mv[r.key].h != null)) sh.items[r.key].height = r.grow; });
     await ctx.sync();
+    // a text box that now stands beside a QR and runs over it: its edge goes to the guide after the QR (Zaher 2026-12-24).
+    // Its text may take one more line: the next pass of the same press moves what is under it
+    let narrow = 0;
+    const now = (r, f) => mv[r.key] && mv[r.key][f] != null ? mv[r.key][f] : r[f];
+    for (const q of rects) if (q.qr && !prac.has(q.key)) for (const r of mine) {
+      if (now(r, 'y') >= now(q, 'y') + q.h + SG.spacing.row - PT || now(r, 'y') + now(r, 'h') <= now(q, 'y') + PT) continue;
+      const b = UR.besideQr(q, r); if (!b) continue;
+      const s = sh.items[r.key]; s.left = b.x / PT; s.width = b.w / PT; r.x = b.x; r.w = b.w; narrow++;
+    }
+    if (narrow) await ctx.sync();
     // SG p.31: a lesson does not start in the last 20–30% of a page, and a new unit starts on a page of its own —
     // the tool adds no slides (Zaher's rule), so it only says so
     const warn = [];
@@ -2756,7 +2766,7 @@ async function spaceSlide(id, only, boxIds) {
     if (!only && lessons.some(l => yOf(l) > (H - 54) * PT * SG.lesson.lowStart)) warn.push('lessonLow');
     const units = rects.filter(r => /UULA:chapter|^UULA chapter|^UULA unit/i.test(sh.items[r.key].name || ''));
     if (!only && units.some(u => rects.some(r => r !== u && !r.fixed && yOf(r) + r.h <= yOf(u) + PT && !units.includes(r) && r.y < (H - 54) * PT))) warn.push('unitMid');
-    return { status: 'ok', moved, far, frames, warn };
+    return { status: 'ok', moved, far, frames, narrow, warn };
   }).then(async r => { await frameTop(id); return r; });
 }
 // distribute: after the gaps are fixed, the whole page is used — the content is cut into bands (objects that overlap in
@@ -3071,9 +3081,9 @@ async function spacingRun(kind, pre) {
           // the boxes now on the lines, and the frames sized again, change the gaps once more: more passes inside the same
           // press, so the next ↕ moves nothing. The third and fourth only after a real move or a frame sized again: a lone box a
           // fraction of a row off would go back and forth between the row and its line
-          for (let n = 0, again = sn; again && n < 3; n++) {
-            const r2 = await spaceSlide(ids[k], sel, bx && bx.boxes); if (r2.status === 'big') break;
-            again = r2.far > SG.spacing.row / PT / 2 || r2.frames;
+          for (let n = 0, again = sn || r.narrow; again && n < 3; n++) {
+            const r2 = await spaceSlide(ids[k], sel, bx && bx.boxes); if (r2.status === 'big') { if (r.narrow && g0) { await shapeGeo(ids[k], g0).catch(() => {}); r.status = 'big'; } break; }   // a box beside a QR took more lines than the page has
+            again = r2.far > SG.spacing.row / PT / 2 || r2.frames || r2.narrow;
             if (bx && bx.boxes.length) await boxLayout(ids[k], sel).catch(() => null); await snapTextBoxes(ids[k], sel).catch(() => 0);
           } }
           if (r.status === 'big') over.push(ids[k]); (r.warn || []).forEach(w => warns.push(w)); }

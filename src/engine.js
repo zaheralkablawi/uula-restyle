@@ -2158,9 +2158,9 @@ function questionFlags(pkg) {
 // bold headline, question words ending in ? or :), verse: a line of poetry (two halves apart by tabs, p.103) }
 // the lines of a text as they are written, to measure how far they reach across their box (a one-line question in a box
 // as wide as the page does not reach the QR at its other end): { side: 'r' | 'l', lines: [{ mar, runs: [{ t, sz, b }] }] },
-// or null when the side or a size is not written in the slide itself
+// null when the side is not written in the slide itself; lines: null when a size is not
 function inkLines(c, ls) {
-  const lines = [], sides = new Set();
+  const lines = [], sides = new Set(); let known = true;
   for (const p of desc(c, 'a', 'p')) {
     if (![...desc(p, 'a', 't'), ...desc(p, 'm', 't')].some(t => t.textContent.trim())) continue;
     const pPr = kid(p, 'pPr', 'a'), lp = ls && desc(ls, 'a', 'lvl' + ((+((pPr && pPr.getAttribute('lvl')) || 0)) + 1) + 'pPr')[0];
@@ -2173,12 +2173,12 @@ function inkLines(c, ls) {
       if (e.localName === 'br') { line = { mar: line.mar, runs: [] }; lines.push(line); continue; }
       if (e.localName !== 't' || !e.textContent) continue;
       const rp = kid(e.parentNode, 'rPr', 'a'), sz = +((rp && rp.getAttribute('sz')) || (dr && dr.getAttribute('sz')) || 0);
-      if (!sz) return null;
+      if (!sz) known = false;
       line.runs.push({ t: e.textContent, sz: sz / 100, b: !!rp && rp.getAttribute('b') === '1' });
     }
   }
   const side = [...sides][0];
-  return sides.size === 1 && side ? { side, lines } : null;
+  return sides.size === 1 && side ? { side, lines: known ? lines : null } : null;
 }
 function spaceFlags(pkg) {
   const doc = parseXml(pkg.files.slide);
@@ -2246,6 +2246,17 @@ function rowGap(prev, r, opt, was) {
 }
 // a picture-like object (pl: a picture or a grouped shape) beside a text, an equation or a table — no horizontal
 // overlap, some vertical overlap — and the object it moves with: the one beside it whose top is nearest to its top
+// the place of a text box beside a QR it runs over: { x, w } — the edge at the QR goes to the guide after it (85.98, so the
+// text is 14.75 cm wide, SG p.147), its other edge stays; null = it does not run over it, its text is written from the
+// QR's own side, or too little of it would be left
+function besideQr(q, t) {
+  if (!t.tx || !t.side || t.box) return null;
+  const left = q.x < 100 * PT, gap = 9.7 * PT;
+  if (t.side !== (left ? 'r' : 'l') || Math.min(q.x + q.w, t.x + t.w) - Math.max(q.x, t.x) <= PT) return null;
+  let x = t.x, w;
+  if (left) { x = q.x + q.w + gap; if (Math.abs(x - 85.98 * PT) < 4 * PT) x = 85.98 * PT; w = t.x + t.w - x; } else w = q.x - gap - t.x;
+  return w >= t.w * 0.5 ? { x, w } : null;
+}
 function sideAnchors(units) {
   const side = new Map();
   for (const u of units) {
@@ -2335,10 +2346,10 @@ function spacing(rects, W, H, toTop, ceil, opt) {
     const cols = (a, b) => Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > PT;
     // it was clear of p before: a frame it already reached into does not push it (often taller than its drawing); under a
     // QR there is always a row
-    // beside a QR a text counts as wide as its lines are written (ix, iw), not as its box: a short question whose box runs
-    // over the QR does not reach it, so it keeps its place under the heading (MA12S1 p.140, Zaher 2026-12-24)
+    // beside a QR a text box is made narrower and stands beside it (besideQr, Zaher 2026-12-24: «تصغير مربع النص من جهة
+    // اليسار»), so the QR does not push it down. Any other text counts as wide as its lines are written (ix, iw)
     const inkOf = t => t.iw ? { x: t.ix, w: t.iw } : t;
-    const under = (p, t) => cols(p.u, p.u.qr ? inkOf(t) : t) && t.y >= (p.u.qr ? p.old - p.u.h / 2 : p.old - G);
+    const under = (p, t) => !(p.u.qr && besideQr(p.u, t)) && cols(p.u, p.u.qr ? inkOf(t) : t) && t.y >= (p.u.qr ? p.old - p.u.h / 2 : p.old - G);
     rows.forEach((r, k) => {
       let top;
       const over = past.filter(p => r.items.some(t => under(p, t)));
@@ -3221,7 +3232,7 @@ function splitPoint(plan, lay) {
 }
 
 return {
-  questionFlags, spaceFlags, sideAnchors,
+  questionFlags, spaceFlags, sideAnchors, besideQr,
   NS, PT, ROW, M, FOOT, C, STY, BOX, openPackage, buildPackage, parseXml, serialize, restyle, layout, applyLayout, splitParts, splitPoint, markNames, MARK, applyRole, wrapBox, gridOver, flipChoices, arrangeChoices, qrLink, fillCorrect, WRAP, reflow, spacing, align, findSolutions, hideSolutions, showSolutions, hasSolutions, TEXT_ROLES, BOX_ROLES, G, Y0, snapUp, snapX,
   // used by the templates module
   syncAlt, tableSizes, rowHeights, tableWidth, tableFit, picRoom, picLike, picDims, takeText,

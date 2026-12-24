@@ -2663,7 +2663,7 @@ async function spaceSlide(id, only, boxIds) {
     if (fl) {
       const byOrder = fl.length === sh.items.length && fl.every((f, k) => f.name === (sh.items[k].name || ''));
       sh.items.forEach((s, k) => { const f = byOrder ? fl[k] : fl.filter(x => x.name === (s.name || '')).length === 1 ? fl.find(x => x.name === (s.name || '')) : null;
-        if (f) { rects[k].q = f.q; rects[k].verse = f.verse; rects[k].head = f.head; rects[k].own = f.own; rects[k].ans = f.ans; } });
+        if (f) { rects[k].q = f.q; rects[k].num = f.num; rects[k].verse = f.verse; rects[k].head = f.head; rects[k].own = f.own; rects[k].ans = f.ans; } });
     }
     // ✨ the AI read the slide (aiSpace): what each object is (a new question, a heading, a part of the one above…)
     // replaces the guess from fonts and colours; the gaps themselves still come from the guide's rules (UR rowGap)
@@ -2676,7 +2676,7 @@ async function spaceSlide(id, only, boxIds) {
     // inside «ملاحظة مهمة», «نشاط» and «أسئلة من المريخ» the text is one row under the heading, even a question
     // (SG p.58–60): not «a new question» there (it took 3 rows under the heading of «أسئلة من المريخ»)
     if (boxIds && boxIds.length) for (const b of rects.filter(r => boxIds.includes(sh.items[r.key].id))) for (const r of rects)
-      if (r !== b && r.x + r.w / 2 >= b.x && r.x + r.w / 2 <= b.x + b.w && r.y + r.h / 2 >= b.y && r.y + r.h / 2 <= b.y + b.h) { r.q = false; r.verse = false; r.head = false; }
+      if (r !== b && r.x + r.w / 2 >= b.x && r.x + r.w / 2 <= b.x + b.w && r.y + r.h / 2 >= b.y && r.y + r.h / 2 <= b.y + b.h) { r.q = false; r.num = false; r.verse = false; r.head = false; }
     // SG p.31: no picture beside the lesson name, only a QR code (Arabic: allowed when the teacher asks for it);
     // a picture beside it starts three rows under it instead (it becomes its own row, rowGap gives the 3 rows)
     const lessons = rects.filter(r => r.gapAfter === SG.spacing.afterLesson);
@@ -2687,17 +2687,18 @@ async function spaceSlide(id, only, boxIds) {
       for (const o of rects.filter(o => o !== r && o.pl && !o.qr && o.y >= was - SG.spacing.row && o.y < r.y + r.h && Math.min(o.x + o.w, r.x + r.w) - Math.max(o.x, r.x) > PT)) { o.oldB = o.y + o.h; o.y = r.y + r.h + Math.min(SG.spacing.row, Math.max(0, o.y - was)); }
     }
     for (const b of rects) if (b.box) for (const r of rects) if (r !== b && !r.box && r.gapAfter === SG.spacing.aroundSubtitle && r.x + r.w / 2 >= b.x && r.x + r.w / 2 <= b.x + b.w && r.y + r.h / 2 >= b.y && r.y + r.h / 2 <= b.y + b.h) r.gapBefore = r.gapAfter = 0;
-    const lay = list => { const m = UR.spacing(list, W * PT, H * PT, !only, ceil, { math: subject === 'math' }); objGaps(list, m); return m; };
-    const mv = lay(mine);
+    let numRoom = 0;
+    const lay = list => { const m = UR.spacing(list, W * PT, H * PT, !only, ceil, { math: subject === 'math', numRoom }); objGaps(list, m); return m; };
     // laid out again from where it would land, so that a second ↕ finds nothing left to move (a figure the text was
     // inside before may be clear of it now, and then it takes its row under it)
-    for (let k = 0; k < 2; k++) {
+    const settle = () => { const mv = lay(mine); for (let k = 0; k < 2; k++) {
       const m2 = lay(mine.map(r => Object.assign({}, r, { oldB: null }, mv[r.key] || {})));
       let more = false;
       for (const r of mine) { const a = mv[r.key] || {}, b = m2[r.key]; if (!b) continue;
         for (const f of ['y', 'h']) if (b[f] != null && Math.abs(b[f] - (a[f] != null ? a[f] : r[f])) > 0.3 * PT) { more = true; mv[r.key] = Object.assign(mv[r.key] || {}, { [f]: b[f] }); } }
       if (!more) break;
-    }
+    } return mv; };
+    let mv = settle();
     // with a selection, the others stay where they are but still count: a selected object that would land on one of
     // them goes under it (one grid row lower, on the page grid), and the selected ones after it follow by as much
     if (only) {
@@ -2717,9 +2718,11 @@ async function spaceSlide(id, only, boxIds) {
     }
     // the rule: the content must fit between the top of the page and its bottom limit — if it can't, nothing moves
     const floorY = mine.some(r => r.y >= pracTop - PT) ? (H - 54) * PT : Math.min((H - 54) * PT, pracTop);
-    let low = 0;
     const tall = r => r.w < 3 * PT && r.h > H * PT * 0.4 || /^UULA Column Divider/.test(sh.items[r.key].name || '');   // a column line may run behind the banner
-    for (const r of mine) if (!r.fixed && !(floorY < (H - 54) * PT && tall(r))) { const m = mv[r.key] || {}; low = Math.max(low, (m.y != null ? m.y : r.y) + (m.h != null ? m.h : r.h)); }
+    const lowest = () => { let low = 0; for (const r of mine) if (!r.fixed && !(floorY < (H - 54) * PT && tall(r))) { const m = mv[r.key] || {}; low = Math.max(low, (m.y != null ? m.y : r.y) + (m.h != null ? m.h : r.h)); } return low; };
+    let low = lowest();
+    // too tall only because of the solution room above the numbered exercises: less room (down to 4 rows, then the plain gap)
+    if (!only && low > floorY + PT && mine.some(r => r.num)) for (const n of [10, 8, 7, 6, 5, 4, 1]) { numRoom = n; mv = settle(); low = lowest(); if (low <= floorY + PT) break; }
     if (low > floorY + PT) return { status: 'big', moved: 0 };
     let moved = 0;
     for (const [k, m] of Object.entries(mv)) {
@@ -3008,6 +3011,18 @@ async function snapTextBoxes(id, sel) {
     return n;
   });
 }
+// every shape's place and size on a slide; with `put`, sets them back (only those that changed)
+async function shapeGeo(id, put) {
+  return run(async ctx => {
+    const sh = ctx.presentation.slides.getItem(id).shapes; sh.load('items/id,items/left,items/top,items/width,items/height'); await ctx.sync();
+    if (!put) return sh.items.map(x => ({ id: x.id, l: x.left, t: x.top, w: x.width, h: x.height }));
+    const m = new Map(put.map(g => [g.id, g]));
+    sh.items.forEach(x => { const g = m.get(x.id); if (!g) return;
+      if (Math.abs(x.width - g.w) > 0.05) x.width = g.w; if (Math.abs(x.height - g.h) > 0.05) x.height = g.h;
+      if (Math.abs(x.left - g.l) > 0.05) x.left = g.l; if (Math.abs(x.top - g.t) > 0.05) x.top = g.t; });
+    await ctx.sync();
+  });
+}
 async function spacingRun(kind, pre) {
   if (busy || !supported) return;
   busy = true; lock(); res.innerHTML = '';
@@ -3030,8 +3045,12 @@ async function spacingRun(kind, pre) {
       try {
         if (kind !== 'd' && !sel) { const nid = await fixPics(ids[k]).catch(() => ids[k]); if (nid !== ids[k]) { rebuilt.push(nid); ids[k] = nid; } }   // the shapes' ids change: not with a selection
         if (kind === 'hv') await alignSlide(ids[k], hMode, scope === 'cur');
+        // too tall: nothing moves (tester 2026-12-24, MA12S1 p.140: boxLayout had already resized a green frame);
+        // where everything was before the frames were laid out, to put it back
+        const g0 = kind === 'v' || kind === 'hv' ? await shapeGeo(ids[k]).catch(() => null) : null;
         const bx = kind !== 'd' ? await boxLayout(ids[k], sel).catch(() => null) : null;
-        if (kind === 'v' || kind === 'hv') { const r = await spaceSlide(ids[k], sel, bx && bx.boxes); if (r.status !== 'big' && bx && bx.boxes.length) await boxLayout(ids[k], sel).catch(() => null); if (r.status !== 'big') { const sn = await snapTextBoxes(ids[k], sel).catch(() => 0);
+        if (kind === 'v' || kind === 'hv') { const r = await spaceSlide(ids[k], sel, bx && bx.boxes);
+          if (r.status === 'big' && g0) await shapeGeo(ids[k], g0).catch(() => {}); if (r.status !== 'big' && bx && bx.boxes.length) await boxLayout(ids[k], sel).catch(() => null); if (r.status !== 'big') { const sn = await snapTextBoxes(ids[k], sel).catch(() => 0);
           // the boxes now on the lines change the gaps once more: a second pass inside the same press, so the next ↕ moves nothing
           if (sn) { const r2 = await spaceSlide(ids[k], sel, bx && bx.boxes); if (r2.status !== 'big') { if (bx && bx.boxes.length) await boxLayout(ids[k], sel).catch(() => null); await snapTextBoxes(ids[k], sel).catch(() => 0); } } }
           if (r.status === 'big') over.push(ids[k]); (r.warn || []).forEach(w => warns.push(w)); }

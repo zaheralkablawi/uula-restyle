@@ -2183,7 +2183,10 @@ function spaceFlags(pkg) {
     // (p.40); «تحقق من فهمك» with a longer question took 3, or kept the Math room (2026-12-23)
     const head = !!q && ps.length === 1 && tx.trim().length <= 45 && (redHead || /^UULA:qhead/.test(name) || QHEAD.test(tx) || QHEAD_BLACK.test(tx));
     const ans = /^UULA:? ?answer/.test(name);
-    return { name, q: !!q && !ans, verse, head: head && !ans, math: desc(c, 'm', 'oMath').length > 0, own: ans || /^UULA:? ?problem/.test(name), ans };
+    // a numbered exercise («9.» in red, an auto-number): only its solution room above is protected (rowGap)
+    const au = pPr && desc(pPr, 'a', 'buAutoNum')[0], bw = au && kid(pPr, 'buClr', 'a'), bc = bw && kid(bw, 'srgbClr', 'a');
+    const num = !!(bc && /^(FF0000|C00000)$/i.test(bc.getAttribute('val'))) && !ans;
+    return { name, num, q: !!q && !ans, verse, head: head && !ans, math: desc(c, 'm', 'oMath').length > 0, own: ans || /^UULA:? ?problem/.test(name), ans };
   });
 }
 
@@ -2213,7 +2216,8 @@ function rowGap(prev, r, opt, was) {
     // Math keeps a bigger room before a question (p.126: the solution room under the question above) — not under a
     // frame (a theorem, a note): there the guide has 3 rows (MA12S2_138: 15 frames → «مثال», all 3.0 rows, 2026-12-23)
     else rule = opt && opt.math && !has(prev, 'box') ? Math.max(S.unrelated, was || 0) : S.unrelated;    // p.22 (p.126 for Math)
-  } else if (has(r, 'verse') && !has(prev, 'verse')) rule = S.betweenVerses;         // p.103
+  } else if (has(r, 'num') && opt && opt.math && !has(prev, 'box') && (was || 0) > S.unrelated) rule = Math.max(S.related, Math.min(was, opt.numRoom || Infinity));   // the solution room above a numbered Math exercise stays (p.126); numRoom: less of it, when the page is full
+  else if (has(r, 'verse') && !has(prev, 'verse')) rule = S.betweenVerses;         // p.103
   return Math.max(forced, rule);
 }
 // a picture-like object (pl: a picture or a grouped shape) beside a text, an equation or a table — no horizontal

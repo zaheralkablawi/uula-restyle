@@ -2866,9 +2866,11 @@ function spacing(rects, W, H, toTop, ceil, opt) {
     // two text boxes stacked on each other by mistake (the lower one starts under the upper one's top and runs past its
     // bottom, over the same text): they are two rows, laid apart by the guide's gap (Zaher 2026-12-24: «يحرك المربعات
     // المتداخلة»). A number or a Q on the same line (tops level), a text on a picture, shape or frame stay as they are.
-    const clash = (a, b) => a.tx && b.tx && Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > Math.min(a.w, b.w) * 0.3
-      && Math.abs(a.y - b.y) > 0.5 * ROW && Math.abs((a.y + a.h) - (b.y + b.h)) > 3 * PT
-      && Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > PT;
+    // a box lying inside another one (answers written on purpose in the room left inside a tall question) is not a
+    // clash: only the lower box running past the upper one's bottom is (Mac mini test, 2026-12-24)
+    const clash = (a, b) => { if (!a.tx || !b.tx) return false; const [up, lo] = a.y <= b.y ? [a, b] : [b, a];
+      return Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > Math.min(a.w, b.w) * 0.3
+        && lo.y - up.y > 0.5 * ROW && lo.y + lo.h > up.y + up.h + 3 * PT && up.y + up.h - lo.y > PT; };
     const rows = [];
     for (const u of s) {
       const r = rows[rows.length - 1];
@@ -7716,7 +7718,7 @@ if (typeof module !== 'undefined') module.exports = UW;
 <script>(() => {
 'use strict';
 const $ = id => document.getElementById(id);
-const VER = '2.0', BUILD = '2026-12-24 03:12';   // BUILD: filled by build.py (date and time of the build, Kuwait)
+const VER = '2.0', BUILD = '2026-12-24 03:28';   // BUILD: filled by build.py (date and time of the build, Kuwait)
 const PT = UR.PT;
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
 const load = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };

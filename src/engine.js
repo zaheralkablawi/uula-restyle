@@ -2260,13 +2260,19 @@ function spacing(rects, W, H, toTop, ceil, opt) {
     for (const [u, best] of side) if (units0.some(v => !v.pl && v !== best && v.y >= best.y + best.h - PT && v.y < u.y + u.h - PT)) soft.add(u);
     const units = units0.filter(u => !side.has(u));
     const s = [...units].sort((a, b) => a.y - b.y);
+    // two text boxes stacked on each other by mistake (the lower one starts under the upper one's top and runs past its
+    // bottom, over the same text): they are two rows, laid apart by the guide's gap (Zaher 2026-12-24: «يحرك المربعات
+    // المتداخلة»). A number or a Q on the same line (tops level), a text on a picture, shape or frame stay as they are.
+    const clash = (a, b) => a.tx && b.tx && Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > Math.min(a.w, b.w) * 0.3
+      && Math.abs(a.y - b.y) > 0.5 * ROW && Math.abs((a.y + a.h) - (b.y + b.h)) > 3 * PT
+      && Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > PT;
     const rows = [];
     for (const u of s) {
       const r = rows[rows.length - 1];
       // a flat object (a horizontal arrow or line, height 0) inside the row's height belongs to the row: alone it made a
       // row of its own, and the next row was laid under it instead of under the whole row above (2026-12-15)
       const within = r && u.y >= r.y0 - 0.5 * PT && u.y + u.h <= r.y1 + 0.5 * PT;
-      if (r && (within || Math.min(r.y1, u.y + u.h) - Math.max(r.y0, u.y) > Math.min(u.h, r.y1 - r.y0) * 0.3)) { r.items.push(u); r.y1 = Math.max(r.y1, u.y + u.h); }
+      if (r && !r.items.some(t => clash(t, u)) && (within || Math.min(r.y1, u.y + u.h) - Math.max(r.y0, u.y) > Math.min(u.h, r.y1 - r.y0) * 0.3)) { r.items.push(u); r.y1 = Math.max(r.y1, u.y + u.h); }
       else rows.push({ items: [u], y0: u.y, y1: u.y + u.h });
     }
     let bottom = start, prev = null;
@@ -2278,8 +2284,8 @@ function spacing(rects, W, H, toTop, ceil, opt) {
       // rows that touch (≤ 3pt apart) keep exactly their gap: snapping them opened up to half a line between them,
       // so a second ↕ saw them apart and added a line (2026-12-15)
       // SG 4.4 p.22: one row between objects; three (compulsory) after the lesson name and around a subtitle
-      else if (r.y0 - prev.y1 <= 3 * PT) top = bottom + (r.y0 - prev.y1);
-      else { const was = Math.round((r.y0 - endRow(prev.y1)) / G); top = endRow(bottom) + G * rowGap(prev, r, opt, was); }
+      else if (r.y0 - prev.y1 <= 3 * PT && !r.items.some(u => prev.items.some(t => clash(t, u)))) top = bottom + (r.y0 - prev.y1);
+      else { const was = Math.max(0, Math.round((r.y0 - endRow(prev.y1)) / G)); top = endRow(bottom) + G * rowGap(prev, r, opt, was); }
       let rb = top;
       for (const u of r.items) {
         const ny = top + (u.y - r.y0);

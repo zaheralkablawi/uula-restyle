@@ -2598,7 +2598,7 @@ async function spaceSlide(id, only, boxIds) {
       const fixed = /^UULA (Footer|Watermark)|^CustomPageNumber_/.test(nm) || s.top >= H - 54 || s.left + s.width <= 0 || s.left >= W || s.top + s.height <= 0 || (s.width > W * 0.85 && s.height > H * 0.6) || / #ur\d+$/.test(nm) && false;
       let solid = false; try { solid = fills[k] && fills[k].type === 'Solid' || fills[k] && fills[k].type === 'Gradient'; } catch (e) {}
       const box = (s.type === 'GeometricShape' && solid && s.width > W * 0.5) || /Container$/.test(nm);
-      return { key: k, x: s.left * PT, y: s.top * PT, w: s.width * PT, h: s.height * PT, fixed, box };
+      return { key: k, x: s.left * PT, y: s.top * PT, w: s.width * PT, h: s.height * PT, fixed, box, tx: !box && (s.type === 'TextBox' || textOnly(k)) };
     });
     // the objective tables and their instruction line («ظلل…»)
     const txs = sh.items.map(s => { if (!/^(TextBox|GeometricShape)$/.test(s.type) || s.height > 36) return null; try { const r = s.textFrame.textRange; r.load('text,font/size'); return r; } catch (e) { return null; } });

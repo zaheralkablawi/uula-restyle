@@ -3068,7 +3068,12 @@ function spacing(rects, W, H, toTop, ceil, opt) {
       for (const u of sidesOf(r)) {
         const a = side.get(u);
         let ny = out[a.key].y + (u.y - a.y);
-        if (!u.qr) {
+        // a QR starts with the text beside it (SG p.147: its top on the top of its text): it had kept its old place, up to
+        // half a row off it (MA9S2, 2026-12-24). One further than three rows away stands beside a part of a long text
+        if (u.qr && Math.abs(u.y - a.y) <= 3.2 * G) {
+          ny = out[a.key].y;
+          for (const p of past) if (cols(p.u, u) && u.y >= p.old - PT) ny = Math.max(ny, endRow(p.now) + G);
+        } else if (!u.qr) {
           // never over the page's top, the row above in its own columns, nor a QR above it
           if (k === 0) ny = Math.max(ny, start);
           // (a text above it only in the empty part of its box, the figure beside its words: not over it, MA9S2 p.80 and p.133)
@@ -3160,6 +3165,9 @@ function align0(rects, W, mode, only) {
   const cur = new Map(rects.map(r => [r.key, { x: r.x, y: r.y, w: r.w, h: r.h }]));
   const hits = (k, x, skip) => { const a = cur.get(k); for (const [kk, b] of cur) { if (kk === k || skip && skip.has(kk)) continue; const o = rects.find(r => r.key === kk); if (o.fixed || (o.box && o.w > W * 0.9) || (o.kind === 'line' && o.h < 60 * PT) || insideR(rects.find(r => r.key === k), o) && o.box) continue;
       if (x < b.x + b.w - PT && b.x < x + a.w - PT && a.y < b.y + b.h - PT && b.y < a.y + a.h - PT) return true; } return false; };
+  // what it already lies on does not hold a QR back (a full-width text box, its words clear of the QR: it stayed 1.4pt off
+  // the margin, MA9S2, 2026-12-24)
+  const lies = k => { const a = cur.get(k), s = new Set(); for (const [kk, b] of cur) if (kk !== k && a.x < b.x + b.w - PT && b.x < a.x + a.w - PT && a.y < b.y + b.h - PT && b.y < a.y + a.h - PT) s.add(kk); return s; };
   const place = (o, x) => {
     const RR = rightOf(o), LL = leftOf(o);
     // wider than the room between the margins: it stays (it was pushed off the page edge, 2026-12-15)
@@ -3178,7 +3186,7 @@ function align0(rects, W, mode, only) {
     const GR = SG.guides.right.map(v => v * W / 6858000), GL = SG.guides.left.map(v => v * W / 6858000), TOL = 10 * PT;
     const near = (v, list) => list.reduce((b, g) => Math.abs(g - v) < Math.abs(b - v) ? g : b, list[0]);
     // QR codes: their left edge on the left margin (p.148)
-    for (const q of qrs) if (q.pic && (!only || !only.length || only.includes(q.key)) && Math.abs(q.x - L) > 0.2 * PT && !hits(q.key, L)) { out[q.key] = { x: Math.round(L) }; cur.get(q.key).x = L; }
+    for (const q of qrs) if (q.pic && (!only || !only.length || only.includes(q.key)) && Math.abs(q.x - L) > 0.2 * PT && !hits(q.key, L, lies(q.key))) { out[q.key] = { x: Math.round(L) }; cur.get(q.key).x = L; }
     // a few passes: an object blocked by one that moves later gets its place in the next pass, so a second press moves nothing (2026-12-15)
     for (let pass = 0; pass < 4; pass++) {
       const n0 = Object.keys(out).length;
@@ -7873,7 +7881,7 @@ if (typeof module !== 'undefined') module.exports = UW;
 <script>(() => {
 'use strict';
 const $ = id => document.getElementById(id);
-const VER = '2.0', BUILD = '2026-12-24 08:14';   // BUILD: filled by build.py (date and time of the build, Kuwait)
+const VER = '2.0', BUILD = '2026-12-24 14:56';   // BUILD: filled by build.py (date and time of the build, Kuwait)
 const PT = UR.PT;
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
 const load = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };

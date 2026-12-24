@@ -2180,7 +2180,26 @@ function inkLines(c, ls) {
   const side = [...sides][0];
   return sides.size === 1 && side ? { side, lines: known ? lines : null } : null;
 }
-function spaceFlags(pkg) {
+// what is written in the equations of Arabic Math: they are pictures, but each keeps its source in a tag of its own
+// (UULA_AEQ, cut into UULA_AEQ_2, _3… when long: JSON, percent-encoded, `c` = the text). → { relationship id: text }
+async function mathSources(pkg) {
+  const out = {};
+  if (!/name="UULA Math/.test(pkg.files.slide)) return out;
+  try {
+    for (const r of desc(parseXml(pkg.files.rels), 'rel', 'Relationship')) {
+      if (!/\/tags$/.test(r.getAttribute('Type') || '')) continue;
+      const f = pkg.zip.file('ppt/tags/' + (r.getAttribute('Target') || '').split('/').pop()); if (!f) continue;
+      const tg = {}; for (const t of desc(parseXml(await f.async('string')), 'p', 'tag')) tg[t.getAttribute('name')] = t.getAttribute('val') || '';
+      if (!tg.UULA_AEQ) continue;
+      let v = tg.UULA_AEQ; for (let k = 2; tg['UULA_AEQ_' + k] != null; k++) v += tg['UULA_AEQ_' + k];
+      try { const c = JSON.parse(decodeURIComponent(v)).c; if (typeof c === 'string') out[r.getAttribute('Id')] = c; } catch (e) {}
+    }
+  } catch (e) {}
+  return out;
+}
+// src (mathSources): an equation picture that starts with Q is a question like any other (3 rows above it, the Math room
+// kept: MA9S2 p.74 and p.80, 2026-12-24); one with nothing written in it is a leftover nobody sees (blank)
+function spaceFlags(pkg, src) {
   const doc = parseXml(pkg.files.slide);
   return topItems(doc).map(el => {
     const c = core(el), n = cnvOf(c), name = n ? n.getAttribute('name') || '' : '';
@@ -2197,9 +2216,15 @@ function spaceFlags(pkg) {
     const fillOf = e => { const f = e && kid(e, 'solidFill', 'a'); return f && kid(f, 'srgbClr', 'a'); };
     const bold = rp && rp.hasAttribute('b') ? rp.getAttribute('b') === '1' : !!(dr && dr.getAttribute('b') === '1');
     const clr = fillOf(rp) || (rp && desc(rp, 'a', 'srgbClr')[0]) || fillOf(dr);
+    const tg = src && /^UULA Math/.test(name) && desc(c, 'p', 'tags')[0], aeq = tg ? src[tg.getAttribute('r:id')] : undefined;
     const redHead = !!(rs[0] && bold && clr && /^(FF0000|C00000)$/i.test(clr.getAttribute('val')));
-    const q = /^UULA:(question|qhead|examq)/.test(name) || (p && desc(p, 'a', 'buChar').some(b => b.getAttribute('char') === 'Q'))
+    // the bullet may also come from the box's list style (the question boxes of Zaher's Arabic maths booklets: Q in
+    // lstStyle, nothing on the paragraph), unless the paragraph has its own bullet or none
+    const lp = ls && desc(ls, 'a', 'lvl' + lvl + 'pPr')[0], bu = k => (pPr && ['buNone', 'buChar', 'buAutoNum', 'buBlip'].some(b => kid(pPr, b, 'a')) ? kid(pPr, k, 'a') : lp && kid(lp, k, 'a')) || null;
+    const bq = p && bu('buChar');
+    const q = /^UULA:(question|qhead|examq)/.test(name) || !!(bq && bq.getAttribute('char') === 'Q') || (p && desc(p, 'a', 'buChar').some(b => b.getAttribute('char') === 'Q'))
       || redHead || (!!tx && Q_START.test(tx) && /[؟?:]\s*$|المطلوب/.test(tx))
+      || /^\s*Q(\s|$)/.test(aeq || '')
       || (bold && ps.length === 1 && !!tx && tx.trim().length <= 45 && (QHEAD.test(tx) || QHEAD_BLACK.test(tx)));   // a black bold heading (team rule 2026-12-24)
     const verse = ps.length > 0 && ps.length <= 2 && ps.every(pp => /\S\s*\t+\s*\S/.test(desc(pp, 'a', 't').map(x => x.textContent).join('')) && /[\u0600-\u06FF]/.test(desc(pp, 'a', 't').map(x => x.textContent).join('')));
     // a heading on its own («مثال 5», «تحقق من فهمك 5», «حاول أن تحل», «عنوان الأسئلة»): the question under it is
@@ -2210,7 +2235,7 @@ function spaceFlags(pkg) {
     // a numbered exercise («9.» in red, an auto-number): only its solution room above is protected (rowGap)
     const au = pPr && desc(pPr, 'a', 'buAutoNum')[0], bw = au && kid(pPr, 'buClr', 'a'), bc = bw && kid(bw, 'srgbClr', 'a');
     const num = !!(bc && /^(FF0000|C00000)$/i.test(bc.getAttribute('val'))) && !ans;
-    return { name, num, ink: inkLines(c, ls), q: !!q && !ans, verse, head: head && !ans, math: desc(c, 'm', 'oMath').length > 0, own: ans || /^UULA:? ?problem/.test(name), ans };
+    return { name, num, blank: aeq != null && !aeq.trim(), ink: inkLines(c, ls), q: !!q && !ans, verse, head: head && !ans, math: desc(c, 'm', 'oMath').length > 0, own: ans || /^UULA:? ?problem/.test(name), ans };
   });
 }
 
@@ -2233,7 +2258,7 @@ function rowGap(prev, r, opt, was) {
   const oneLine = row => row.y1 - row.y0 <= 1.3 * ROW;
   let rule = S.related;
   if (has(prev, 'box') && has(r, 'box')) rule = S.betweenContainers;                 // p.56: boxes side by side in the flow
-  else if (all(prev, 'pic') || all(r, 'pic')) rule = S.aroundPicture;                // p.54: one row by a picture
+  else if (all(prev, 'pic') && !has(prev, 'eqp') || all(r, 'pic') && !has(r, 'eqp')) rule = S.aroundPicture;                // p.54: one row by a picture
   else if (has(r, 'q')) {
     if (all(prev, 'head') && !has(r, 'head')) rule = S.afterQuestionHead;           // p.22: a heading and its own question
     else if (has(prev, 'q') && oneLine(prev) && oneLine(r)) rule = S.oneLineQuestions;   // p.40: one-line questions in a row
@@ -2258,6 +2283,16 @@ function besideQr(q, t) {
   if (left) { x = q.x + q.w + gap; if (Math.abs(x - 85.98 * PT) < 4 * PT) x = 85.98 * PT; w = t.x + t.w - x; } else w = q.x - gap - t.x;
   return w >= t.w * 0.5 ? { x, w } : null;
 }
+// an object drawn on a picture, a group or a figure of Arabic Math (the points and numbers on a grid, an angle's label):
+// at least 80% of it inside the figure's frame, and much smaller. It is part of the figure and moves with it (MA9S2
+// p.30, 31, 49, 75: the points left their graph, 2026-12-24)
+function rides(o, p, PT = 12700) {
+  if (o === p || !(p.pl || p.eqp) || p.qr || o.qr || o.box || o.fixed || p.fixed || o.q || o.num || o.own || o.pin) return false;
+  const ow = Math.max(o.w, PT), oh = Math.max(o.h, PT);
+  if (ow * oh > 0.35 * p.w * p.h || p.h < 40 * PT || p.w < 40 * PT) return false;
+  const ix = Math.min(o.x + ow, p.x + p.w) - Math.max(o.x, p.x), iy = Math.min(o.y + oh, p.y + p.h) - Math.max(o.y, p.y);
+  return ix > 0 && iy > 0 && ix * iy >= 0.8 * ow * oh;
+}
 function sideAnchors(units) {
   const side = new Map();
   for (const u of units) {
@@ -2265,10 +2300,11 @@ function sideAnchors(units) {
     let best = null;
     for (const v of units) {
       if (v === u || v.pl) continue;
-      const oy = Math.min(u.y + u.h, v.y + v.h) - Math.max(u.y, v.y), ox = Math.min(u.x + u.w, v.x + v.w) - Math.max(u.x, v.x);
+      const vx = u.mf && v.iw ? v.ix : v.x, vw = u.mf && v.iw ? v.iw : v.w;   // a figure of Arabic Math often stands on a full-width text box: what counts is where its text is
+      const oy = Math.min(u.y + u.h, v.y + v.h) - Math.max(u.y, v.y), ox = Math.min(u.x + u.w, vx + vw) - Math.max(u.x, vx);
       // frames may cross a little sideways (up to 40% of the narrower one); crossing sideways AND only at an edge up or
       // down is one above the other, not beside it
-      if (oy <= 0 || !u.qr && ox > PT && (ox > 0.4 * Math.min(u.w, v.w) || oy < 0.3 * Math.min(u.h, v.h))) continue;
+      if (oy <= 0 || !u.qr && ox > PT && (ox > 0.4 * Math.min(u.w, vw) || oy < 0.3 * Math.min(u.h, v.h))) continue;
       if (!best || Math.abs(v.y - u.y) < Math.abs(best.y - u.y)) best = v;
     }
     if (best) side.set(u, best);
@@ -2281,7 +2317,12 @@ function spacing(rects, W, H, toTop, ceil, opt) {
   // beside it instead: its top moves as the highest of them, its bottom as the lowest.
   const tallL = r => !r.fixed && r.w < 3 * PT && r.h > H * 0.4;
   const lines = rects.filter(tallL);
-  const free = rects.filter(r => !r.fixed && !tallL(r));
+  const riders = new Map();
+  for (const o of rects) { if (tallL(o)) continue; let h = null; for (const p of rects) if (rides(o, p) && (!h || p.w * p.h > h.w * h.h)) h = p; if (h) riders.set(o, h); }
+  // a group that frames a whole column of text (four lines or more written over it) is not a drawing with its labels
+  // (MA12S1 p.58: the column stayed behind while the columns beside it moved)
+  for (const h of new Set(riders.values())) if (h.pl) { const on = [...riders].filter(([o, p]) => p === h && o.tx && o.w > 0.4 * h.w); if (on.length > 3) for (const [o, p] of [...riders]) if (p === h) riders.delete(o); }
+  const free = rects.filter(r => !r.fixed && !tallL(r) && !riders.has(r));
   const inside = (o, b) => { const cx = o.x + o.w / 2, cy = o.y + o.h / 2; return cx >= b.x && cx <= b.x + b.w && cy >= b.y && cy <= b.y + b.h; };
   const boxes = free.filter(b => b.box && free.some(o => o !== b && !o.box && inside(o, b)));
   const parent = new Map();
@@ -2351,10 +2392,14 @@ function spacing(rects, W, H, toTop, ceil, opt) {
     // اليسار»), so the QR does not push it down. Any other text counts as wide as its lines are written (ix, iw)
     const inkOf = t => t.iw ? { x: t.ix, w: t.iw } : t;
     const under = (p, t) => !(p.u.qr && besideQr(p.u, t)) && cols(p.u, p.u.qr ? inkOf(t) : t) && t.y >= (p.u.qr ? p.old - p.u.h / 2 : p.old - G);
+    const endOf = r => r.items.some(t => t.h0) ? Math.max(...r.items.map(t => t.y + (t.h0 || t.h))) : r.y1;
     rows.forEach((r, k) => {
       let top;
       const over = past.filter(p => r.items.some(t => under(p, t)));
-      const bottom = Math.max(textEnd, ...over.map(p => p.now)), old = prev ? Math.max(prev.y1, ...over.map(p => p.old)) : 0;
+      // what has to clear the figure is the object under it, not the whole row (a note under a cone pushed the solution
+      // beside the cone down with it, MA9S2 p.122, 2026-12-24)
+      const off = p => p.u.qr ? 0 : Math.min(...r.items.filter(t => under(p, t)).map(t => t.y - r.y0));
+      const bottom = Math.max(textEnd, ...over.map(p => p.now - off(p))), old = prev ? Math.max(prev.y1, ...over.map(p => p.old - off(p))) : 0;
       const own = prev && r.items.some(u => u.own) && prev.items.some(u => u.own);
       if (k === 0) top = keepFirst ? r.y0 : start;
       // the lesson name under the unit name — only when it still lands near the top, so a second ↕ finds the same case
@@ -2363,7 +2408,9 @@ function spacing(rects, W, H, toTop, ceil, opt) {
       // so a second ↕ saw them apart and added a line (2026-12-15)
       // SG 4.4 p.22: one row between objects; three (compulsory) after the lesson name and around a subtitle
       // (opt.strict, «إعادة ضبط المسافات»: they get the guide's gap too)
-      else if (!(opt && opt.strict) && r.y0 - prev.y1 <= 3 * PT && !own && !r.items.some(u => prev.items.some(t => clash(t, u)))) top = bottom + (r.y0 - prev.y1);
+      // (measured from the height the text box had: one whose text was found taller than its box is not touching what
+      // is under it, it runs over it, and it was left over it, MA9S2 p.113, 2026-12-24)
+      else if (!(opt && opt.strict) && r.y0 - endOf(prev) <= 3 * PT && !own && !r.items.some(u => prev.items.some(t => clash(t, u)))) top = bottom + (r.y0 - endOf(prev));
       else { const was = Math.max(0, Math.round((r.y0 - endRow(old)) / G)); top = endRow(bottom) + G * rowGap(prev, r, opt, was); }
       // a figure beside this row stays clear of the figure above it in the same column when it was clear before
       if (k > 0) for (const u of sidesOf(r)) if (!u.qr) for (const p of past) {
@@ -2394,7 +2441,7 @@ function spacing(rects, W, H, toTop, ceil, opt) {
         rb = Math.max(rb, ub);
       }
       // p.54: two or more pictures side by side line up on their bottom edges
-      const pics = r.items.filter(u => u.pic && !boxes.includes(u));
+      const pics = r.items.filter(u => u.pic && !u.eqp && !boxes.includes(u));   // not equations of Arabic Math: a line of a question went down to the bottom of another one (MA9S2 p.104, 2026-12-24)
       if (pics.length > 1 && pics.every((a, i) => pics.every((b, j) => i === j || Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) <= PT))) {
         const pb = Math.max(...pics.map(u => out[u.key].y + u.h));
         for (const u of pics) out[u.key].y = Math.round(pb - u.h);
@@ -2414,7 +2461,9 @@ function spacing(rects, W, H, toTop, ceil, opt) {
         if (!u.qr) {
           // never over the page's top, the row above in its own columns, nor a QR above it
           if (k === 0) ny = Math.max(ny, start);
-          else if (prev.items.some(t => cols(t, u))) ny = Math.max(ny, endRow(textEnd) + G);
+          // (a text above it only in the empty part of its box, the figure beside its words: not over it, MA9S2 p.80 and p.133)
+          else if (prev.items.some(t => cols(t, u) && (u.y >= prev.y1 - PT || cols(inkOf(t), u)))) ny = Math.max(ny, endRow(textEnd) + G);
+          else ny = Math.max(ny, start);
           // two figures beside one text, one above the other: the lower one stays clear of the upper one
           for (const p of past) if (!p.u.qr && under(p, u)) ny = Math.max(ny, p.now + Math.min(G, Math.max(0, u.y - p.old)));
           for (const p of past) if (p.u.qr && cols(p.u, u) && u.y >= p.old - PT) ny = Math.max(ny, endRow(p.now) + G);
@@ -2446,9 +2495,12 @@ function spacing(rects, W, H, toTop, ceil, opt) {
       for (const o of free) { const dt = Math.abs(o.y - e), db = Math.abs(o.y + o.h - e);
         if (dt <= bd) { bd = dt; best = o; bt = ny(o) - o.y; } if (db <= bd) { bd = db; best = o; bt = ny(o) + nh(o) - o.y - o.h; } }
       return best ? e + bt : e; };
-    const t = endAt(l.y), b = endAt(l.y + l.h);
+    const t = endAt(l.y); let b = endAt(l.y + l.h);
+    // it never runs into what was under it
+    for (const o of free) if (o.y >= l.y + l.h - PT && l.x > o.x && l.x < o.x + o.w) b = Math.min(b, Math.max(t + G, ny(o) - G));
     if (Math.abs(t - l.y) > 0.5 * PT || Math.abs(b - t - l.h) > 0.5 * PT) out[l.key] = { y: Math.round(t), h: Math.round(Math.max(PT, b - t)) };
   }
+  for (const [o, h] of riders) { let p = h; while (riders.has(p)) p = riders.get(p); if (out[p.key] && out[p.key].y != null) out[o.key] = { y: Math.round(o.y + out[p.key].y - p.y) }; }
   return out;
 }
 // ---------- horizontal alignment only ----------
@@ -3234,7 +3286,7 @@ function splitPoint(plan, lay) {
 }
 
 return {
-  questionFlags, spaceFlags, sideAnchors, besideQr,
+  questionFlags, spaceFlags, mathSources, sideAnchors, besideQr, rides,
   NS, PT, ROW, M, FOOT, C, STY, BOX, openPackage, buildPackage, parseXml, serialize, restyle, layout, applyLayout, splitParts, splitPoint, markNames, MARK, applyRole, wrapBox, gridOver, flipChoices, arrangeChoices, qrLink, fillCorrect, WRAP, reflow, spacing, align, findSolutions, hideSolutions, showSolutions, hasSolutions, TEXT_ROLES, BOX_ROLES, G, Y0, snapUp, snapX,
   // used by the templates module
   syncAlt, tableSizes, rowHeights, tableWidth, tableFit, picRoom, picLike, picDims, takeText,

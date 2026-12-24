@@ -2585,10 +2585,12 @@ let strictGaps = false;   // «إعادة ضبط المسافات» is running: 
 async function spaceSlide(id, only, boxIds) {
   const { W, H } = await getSize();
   let fl = null;
-  try { fl = UR.spaceFlags(await UR.openPackage(await exportSlide(id))); } catch (e) {}
+  try { const pkg = await UR.openPackage(await exportSlide(id)); fl = UR.spaceFlags(pkg, await UR.mathSources(pkg)); } catch (e) {}
   return run(async ctx => {
     const sh = ctx.presentation.slides.getItem(id).shapes;
     sh.load('items/id,items/name,items/type,items/left,items/top,items/width,items/height'); await ctx.sync();
+    // a cover (a picture over the whole page): it has a layout of its own, no guide rows
+    if (!only && sh.items.some(s => s.type === 'Image' && !/^UULA Watermark/.test(s.name || '') && s.left <= 2 && s.top <= 2 && s.left + s.width >= W - 2 && s.top + s.height >= H - 2)) return { status: 'ok', moved: 0, far: 0, frames: 0, narrow: 0, warn: [] };
     // text boxes take the height of their text (so the gaps are real)
     const prac = await practiceKeys(ctx, sh.items, W);
     // and so does a shape that is only text (no fill, no line: a rectangle used as a text box): its frame was taller or
@@ -2603,8 +2605,9 @@ async function spaceSlide(id, only, boxIds) {
     await ctx.sync();
     // a picture, a grouped shape or a QR beside a table starts with it: its top on the table's top (SG p.80, as
     // «عرض الجدول ← حتى الصورة» does; Zaher 2026-12-22)
+    const snapB = new Map();
     for (const t of sh.items.filter(x => x.type === 'Table' && (!only || only.includes(x.id)))) for (const p of sh.items) {
-      if (p === t || !/^(Image|Group)$/.test(p.type) || (only && !only.includes(p.id)) || p.top >= H - 54) continue;
+      if (p === t || !/^(Image|Group)$/.test(p.type) || p.left + p.width <= 0 || p.left >= W || (only && !only.includes(p.id)) || p.top >= H - 54) continue;
       const side = p.left + p.width <= t.left + 2 || p.left >= t.left + t.width - 2;
       const over = Math.min(p.top + p.height, t.top + t.height) - Math.max(p.top, t.top) > Math.min(p.height, t.height) * 0.3;
       // only the first thing beside the table on that side, and not an equation of Arabic Math (a column of text and
@@ -2615,12 +2618,17 @@ async function spaceSlide(id, only, boxIds) {
       const nearer = q => q !== p && q !== t && !/^(Image|Group)$/.test(q.type) && q.top < H - 54 && (q.left >= p.left + p.width - 1 || q.left + q.width <= p.left + 1)
         && Math.min(q.top + q.height, p.top + p.height) - Math.max(q.top, p.top) > 0 && Math.abs(q.top - p.top) < Math.abs(t.top - p.top);
       if (/^UULA Math/.test(p.name || '') || sh.items.some(sameSide) || sh.items.some(nearer)) continue;
-      if (side && over && Math.abs(p.top - t.top) > 0.2 && Math.abs(p.top - t.top) < 3 * 13.39) p.top = t.top;
+      if (side && over && Math.abs(p.top - t.top) > 0.2 && Math.abs(p.top - t.top) < 3 * 13.39) {
+        // what is drawn on it goes with it, and its bottom before is kept: what was clear of it stays clear
+        const f = x => ({ x: x.left, y: x.top, w: x.width, h: x.height, pl: true }), d = t.top - p.top;
+        const on = sh.items.filter(o => o.type !== 'Table' && UR.rides(Object.assign(f(o), { pl: false }), f(p), 1));
+        snapB.set(p.id, p.top + p.height); p.top = t.top; on.forEach(o => { o.top += d; });
+      }
     }
     await ctx.sync();
     const rects = sh.items.map((s, k) => {
       const nm = s.name || '';
-      const fixed = /^UULA (Footer|Watermark)|^CustomPageNumber_/.test(nm) || s.top >= H - 54 || s.left + s.width <= 0 || s.left >= W || s.top + s.height <= 0 || (s.width > W * 0.85 && s.height > H * 0.6) || / #ur\d+$/.test(nm) && false;
+      const fixed = /^UULA (Footer|Watermark)|^CustomPageNumber_/.test(nm) || s.top >= H - 54 || s.left + s.width <= 0 || s.left >= W || s.top + s.height <= 0 || (s.width > W * 0.85 && s.height > H * 0.6 && !(s.type === 'GeometricShape' && s.top > 20 && s.top + s.height <= H - 54)) || / #ur\d+$/.test(nm) && false;
       let solid = false; try { solid = fills[k] && fills[k].type === 'Solid' || fills[k] && fills[k].type === 'Gradient'; } catch (e) {}
       const box = (s.type === 'GeometricShape' && solid && s.width > W * 0.5) || /Container$/.test(nm);
       return { key: k, x: s.left * PT, y: s.top * PT, w: s.width * PT, h: s.height * PT, fixed, box, tx: !box && (s.type === 'TextBox' || textOnly(k)) };
@@ -2645,7 +2653,7 @@ async function spaceSlide(id, only, boxIds) {
     // that way), so a one-line question measured two lines and its choices were set apart (MA12S1, 2026-12-24)
     const eq = k => !!(fl && fl.length === sh.items.length && fl[k] && fl[k].name === (sh.items[k].name || '') && fl[k].math);
     fit.forEach((o, k) => { try { if (!o || o.f.wordWrap === false || eq(k)) return; const need = wrapHeight(o.r.text || '', o.r.font.size, o.r.font.name, o.r.font.bold, sh.items[k].width - (o.f.leftMargin || 0) - (o.f.rightMargin || 0));
-      if (need && need + (o.f.topMargin || 0) + (o.f.bottomMargin || 0) > sh.items[k].height + 3) { const h = need + (o.f.topMargin || 0) + (o.f.bottomMargin || 0); rects[k].h = h * PT; rects[k].grow = h; } } catch (e) {} });
+      if (need && need + (o.f.topMargin || 0) + (o.f.bottomMargin || 0) > sh.items[k].height + 3) { const h = need + (o.f.topMargin || 0) + (o.f.bottomMargin || 0); rects[k].h0 = rects[k].h; rects[k].h = h * PT; rects[k].grow = h; } } catch (e) {} });
     // a text box ends on a grid line (Zaher 2026-12-24, option C): its bottom margin grows to the next line of the
     // guide, so the gap from its edge is the same whole number of rows for every question and its text stays on the
     // grid; auto-fit keeps the margin (the box goes back to its own height only when its text is edited, until ↕)
@@ -2665,13 +2673,15 @@ async function spaceSlide(id, only, boxIds) {
     // exactly where they are; the content above it must stay above its top (the trophy rises above the box)
     prac.forEach(k => { rects[k].fixed = true; });
     const pracTop = prac.size ? Math.min(...[...prac].map(k => rects[k].y)) : Infinity;
+    // an equation of Arabic Math with nothing written in it: nobody sees it, it stays and takes no room (MA9S2: 4 pages)
+    if (fl && fl.length === sh.items.length) fl.forEach((f, k) => { if (f.blank && f.name === (sh.items[k].name || '')) { rects[k].fixed = true; rects[k].blank = true; } });
     const mine = (only ? rects.filter(r => only.includes(sh.items[r.key].id)) : rects).filter(r => !r.fixed);
     // something fixed at the top of the page over the content (the «تدرب وتفوق» banner opening a page, a header):
     // the content stays under it
     let ceil = 0;
     if (!only && mine.length) {
       const first = Math.min(...mine.map(r => r.y));
-      for (const r of rects) if (r.fixed && !mine.includes(r) && r.y < first && r.y + r.h <= first + PT && r.y < (H - 54) * PT && r.x < W * PT && r.x + r.w > 0 && r.y + r.h > 0 && !(r.w > W * PT * 0.85 && r.h > H * PT * 0.6)) ceil = Math.max(ceil, r.y + r.h);
+      for (const r of rects) if (r.fixed && !r.blank && !mine.includes(r) && r.y < first && r.y + r.h <= first + PT && r.y < (H - 54) * PT && r.x < W * PT && r.x + r.w > 0 && r.y + r.h > 0 && !(r.w > W * PT * 0.85 && r.h > H * PT * 0.6)) ceil = Math.max(ceil, r.y + r.h);
     }
     // SG 4.4 p.22: 3 rows before a new question (and a verse), 1 between related objects — what each object is comes
     // from the slide's XML (the Q bullet, a red bold headline, «UULA:question»…), matched to the shapes by order and name
@@ -2684,11 +2694,21 @@ async function spaceSlide(id, only, boxIds) {
     // ✨ the AI read the slide (aiSpace): what each object is (a new question, a heading, a part of the one above…)
     // replaces the guess from fonts and colours; the gaps themselves still come from the guide's rules (UR rowGap)
     if (aiRoles) sh.items.forEach((s, k) => { const role = aiRoles.byId.get(s.id) || (aiRoles.byName.get(s.name || '') || null); if (role) aiApply(rects[k], role); });
-    sh.items.forEach((s, k) => { rects[k].pin = UR.gapPin(s.name); rects[k].pic = s.type === 'Image'; rects[k].pill = /Definition Pill/i.test(s.name || '');
+    sh.items.forEach((s, k) => { rects[k].pin = UR.gapPin(s.name); rects[k].pic = s.type === 'Image'; rects[k].eqp = s.type === 'Image' && /^UULA Math/.test(s.name || ''); if (snapB.has(s.id)) rects[k].oldB = snapB.get(s.id) * PT; rects[k].pill = /Definition Pill/i.test(s.name || '');
       // picture-like (a picture or a grouped shape, Zaher's rule: a group = one picture), not an equation of Arabic
       // Math nor a group of the tool's own: beside a text or a table it moves with it (UR.spacing)
       rects[k].qr = s.type === 'Image' && (/QR/i.test(s.name || '') || Math.abs(s.width - 40.3) < 3 && Math.abs(s.height - 46.8) < 3);   // or an unnamed picture of the QR's size (1.42 × 1.65 cm)
       rects[k].pl = !rects[k].box && (s.type === 'Image' && !/^UULA Math/.test(s.name || '') || s.type === 'Group' && (!/^UULA/.test(s.name || '') || /^UULA (Geometry|Shapes|Figure|Graph)/.test(s.name || ''))); });
+    // a figure drawn with Arabic Math at the left of a text is a figure, not a line of the solution: it moves with the
+    // text beside it (the text under the first line went under the whole figure, MA9S2 p.4 and p.7, 2026-12-24). Not a
+    // column of a solution: a page with a column line, or a short text (its own question) right above it
+    if (!rects.some(r => r.w < 3 * PT && r.h > 80 * PT && !r.fixed)) for (const u of rects) {
+      if (!u.eqp || u.fixed || u.h < 50 * PT || u.x + u.w > W * PT / 2) continue;
+      const txt = rects.filter(t => t.tx && !t.fixed && t.w > 0), ink = t => t.iw ? { x: t.ix, w: t.iw } : t;
+      const by = txt.some(t => ink(t).x >= u.x + u.w - 4 * PT && Math.min(t.y + t.h, u.y + u.h) - Math.max(t.y, u.y) > 0);
+      const own = txt.some(t => t.x + t.w <= W * PT * 0.55 && t.y < u.y && u.y - t.y - t.h < 3 * SG.spacing.row);
+      if (by && !own) { u.mf = true; u.pl = true; }
+    }
     // inside «ملاحظة مهمة», «نشاط» and «أسئلة من المريخ» the text is one row under the heading, even a question
     // (SG p.58–60): not «a new question» there (it took 3 rows under the heading of «أسئلة من المريخ»)
     if (boxIds && boxIds.length) for (const b of rects.filter(r => boxIds.includes(sh.items[r.key].id))) for (const r of rects)
@@ -3259,7 +3279,7 @@ function aiParse(t) {
 }
 // what the AI reads: each object of the slide with its kind, place, first text and the tool's own guess
 async function aiObjects(id) {
-  let fl = null; try { fl = UR.spaceFlags(await UR.openPackage(await exportSlide(id))); } catch (e) {}
+  let fl = null; try { const pkg = await UR.openPackage(await exportSlide(id)); fl = UR.spaceFlags(pkg, await UR.mathSources(pkg)); } catch (e) {}
   const { H } = await getSize();
   return run(async ctx => {
     const sh = ctx.presentation.slides.getItem(id).shapes;
@@ -3347,7 +3367,7 @@ $('spAI').addEventListener('click', async () => {
 async function solSpaceSlide(id, only) {
   const { W, H } = await getSize();
   let fl = null;
-  try { fl = UR.spaceFlags(await UR.openPackage(await exportSlide(id))); } catch (e) {}
+  try { const pkg = await UR.openPackage(await exportSlide(id)); fl = UR.spaceFlags(pkg, await UR.mathSources(pkg)); } catch (e) {}
   if (!fl) return { status: 'none' };
   return run(async ctx => {
     const sh = ctx.presentation.slides.getItem(id).shapes;

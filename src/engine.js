@@ -581,7 +581,10 @@ const Q_PREFIX = /^\s*(س\s*[0-9٠-٩]*\s*[:/\-).]|السؤال\s*\S*\s*:|سؤا
 const A_START = /^\s*(ج\s*[0-9٠-٩]*\s*[:/\-]|الجواب|الإجابة|الاجابة|الحل\s*:|الحل$|Answer|Solution)/i;
 // design team rule (Zaher 2026-12-24): a heading the questions still make sense without is BLACK bold
 // («أجب عن الأسئلة التالية», «السؤال الأول», «من كراسة التمارين»); one they need («أكمل العبارات التالية», «تحقق من فهمك 5») stays red bold
-const QHEAD_BLACK = /^\s*(أجب|اجب|السؤال\s+(ال)?[\u0600-\u06FF]+\s*[:：]?\s*$|من\s+كراسة\s+التمارين|Answer\s+the\s+following)/i;
+const QHEAD_BLACK = /^\s*(أجب|اجب|السؤال\s+(ال)?[\u0600-\u06FF]+\s*[:：]?\s*$|من\s+كراسة\s+التمارين|تمارين\s*[:：]?\s*$|Answer\s+the\s+following)/i;
+// the headings that take 3 rows under them, not 1: the black ones of the rule above, and «تمارين:» («من كراسة التمارين» in
+// short; MA9S2 has 3 rows under each, ↕ closed them to 1, 2026-12-24)
+const QHEAD_FAR = /^\s*(ال)?تمارين(\s|[:：]|$)/;
 const QHEAD = /^\s*(أجب|اجب|مثال|أمثلة|حاول أن تحل|حاول ان تحل|تدريب|تمرين|تمارين|التمارين|أسئلة|اسئلة|تحقق من فهمك|Example|Exercise|Try)/i;
 const PILL = /^\s*((?:تعريف|نظرية|خاصية|قاعدة|مسلّمة|مسلمة|نتيجة|Definition|Theorem|Property|Rule)\s*[0-9٠-٩]*\s*[:：])\s*/i;
 const CHOICE = /^\s*([\u24B6-\u24E9]|[(]?[a-dA-Dأبجد]\s*[)]\s)/;
@@ -2235,7 +2238,7 @@ function spaceFlags(pkg, src) {
     // a numbered exercise («9.» in red, an auto-number): only its solution room above is protected (rowGap)
     const au = pPr && desc(pPr, 'a', 'buAutoNum')[0], bw = au && kid(pPr, 'buClr', 'a'), bc = bw && kid(bw, 'srgbClr', 'a');
     const num = !!(bc && /^(FF0000|C00000)$/i.test(bc.getAttribute('val'))) && !ans;
-    return { name, num, blank: aeq != null && !aeq.trim(), ink: inkLines(c, ls), q: !!q && !ans, verse, head: head && !ans, math: desc(c, 'm', 'oMath').length > 0, own: ans || /^UULA:? ?problem/.test(name), ans };
+    return { name, num, blank: aeq != null && !aeq.trim(), ink: inkLines(c, ls), q: !!q && !ans, verse, head: head && !ans && (QHEAD_BLACK.test(tx) || QHEAD_FAR.test(tx) ? 'far' : true), math: desc(c, 'm', 'oMath').length > 0, own: ans || /^UULA:? ?problem/.test(name), ans };
   });
 }
 
@@ -2258,6 +2261,7 @@ function rowGap(prev, r, opt, was) {
   const oneLine = row => row.y1 - row.y0 <= 1.3 * ROW;
   let rule = S.related;
   if (has(prev, 'box') && has(r, 'box')) rule = S.betweenContainers;                 // p.56: boxes side by side in the flow
+  else if (prev.items.every(u => u.head === 'far')) rule = S.unrelated;              // a black heading («تمارين:»): 3 rows, never more
   else if (all(prev, 'pic') && !has(prev, 'eqp') || all(r, 'pic') && !has(r, 'eqp')) rule = S.aroundPicture;                // p.54: one row by a picture
   else if (has(r, 'q')) {
     if (all(prev, 'head') && !has(r, 'head')) rule = S.afterQuestionHead;           // p.22: a heading and its own question
@@ -2403,7 +2407,8 @@ function spacing(rects, W, H, toTop, ceil, opt) {
       const own = prev && r.items.some(u => u.own) && prev.items.some(u => u.own);
       if (k === 0) top = keepFirst ? r.y0 : start;
       // the lesson name under the unit name — only when it still lands near the top, so a second ↕ finds the same case
-      else if (start === Y0 && k === 1 && rows[0].y0 < 40 * PT && r.y0 < 60 * PT && Math.max(Y0 + 3 * G, snapUp(bottom) + G) < 60 * PT) top = Math.max(Y0 + 3 * G, snapUp(bottom) + G);
+      // (not what is under «تمارين:»: it got 1 row at the top of a page, MA9S2 p.113, 2026-12-24)
+      else if (start === Y0 && k === 1 && !rows[0].items.some(u => u.head === 'far') && rows[0].y0 < 40 * PT && r.y0 < 60 * PT && Math.max(Y0 + 3 * G, snapUp(bottom) + G) < 60 * PT) top = Math.max(Y0 + 3 * G, snapUp(bottom) + G);
       // rows that touch (≤ 3pt apart) keep exactly their gap: snapping them opened up to half a line between them,
       // so a second ↕ saw them apart and added a line (2026-12-15)
       // SG 4.4 p.22: one row between objects; three (compulsory) after the lesson name and around a subtitle

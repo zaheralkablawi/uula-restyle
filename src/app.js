@@ -3209,7 +3209,7 @@ let aiRoles = null;
 const AI_ROLES = ['lesson', 'subtitle', 'head', 'question', 'part', 'other'];
 function aiApply(r, role) {
   if (role === 'other') return;
-  r.q = role === 'head' || role === 'question'; r.head = role === 'head';
+  r.q = role === 'head' || role === 'question'; r.head = role === 'head' && (r.head || true);
   if (role === 'lesson') r.gapAfter = Math.max(r.gapAfter || 0, SG.spacing.afterLesson);
   if (role === 'subtitle') { r.gapBefore = Math.max(r.gapBefore || 0, SG.spacing.aroundSubtitle); r.gapAfter = Math.max(r.gapAfter || 0, SG.spacing.aroundSubtitle); }
 }

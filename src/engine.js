@@ -2239,8 +2239,9 @@ function rowGap(prev, r, opt, was) {
     else if (has(prev, 'q') && oneLine(prev) && oneLine(r)) rule = S.oneLineQuestions;   // p.40: one-line questions in a row
     // Math keeps a bigger room before a question (p.126: the solution room under the question above) — not under a
     // frame (a theorem, a note): there the guide has 3 rows (MA12S2_138: 15 frames → «مثال», all 3.0 rows, 2026-12-23)
-    else rule = opt && opt.math && !has(prev, 'box') ? Math.max(S.unrelated, was || 0) : S.unrelated;    // p.22 (p.126 for Math)
-  } else if (has(r, 'num') && opt && opt.math && !has(prev, 'box') && (was || 0) > S.unrelated) rule = Math.max(S.related, Math.min(was, opt.numRoom || Infinity));   // the solution room above a numbered Math exercise stays (p.126); numRoom: less of it, when the page is full
+    // nor under a heading (a lesson name, a subtitle): 3 rows, never more (Zaher 2026-12-24: «3 أسطر لأنه عنوان»)
+    else rule = opt && opt.math && !has(prev, 'box') && !has(prev, 'gapAfter') ? Math.max(S.unrelated, was || 0) : S.unrelated;    // p.22 (p.126 for Math)
+  } else if (has(r, 'num') && opt && opt.math && !has(prev, 'box') && !has(prev, 'gapAfter') && (was || 0) > S.unrelated) rule = Math.max(S.related, Math.min(was, opt.numRoom || Infinity));   // the solution room above a numbered Math exercise stays (p.126); numRoom: less of it, when the page is full
   else if (has(r, 'verse') && !has(prev, 'verse')) rule = S.betweenVerses;         // p.103
   return Math.max(forced, rule);
 }

@@ -7764,7 +7764,7 @@ if (typeof module !== 'undefined') module.exports = UW;
 <script>(() => {
 'use strict';
 const $ = id => document.getElementById(id);
-const VER = '2.0', BUILD = '2026-12-24 05:00';   // BUILD: filled by build.py (date and time of the build, Kuwait)
+const VER = '2.0', BUILD = '2026-12-24 05:11';   // BUILD: filled by build.py (date and time of the build, Kuwait)
 const PT = UR.PT;
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
 const load = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
@@ -10487,10 +10487,11 @@ async function spaceSlide(id, only, boxIds) {
     // too tall only because of the solution room above the numbered exercises: less room (down to 4 rows, then the plain gap)
     if (!only && low > floorY + PT && mine.some(r => r.num)) for (const n of [10, 8, 7, 6, 5, 4, 1]) { numRoom = n; mv = settle(); low = lowest(); if (low <= floorY + PT) break; }
     if (low > floorY + PT) return { status: 'big', moved: 0 };
-    let moved = 0;
+    let moved = 0, far = 0, frames = 0;
     for (const [k, m] of Object.entries(mv)) {
       const s = sh.items[+k];
-      if (m.y != null && Math.abs(m.y / PT - s.top) > 0.2) { s.top = m.y / PT; moved++; }
+      if (boxIds && boxIds.includes(s.id) && Math.abs((m.y != null ? m.y / PT : s.top) + (m.h != null ? m.h / PT : s.height) - s.top - s.height) > 0.5) frames++;
+      if (m.y != null && Math.abs(m.y / PT - s.top) > 0.2) { far = Math.max(far, Math.abs(m.y / PT - s.top)); s.top = m.y / PT; moved++; }
       if (m.h != null) s.height = m.h / PT;
     }
     rects.forEach(r => { if (r.pad != null) { try { sh.items[r.key].textFrame.bottomMargin = r.pad; } catch (e) {} }
@@ -10503,7 +10504,7 @@ async function spaceSlide(id, only, boxIds) {
     if (!only && lessons.some(l => yOf(l) > (H - 54) * PT * SG.lesson.lowStart)) warn.push('lessonLow');
     const units = rects.filter(r => /UULA:chapter|^UULA chapter|^UULA unit/i.test(sh.items[r.key].name || ''));
     if (!only && units.some(u => rects.some(r => r !== u && !r.fixed && yOf(r) + r.h <= yOf(u) + PT && !units.includes(r) && r.y < (H - 54) * PT))) warn.push('unitMid');
-    return { status: 'ok', moved, warn };
+    return { status: 'ok', moved, far, frames, warn };
   }).then(async r => { await frameTop(id); return r; });
 }
 // distribute: after the gaps are fixed, the whole page is used — the content is cut into bands (objects that overlap in
@@ -10814,8 +10815,14 @@ async function spacingRun(kind, pre) {
         const bx = kind !== 'd' ? await boxLayout(ids[k], sel).catch(() => null) : null;
         if (kind === 'v' || kind === 'hv') { const r = await spaceSlide(ids[k], sel, bx && bx.boxes);
           if (r.status === 'big' && g0) await shapeGeo(ids[k], g0).catch(() => {}); if (r.status !== 'big' && bx && bx.boxes.length) await boxLayout(ids[k], sel).catch(() => null); if (r.status !== 'big') { const sn = await snapTextBoxes(ids[k], sel).catch(() => 0);
-          // the boxes now on the lines change the gaps once more: a second pass inside the same press, so the next ↕ moves nothing
-          if (sn) { const r2 = await spaceSlide(ids[k], sel, bx && bx.boxes); if (r2.status !== 'big') { if (bx && bx.boxes.length) await boxLayout(ids[k], sel).catch(() => null); await snapTextBoxes(ids[k], sel).catch(() => 0); } } }
+          // the boxes now on the lines, and the frames sized again, change the gaps once more: more passes inside the same
+          // press, so the next ↕ moves nothing. The third and fourth only after a real move or a frame sized again: a lone box a
+          // fraction of a row off would go back and forth between the row and its line
+          for (let n = 0, again = sn; again && n < 3; n++) {
+            const r2 = await spaceSlide(ids[k], sel, bx && bx.boxes); if (r2.status === 'big') break;
+            again = r2.far > SG.spacing.row / PT / 2 || r2.frames;
+            if (bx && bx.boxes.length) await boxLayout(ids[k], sel).catch(() => null); await snapTextBoxes(ids[k], sel).catch(() => 0);
+          } }
           if (r.status === 'big') over.push(ids[k]); (r.warn || []).forEach(w => warns.push(w)); }
         else if (kind === 'd') { const r = await distributeSlide(ids[k], sel); if (r.status === 'big') over.push(ids[k]); else if (r.status !== 'ok') skipped.push({ id: ids[k], why: r.status }); else spread.push(r.pts); }
         else {

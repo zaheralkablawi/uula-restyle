@@ -2759,6 +2759,30 @@ function questionFlags(pkg) {
 // for ↕ (SG 4.4 p.22: 1 row between related objects, 3 between unrelated ones): what each top-level object of the slide
 // is, in the order of the slide's shapes — { name, q: it starts a question (Q bullet, «UULA:question»/«UULA:qhead», a red
 // bold headline, question words ending in ? or :), verse: a line of poetry (two halves apart by tabs, p.103) }
+// the lines of a text as they are written, to measure how far they reach across their box (a one-line question in a box
+// as wide as the page does not reach the QR at its other end): { side: 'r' | 'l', lines: [{ mar, runs: [{ t, sz, b }] }] },
+// or null when the side or a size is not written in the slide itself
+function inkLines(c, ls) {
+  const lines = [], sides = new Set();
+  for (const p of desc(c, 'a', 'p')) {
+    if (![...desc(p, 'a', 't'), ...desc(p, 'm', 't')].some(t => t.textContent.trim())) continue;
+    const pPr = kid(p, 'pPr', 'a'), lp = ls && desc(ls, 'a', 'lvl' + ((+((pPr && pPr.getAttribute('lvl')) || 0)) + 1) + 'pPr')[0];
+    const at = k => (pPr && pPr.getAttribute(k)) || (lp && lp.getAttribute(k)) || '';
+    const algn = at('algn'), dr = lp && kid(lp, 'defRPr', 'a');
+    sides.add(algn === 'r' || (algn === 'just' && at('rtl') === '1') ? 'r' : (algn === 'l' && at('rtl') !== '1') ? 'l' : '');
+    let line = { mar: Math.max(0, +at('marL') || 0, +at('marR') || 0), runs: [] };
+    lines.push(line);
+    for (const e of p.getElementsByTagName('*')) {
+      if (e.localName === 'br') { line = { mar: line.mar, runs: [] }; lines.push(line); continue; }
+      if (e.localName !== 't' || !e.textContent) continue;
+      const rp = kid(e.parentNode, 'rPr', 'a'), sz = +((rp && rp.getAttribute('sz')) || (dr && dr.getAttribute('sz')) || 0);
+      if (!sz) return null;
+      line.runs.push({ t: e.textContent, sz: sz / 100, b: !!rp && rp.getAttribute('b') === '1' });
+    }
+  }
+  const side = [...sides][0];
+  return sides.size === 1 && side ? { side, lines } : null;
+}
 function spaceFlags(pkg) {
   const doc = parseXml(pkg.files.slide);
   return topItems(doc).map(el => {
@@ -2789,7 +2813,7 @@ function spaceFlags(pkg) {
     // a numbered exercise («9.» in red, an auto-number): only its solution room above is protected (rowGap)
     const au = pPr && desc(pPr, 'a', 'buAutoNum')[0], bw = au && kid(pPr, 'buClr', 'a'), bc = bw && kid(bw, 'srgbClr', 'a');
     const num = !!(bc && /^(FF0000|C00000)$/i.test(bc.getAttribute('val'))) && !ans;
-    return { name, num, q: !!q && !ans, verse, head: head && !ans, math: desc(c, 'm', 'oMath').length > 0, own: ans || /^UULA:? ?problem/.test(name), ans };
+    return { name, num, ink: inkLines(c, ls), q: !!q && !ans, verse, head: head && !ans, math: desc(c, 'm', 'oMath').length > 0, own: ans || /^UULA:? ?problem/.test(name), ans };
   });
 }
 
@@ -2914,7 +2938,10 @@ function spacing(rects, W, H, toTop, ceil, opt) {
     const cols = (a, b) => Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > PT;
     // it was clear of p before: a frame it already reached into does not push it (often taller than its drawing); under a
     // QR there is always a row
-    const under = (p, t) => cols(p.u, t) && t.y >= (p.u.qr ? p.old - p.u.h / 2 : p.old - G);
+    // beside a QR a text counts as wide as its lines are written (ix, iw), not as its box: a short question whose box runs
+    // over the QR does not reach it, so it keeps its place under the heading (MA12S1 p.140, Zaher 2026-12-24)
+    const inkOf = t => t.iw ? { x: t.ix, w: t.iw } : t;
+    const under = (p, t) => cols(p.u, p.u.qr ? inkOf(t) : t) && t.y >= (p.u.qr ? p.old - p.u.h / 2 : p.old - G);
     rows.forEach((r, k) => {
       let top;
       const over = past.filter(p => r.items.some(t => under(p, t)));
@@ -7774,7 +7801,7 @@ if (typeof module !== 'undefined') module.exports = UW;
 <script>(() => {
 'use strict';
 const $ = id => document.getElementById(id);
-const VER = '2.0', BUILD = '2026-12-24 05:43';   // BUILD: filled by build.py (date and time of the build, Kuwait)
+const VER = '2.0', BUILD = '2026-12-24 06:04';   // BUILD: filled by build.py (date and time of the build, Kuwait)
 const PT = UR.PT;
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
 const load = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
@@ -10340,6 +10367,20 @@ function wrapHeight(text, size, name, bold, width) {
   }
   return lines * size * 1.2;
 }
+// where the written lines of a text reach in its box (UR.spaceFlags' ink): { x, w } in pt, 10% and 8pt to be safe;
+// null = unknown, or a line that fills the box and wraps
+function inkBox(ink, left, width) {
+  if (!ink) return null;
+  wrapCv = wrapCv || document.createElement('canvas').getContext('2d');
+  let w = 0;
+  for (const l of ink.lines) {
+    let n = l.mar / PT;
+    for (const r of l.runs) { wrapCv.font = (r.b ? 'bold ' : '') + r.sz + 'px "UULA Sans", Arial, sans-serif'; n += wrapCv.measureText(r.t).width * 1.1; }
+    w = Math.max(w, n);
+  }
+  w += 8;
+  return w >= width ? null : { x: ink.side === 'r' ? left + width - w : left, w };
+}
 async function spaceSlide(id, only, boxIds) {
   const { W, H } = await getSize();
   let fl = null;
@@ -10436,7 +10477,8 @@ async function spaceSlide(id, only, boxIds) {
     if (fl) {
       const byOrder = fl.length === sh.items.length && fl.every((f, k) => f.name === (sh.items[k].name || ''));
       sh.items.forEach((s, k) => { const f = byOrder ? fl[k] : fl.filter(x => x.name === (s.name || '')).length === 1 ? fl.find(x => x.name === (s.name || '')) : null;
-        if (f) { rects[k].q = f.q; rects[k].num = f.num; rects[k].verse = f.verse; rects[k].head = f.head; rects[k].own = f.own; rects[k].ans = f.ans; } });
+        if (f) { rects[k].q = f.q; rects[k].num = f.num; rects[k].verse = f.verse; rects[k].head = f.head; rects[k].own = f.own; rects[k].ans = f.ans;
+          const ib = rects[k].tx ? inkBox(f.ink, s.left, s.width) : null; if (ib) { rects[k].ix = ib.x * PT; rects[k].iw = ib.w * PT; } } });
     }
     // ✨ the AI read the slide (aiSpace): what each object is (a new question, a heading, a part of the one above…)
     // replaces the guess from fonts and colours; the gaps themselves still come from the guide's rules (UR rowGap)

@@ -2156,6 +2156,30 @@ function questionFlags(pkg) {
 // for ↕ (SG 4.4 p.22: 1 row between related objects, 3 between unrelated ones): what each top-level object of the slide
 // is, in the order of the slide's shapes — { name, q: it starts a question (Q bullet, «UULA:question»/«UULA:qhead», a red
 // bold headline, question words ending in ? or :), verse: a line of poetry (two halves apart by tabs, p.103) }
+// the lines of a text as they are written, to measure how far they reach across their box (a one-line question in a box
+// as wide as the page does not reach the QR at its other end): { side: 'r' | 'l', lines: [{ mar, runs: [{ t, sz, b }] }] },
+// or null when the side or a size is not written in the slide itself
+function inkLines(c, ls) {
+  const lines = [], sides = new Set();
+  for (const p of desc(c, 'a', 'p')) {
+    if (![...desc(p, 'a', 't'), ...desc(p, 'm', 't')].some(t => t.textContent.trim())) continue;
+    const pPr = kid(p, 'pPr', 'a'), lp = ls && desc(ls, 'a', 'lvl' + ((+((pPr && pPr.getAttribute('lvl')) || 0)) + 1) + 'pPr')[0];
+    const at = k => (pPr && pPr.getAttribute(k)) || (lp && lp.getAttribute(k)) || '';
+    const algn = at('algn'), dr = lp && kid(lp, 'defRPr', 'a');
+    sides.add(algn === 'r' || (algn === 'just' && at('rtl') === '1') ? 'r' : (algn === 'l' && at('rtl') !== '1') ? 'l' : '');
+    let line = { mar: Math.max(0, +at('marL') || 0, +at('marR') || 0), runs: [] };
+    lines.push(line);
+    for (const e of p.getElementsByTagName('*')) {
+      if (e.localName === 'br') { line = { mar: line.mar, runs: [] }; lines.push(line); continue; }
+      if (e.localName !== 't' || !e.textContent) continue;
+      const rp = kid(e.parentNode, 'rPr', 'a'), sz = +((rp && rp.getAttribute('sz')) || (dr && dr.getAttribute('sz')) || 0);
+      if (!sz) return null;
+      line.runs.push({ t: e.textContent, sz: sz / 100, b: !!rp && rp.getAttribute('b') === '1' });
+    }
+  }
+  const side = [...sides][0];
+  return sides.size === 1 && side ? { side, lines } : null;
+}
 function spaceFlags(pkg) {
   const doc = parseXml(pkg.files.slide);
   return topItems(doc).map(el => {
@@ -2186,7 +2210,7 @@ function spaceFlags(pkg) {
     // a numbered exercise («9.» in red, an auto-number): only its solution room above is protected (rowGap)
     const au = pPr && desc(pPr, 'a', 'buAutoNum')[0], bw = au && kid(pPr, 'buClr', 'a'), bc = bw && kid(bw, 'srgbClr', 'a');
     const num = !!(bc && /^(FF0000|C00000)$/i.test(bc.getAttribute('val'))) && !ans;
-    return { name, num, q: !!q && !ans, verse, head: head && !ans, math: desc(c, 'm', 'oMath').length > 0, own: ans || /^UULA:? ?problem/.test(name), ans };
+    return { name, num, ink: inkLines(c, ls), q: !!q && !ans, verse, head: head && !ans, math: desc(c, 'm', 'oMath').length > 0, own: ans || /^UULA:? ?problem/.test(name), ans };
   });
 }
 
@@ -2311,7 +2335,10 @@ function spacing(rects, W, H, toTop, ceil, opt) {
     const cols = (a, b) => Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > PT;
     // it was clear of p before: a frame it already reached into does not push it (often taller than its drawing); under a
     // QR there is always a row
-    const under = (p, t) => cols(p.u, t) && t.y >= (p.u.qr ? p.old - p.u.h / 2 : p.old - G);
+    // beside a QR a text counts as wide as its lines are written (ix, iw), not as its box: a short question whose box runs
+    // over the QR does not reach it, so it keeps its place under the heading (MA12S1 p.140, Zaher 2026-12-24)
+    const inkOf = t => t.iw ? { x: t.ix, w: t.iw } : t;
+    const under = (p, t) => cols(p.u, p.u.qr ? inkOf(t) : t) && t.y >= (p.u.qr ? p.old - p.u.h / 2 : p.old - G);
     rows.forEach((r, k) => {
       let top;
       const over = past.filter(p => r.items.some(t => under(p, t)));

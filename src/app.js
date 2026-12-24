@@ -2567,6 +2567,20 @@ function wrapHeight(text, size, name, bold, width) {
   }
   return lines * size * 1.2;
 }
+// where the written lines of a text reach in its box (UR.spaceFlags' ink): { x, w } in pt, 10% and 8pt to be safe;
+// null = unknown, or a line that fills the box and wraps
+function inkBox(ink, left, width) {
+  if (!ink) return null;
+  wrapCv = wrapCv || document.createElement('canvas').getContext('2d');
+  let w = 0;
+  for (const l of ink.lines) {
+    let n = l.mar / PT;
+    for (const r of l.runs) { wrapCv.font = (r.b ? 'bold ' : '') + r.sz + 'px "UULA Sans", Arial, sans-serif'; n += wrapCv.measureText(r.t).width * 1.1; }
+    w = Math.max(w, n);
+  }
+  w += 8;
+  return w >= width ? null : { x: ink.side === 'r' ? left + width - w : left, w };
+}
 async function spaceSlide(id, only, boxIds) {
   const { W, H } = await getSize();
   let fl = null;
@@ -2663,7 +2677,8 @@ async function spaceSlide(id, only, boxIds) {
     if (fl) {
       const byOrder = fl.length === sh.items.length && fl.every((f, k) => f.name === (sh.items[k].name || ''));
       sh.items.forEach((s, k) => { const f = byOrder ? fl[k] : fl.filter(x => x.name === (s.name || '')).length === 1 ? fl.find(x => x.name === (s.name || '')) : null;
-        if (f) { rects[k].q = f.q; rects[k].num = f.num; rects[k].verse = f.verse; rects[k].head = f.head; rects[k].own = f.own; rects[k].ans = f.ans; } });
+        if (f) { rects[k].q = f.q; rects[k].num = f.num; rects[k].verse = f.verse; rects[k].head = f.head; rects[k].own = f.own; rects[k].ans = f.ans;
+          const ib = rects[k].tx ? inkBox(f.ink, s.left, s.width) : null; if (ib) { rects[k].ix = ib.x * PT; rects[k].iw = ib.w * PT; } } });
     }
     // ✨ the AI read the slide (aiSpace): what each object is (a new question, a heading, a part of the one above…)
     // replaces the guess from fonts and colours; the gaps themselves still come from the guide's rules (UR rowGap)

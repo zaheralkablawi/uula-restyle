@@ -436,6 +436,21 @@ function qrLink(pkg, opts) {
     const u = pool.sort((a, b) => dist(p, a) - dist(p, b))[0];
     usedP.add(p); usedU.add(u); pairs.push({ p, u });
   }
+  // where the QR stands: its own height on the page, unless a picture, a table or a short text at the margin (an answer, a
+  // choice) is there: a wide text gets narrower beside a QR, these cannot. Then the nearest free height (Science 9: 20 of
+  // its 132 QR pictures came down on a figure or a table, 2026-12-24)
+  const qW = 1.42 * CM, qH = 1.65 * CM, qX = opts.ltr ? pkg.slideW - 1.27 * CM - qW : 1.27 * CM, H = pkg.slideH || 9899650, placed = [];
+  const away = t => t.g.x + t.g.w <= 0 || t.g.x >= pkg.slideW;
+  const hard = items.filter(t => !usedP.has(t) && !usedU.has(t) && !away(t) && t.g.w > 0 && t.g.h > 0 && t.g.w < 0.95 * pkg.slideW
+    && Math.min(t.g.x + t.g.w, qX + qW) - Math.max(t.g.x, qX) > PT && (t.c.localName !== 'sp' ? t.g.w > 20 * PT : t.g.w < 0.45 * pkg.slideW));
+  const freeY = y0 => {
+    const hits = y => [...hard.map(t => t.g), ...placed].some(g => g.y < y + qH - PT && g.y + g.h > y + PT);
+    if (!hits(y0)) return y0;
+    const top = 22.58 * PT, end = H - 54 * PT - qH;
+    const ys = [...items.filter(t => t.txt && !away(t) && t.g.w > 0.45 * pkg.slideW).map(t => t.g.y), ...hard.flatMap(t => [t.g.y - qH - G, t.g.y + t.g.h + G])]
+      .filter(y => y >= top - PT && y <= end && Math.abs(y - y0) <= 220 * PT && !hits(y)).sort((a, b) => Math.abs(a - y0) - Math.abs(b - y0));
+    return ys.length ? Math.round(ys[0]) : y0;
+  };
   pairs.forEach(({ p, u }, k) => {
     const url0 = URL_RE.exec(u.txt)[1].replace(/[.,;:)\]]+$/, '');
     const url = /^https?:/i.test(url0) ? url0 : 'https://' + url0;
@@ -446,7 +461,9 @@ function qrLink(pkg, opts) {
       // the horizontal place is fixed; the top edge stays where it was (only the bottom edge moves with the new size)
       // p.151: at the right margin in the English and French booklets
       off.setAttribute('x', String(Math.round(opts.ltr ? pkg.slideW - 1.27 * CM - 1.42 * CM : 1.27 * CM)));
-      ext.setAttribute('cx', String(Math.round(1.42 * CM))); ext.setAttribute('cy', String(Math.round(1.65 * CM)));
+      ext.setAttribute('cx', String(Math.round(qW))); ext.setAttribute('cy', String(Math.round(qH)));
+      const y = freeY(p.g.y); if (y !== p.g.y) off.setAttribute('y', String(y));
+      placed.push({ y, h: qH });
     }
     // the click: an external link on the picture itself
     for (const h of [...kids(p.n, 'hlinkClick', 'a')]) p.n.removeChild(h);
@@ -585,6 +602,9 @@ const QHEAD_BLACK = /^\s*(أجب|اجب|السؤال\s+(ال)?[\u0600-\u06FF]+\s
 // the headings that take 3 rows under them, not 1: the black ones of the rule above, and «تمارين:» («من كراسة التمارين» in
 // short; MA9S2 has 3 rows under each, ↕ closed them to 1, 2026-12-24)
 const QHEAD_FAR = /^\s*(ال)?تمارين(\s|[:：]|$)/;
+// a question that says itself what to do («علل لما يلي: …», «صح أم خطأ: …»): it stands on its own, unlike the statements in a
+// row under one heading, so it takes 3 rows even when it and the one above it are one line each (Science 9, 2026-12-24)
+const Q_OWN = /^\s*(علل|عل+ل|صح\s+[أا]م\s+خط[أا]|[أا]كمل|[أا]ختر|[أا]كتب|[أا]ذكر|[أا]درس|[أا]شرح|قارن|عدد\s|حدد|فسر|ماذا\s+يحدث|[أا]ي\s+مما|في\s+الجدول)/;
 const QHEAD = /^\s*(أجب|اجب|مثال|أمثلة|حاول أن تحل|حاول ان تحل|تدريب|تمرين|تمارين|التمارين|أسئلة|اسئلة|تحقق من فهمك|Example|Exercise|Try)/i;
 const PILL = /^\s*((?:تعريف|نظرية|خاصية|قاعدة|مسلّمة|مسلمة|نتيجة|Definition|Theorem|Property|Rule)\s*[0-9٠-٩]*\s*[:：])\s*/i;
 const CHOICE = /^\s*([\u24B6-\u24E9]|[(]?[a-dA-Dأبجد]\s*[)]\s)/;
@@ -2238,7 +2258,8 @@ function spaceFlags(pkg, src) {
     // a numbered exercise («9.» in red, an auto-number): only its solution room above is protected (rowGap)
     const au = pPr && desc(pPr, 'a', 'buAutoNum')[0], bw = au && kid(pPr, 'buClr', 'a'), bc = bw && kid(bw, 'srgbClr', 'a');
     const num = !!(bc && /^(FF0000|C00000)$/i.test(bc.getAttribute('val'))) && !ans;
-    return { name, num, blank: aeq != null && !aeq.trim(), ink: inkLines(c, ls), q: !!q && !ans, verse, head: head && !ans && (QHEAD_BLACK.test(tx) || QHEAD_FAR.test(tx) ? 'far' : true), math: desc(c, 'm', 'oMath').length > 0, own: ans || /^UULA:? ?problem/.test(name), ans };
+    return { name, num, blank: aeq != null && !aeq.trim(), ink: inkLines(c, ls), q: !!q && !ans, verse, head: head && !ans && (QHEAD_BLACK.test(tx) || QHEAD_FAR.test(tx) ? 'far' : true), math: desc(c, 'm', 'oMath').length > 0, own: ans || /^UULA:? ?problem/.test(name), ans, begins: !!q && !ans && (redHead ? /[:：]\s*$/.test(tx) ? 'head' : 'red' : Q_OWN.test(tx)),
+      topic: !q && !ans && !!bold && ps.length === 1 && tx.trim().length <= 60 && !(clr && !/^(000000|0D0D0D|262626)$/i.test(clr.getAttribute('val'))) && !(bq && bq.getAttribute('char') !== ' ') };
   });
 }
 
@@ -2260,19 +2281,31 @@ function rowGap(prev, r, opt, was) {
   const has = (row, f) => row.items.some(u => u[f]), all = (row, f) => row.items.every(u => u[f]);
   const oneLine = row => row.y1 - row.y0 <= 1.3 * ROW;
   let rule = S.related;
+  // outside Math the room the page has tells a new question from the next statement of the same one (not in «إعادة ضبط»)
+  const page = opt && !opt.math && !opt.strict, opens = !(opt && opt.math) && r.items.some(u => u.begins);
   if (has(prev, 'box') && has(r, 'box')) rule = S.betweenContainers;                 // p.56: boxes side by side in the flow
   else if (prev.items.every(u => u.head === 'far')) rule = S.unrelated;              // a black heading («تمارين:»): 3 rows, never more
   else if (all(prev, 'pic') && !has(prev, 'eqp') || all(r, 'pic') && !has(r, 'eqp')) rule = S.aroundPicture;                // p.54: one row by a picture
   else if (has(r, 'q')) {
-    if (all(prev, 'head') && !has(r, 'head')) rule = S.afterQuestionHead;           // p.22: a heading and its own question
-    else if (has(prev, 'q') && oneLine(prev) && oneLine(r)) rule = S.oneLineQuestions;   // p.40: one-line questions in a row
+    // p.22: a heading and its own question (outside Math also a red heading longer than 45 letters that ends in «:»: «اكتب كلمة
+    // صحيحة أمام العبارة الصحيحة وكلمة خطأ أمام…:» took 3 rows under it on two lines, Science 9, 2026-12-24)
+    const headed = u => u.head || u.begins === 'head' && !(opt && opt.math);
+    if (prev.items.every(headed) && !r.items.some(headed)) rule = S.afterQuestionHead;
+    // p.40: one-line questions in a row: the statements under one heading. Not a red heading, nor (outside Math) a question
+    // with its own instruction, nor one the page already sets apart by 3 rows: those open a new question (Science 9: ↕ closed
+    // 150 such gaps from 3 rows to 1, 2026-12-24)
+    else if (has(prev, 'q') && oneLine(prev) && oneLine(r) && !opens && !(page && was >= S.unrelated)) rule = S.oneLineQuestions;
+    // the same statements when one of them runs on two lines, or has its answer line under it: 1 row where the page has it
+    else if (page && !opens && was <= 2 && !has(prev, 'topic') && !has(prev, 'box') && !has(prev, 'gapAfter')) rule = S.oneLineQuestions;
     // Math keeps a bigger room before a question (p.126: the solution room under the question above) — not under a
     // frame (a theorem, a note): there the guide has 3 rows (MA12S2_138: 15 frames → «مثال», all 3.0 rows, 2026-12-23)
     // nor under a heading (a lesson name, a subtitle): 3 rows, never more (Zaher 2026-12-24: «3 أسطر لأنه عنوان»)
     else rule = opt && opt.math && !has(prev, 'box') && !has(prev, 'gapAfter') ? Math.max(S.unrelated, was || 0) : S.unrelated;    // p.22 (p.126 for Math)
   } else if (has(r, 'num') && opt && opt.math && !has(prev, 'box') && !has(prev, 'gapAfter') && (was || 0) > S.unrelated) rule = Math.max(S.related, Math.min(was, opt.numRoom || Infinity));   // the solution room above a numbered Math exercise stays (p.126); numRoom: less of it, when the page is full
+  else if (page && has(r, 'topic') && was >= S.unrelated) rule = S.unrelated;       // a small black heading («الرحم:») opens a new topic
   else if (has(r, 'verse') && !has(prev, 'verse')) rule = S.betweenVerses;         // p.103
-  return Math.max(forced, rule);
+  // a page too full for the guide's rooms (opt.tight): no gap gets wider than the page has it, so the page is still set
+  return opt && opt.tight ? Math.min(Math.max(forced, rule), Math.max(S.related, was || 0)) : Math.max(forced, rule);
 }
 // a picture-like object (pl: a picture or a grouped shape) beside a text, an equation or a table — no horizontal
 // overlap, some vertical overlap — and the object it moves with: the one beside it whose top is nearest to its top
@@ -2408,7 +2441,7 @@ function spacing(rects, W, H, toTop, ceil, opt) {
       if (k === 0) top = keepFirst ? r.y0 : start;
       // the lesson name under the unit name — only when it still lands near the top, so a second ↕ finds the same case
       // (not what is under «تمارين:»: it got 1 row at the top of a page, MA9S2 p.113, 2026-12-24)
-      else if (start === Y0 && k === 1 && !rows[0].items.some(u => u.head === 'far') && rows[0].y0 < 40 * PT && r.y0 < 60 * PT && Math.max(Y0 + 3 * G, snapUp(bottom) + G) < 60 * PT) top = Math.max(Y0 + 3 * G, snapUp(bottom) + G);
+      else if (start === Y0 && k === 1 && !rows[0].items.some(u => u.head === 'far') && !(opt && !opt.math && r.items.some(u => u.q)) && rows[0].y0 < 40 * PT && r.y0 < 60 * PT && Math.max(Y0 + 3 * G, snapUp(bottom) + G) < 60 * PT) top = Math.max(Y0 + 3 * G, snapUp(bottom) + G);
       // rows that touch (≤ 3pt apart) keep exactly their gap: snapping them opened up to half a line between them,
       // so a second ↕ saw them apart and added a line (2026-12-15)
       // SG 4.4 p.22: one row between objects; three (compulsory) after the lesson name and around a subtitle

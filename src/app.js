@@ -2688,7 +2688,7 @@ async function spaceSlide(id, only, boxIds) {
     if (fl) {
       const byOrder = fl.length === sh.items.length && fl.every((f, k) => f.name === (sh.items[k].name || ''));
       sh.items.forEach((s, k) => { const f = byOrder ? fl[k] : fl.filter(x => x.name === (s.name || '')).length === 1 ? fl.find(x => x.name === (s.name || '')) : null;
-        if (f) { rects[k].q = f.q; rects[k].num = f.num; rects[k].verse = f.verse; rects[k].head = f.head; rects[k].own = f.own; rects[k].ans = f.ans;
+        if (f) { rects[k].q = f.q; rects[k].num = f.num; rects[k].verse = f.verse; rects[k].head = f.head; rects[k].begins = f.begins; rects[k].topic = f.topic; rects[k].own = f.own; rects[k].ans = f.ans;
           rects[k].side = f.ink ? f.ink.side : ''; const ib = rects[k].tx ? inkBox(f.ink, s.left, s.width) : null; if (ib) { rects[k].ix = ib.x * PT; rects[k].iw = ib.w * PT; } } });
     }
     // ✨ the AI read the slide (aiSpace): what each object is (a new question, a heading, a part of the one above…)
@@ -2723,8 +2723,8 @@ async function spaceSlide(id, only, boxIds) {
       for (const o of rects.filter(o => o !== r && o.pl && !o.qr && o.y >= was - SG.spacing.row && o.y < r.y + r.h && Math.min(o.x + o.w, r.x + r.w) - Math.max(o.x, r.x) > PT)) { o.oldB = o.y + o.h; o.y = r.y + r.h + Math.min(SG.spacing.row, Math.max(0, o.y - was)); }
     }
     for (const b of rects) if (b.box) for (const r of rects) if (r !== b && !r.box && r.gapAfter === SG.spacing.aroundSubtitle && r.x + r.w / 2 >= b.x && r.x + r.w / 2 <= b.x + b.w && r.y + r.h / 2 >= b.y && r.y + r.h / 2 <= b.y + b.h) r.gapBefore = r.gapAfter = 0;
-    let numRoom = 0, apart = strictGaps === true;
-    const lay = list => { const m = UR.spacing(list, W * PT, H * PT, !only, ceil, { math: subject === 'math' && !strictGaps, strict: apart, numRoom }); objGaps(list, m); return m; };
+    let numRoom = 0, apart = strictGaps === true, snug = false;
+    const lay = list => { const m = UR.spacing(list, W * PT, H * PT, !only, ceil, { math: subject === 'math' && !strictGaps, strict: apart, numRoom, tight: snug }); objGaps(list, m); return m; };
     // laid out again from where it would land, so that a second ↕ finds nothing left to move (a figure the text was
     // inside before may be clear of it now, and then it takes its row under it)
     const settle = () => { const mv = lay(mine); for (let k = 0; k < 2; k++) {
@@ -2761,6 +2761,9 @@ async function spaceSlide(id, only, boxIds) {
     if (!only && low > floorY + PT && mine.some(r => r.num)) for (const n of [10, 8, 7, 6, 5, 4, 1]) { numRoom = n; mv = settle(); low = lowest(); if (low <= floorY + PT) break; }
     // the reset opens the rows left touching only when the page has the room for it
     if (apart && low > floorY + PT) { apart = false; mv = settle(); low = lowest(); }
+    // too tall with the guide's rooms, outside Math: the gaps the page has narrower than the guide stay so, rather than nothing
+    // set at all (Science 9: 23 full pages, their new QR over the text, 2026-12-24)
+    if (!only && low > floorY + PT && subject !== 'math' && !strictGaps) { snug = true; mv = settle(); low = lowest(); }
     if (low > floorY + PT) return { status: 'big', moved: 0 };
     let moved = 0, far = 0, frames = 0;
     for (const [k, m] of Object.entries(mv)) {

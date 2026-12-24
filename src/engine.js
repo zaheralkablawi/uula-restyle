@@ -2182,7 +2182,8 @@ function spaceFlags(pkg) {
     // related to it (1 row), not a new question (3 rows): only «مثال» got 1 row, as its question fitted on one line
     // (p.40); «تحقق من فهمك» with a longer question took 3, or kept the Math room (2026-12-23)
     const head = !!q && ps.length === 1 && tx.trim().length <= 45 && (redHead || /^UULA:qhead/.test(name) || QHEAD.test(tx) || QHEAD_BLACK.test(tx));
-    return { name, q: !!q, verse, head };
+    const ans = /^UULA:? ?answer/.test(name);
+    return { name, q: !!q && !ans, verse, head: head && !ans, own: ans || /^UULA:? ?problem/.test(name), ans };
   });
 }
 
@@ -2224,7 +2225,7 @@ function sideAnchors(units) {
     let best = null;
     for (const v of units) {
       if (v === u || v.pl) continue;
-      if (Math.min(u.y + u.h, v.y + v.h) - Math.max(u.y, v.y) <= 0 || Math.min(u.x + u.w, v.x + v.w) - Math.max(u.x, v.x) > PT) continue;
+      if (Math.min(u.y + u.h, v.y + v.h) - Math.max(u.y, v.y) <= 0 || (!u.qr && Math.min(u.x + u.w, v.x + v.w) - Math.max(u.x, v.x) > Math.max(PT, 0.4 * Math.min(u.w, v.w)))) continue;
       if (!best || Math.abs(v.y - u.y) < Math.abs(best.y - u.y)) best = v;
     }
     if (best) side.set(u, best);
@@ -2257,7 +2258,7 @@ function spacing(rects, W, H, toTop, ceil, opt) {
     // drawing and overlaps the next one, so it joined the tables beside it into one row and their gaps stayed
     // unequal (Zaher 2026-12-23). It pushes the next row down only if it did not already reach it before.
     const side = sideAnchors(units0), soft = new Set();
-    for (const [u, best] of side) if (units0.some(v => !v.pl && v !== best && v.y >= best.y + best.h - PT && v.y < u.y + u.h - PT)) soft.add(u);
+    for (const [u, best] of side) if (units0.some(v => !v.pl && v !== best && v.y >= best.y + best.h - G && v.y < u.y + u.h - PT)) soft.add(u);
     const units = units0.filter(u => !side.has(u));
     const s = [...units].sort((a, b) => a.y - b.y);
     // two text boxes stacked on each other by mistake (the lower one starts under the upper one's top and runs past its
@@ -2277,17 +2278,32 @@ function spacing(rects, W, H, toTop, ceil, opt) {
       if (r && !r.items.some(t => clash(t, u)) && (within || Math.min(r.y1, u.y + u.h) - Math.max(r.y0, u.y) > Math.min(u.h, r.y1 - r.y0) * 0.3)) { r.items.push(u); r.y1 = Math.max(r.y1, u.y + u.h); }
       else rows.push({ items: [u], y0: u.y, y1: u.y + u.h });
     }
-    let bottom = start, prev = null;
+    let textEnd = start, prev = null;
+    // the objects beside a row (a figure, a QR) push the rows under them only where they share a column with them;
+    // old = their bottom before the press, so the room Math keeps («was») is measured from the same edge it is laid from
+    const past = [], sidesOf = r => [...side].filter(([, a]) => r.items.includes(a)).map(([u]) => u);
+    const cols = (a, b) => Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > PT;
+    const meets = (u, r) => r.items.some(t => cols(t, u)) || !u.qr && sidesOf(r).some(t => cols(t, u));
     rows.forEach((r, k) => {
       let top;
+      const over = past.filter(p => !p.soft && meets(p.u, r));
+      const bottom = Math.max(textEnd, ...over.map(p => p.now)), old = prev ? Math.max(prev.y1, ...over.map(p => p.old)) : 0;
+      const own = prev && r.items.some(u => u.own) && prev.items.some(u => u.own);
       if (k === 0) top = keepFirst ? r.y0 : start;
       // the lesson name under the unit name — only when it still lands near the top, so a second ↕ finds the same case
       else if (start === Y0 && k === 1 && rows[0].y0 < 40 * PT && r.y0 < 60 * PT && Math.max(Y0 + 3 * G, snapUp(bottom) + G) < 60 * PT) top = Math.max(Y0 + 3 * G, snapUp(bottom) + G);
       // rows that touch (≤ 3pt apart) keep exactly their gap: snapping them opened up to half a line between them,
       // so a second ↕ saw them apart and added a line (2026-12-15)
       // SG 4.4 p.22: one row between objects; three (compulsory) after the lesson name and around a subtitle
-      else if (r.y0 - prev.y1 <= 3 * PT && !r.items.some(u => prev.items.some(t => clash(t, u)))) top = bottom + (r.y0 - prev.y1);
-      else { const was = Math.max(0, Math.round((r.y0 - endRow(prev.y1)) / G)); top = endRow(bottom) + G * rowGap(prev, r, opt, was); }
+      else if (r.y0 - prev.y1 <= 3 * PT && !own && !r.items.some(u => prev.items.some(t => clash(t, u)))) top = bottom + (r.y0 - prev.y1);
+      else { const was = Math.max(0, Math.round((r.y0 - endRow(old)) / G)); top = endRow(bottom) + G * rowGap(prev, r, opt, was); }
+      // a figure beside this row stays clear of the figure above it in the same column when it was clear before
+      if (k > 0) for (const u of sidesOf(r)) if (!u.qr) for (const p of past) {
+        const gap = u.y - p.old;
+        if (p.u.qr || !cols(p.u, u) || gap < -PT) continue;
+        const need = p.now + Math.min(G, Math.max(0, gap)) - (u.y - r.y0);
+        if (top < need - 0.5 * PT) top = Y0 + Math.ceil((need - Y0) / G - 0.05) * G;
+      }
       let rb = top;
       for (const u of r.items) {
         const ny = top + (u.y - r.y0);
@@ -2322,13 +2338,19 @@ function spacing(rects, W, H, toTop, ceil, opt) {
       }
       for (const u of r.items) rb = Math.max(rb, out[u.key].y + (out[u.key].h != null ? out[u.key].h : u.h));
       for (const [u, a] of side) if (r.items.includes(a)) {
-        const ny = out[a.key].y + (u.y - a.y);
+        let ny = out[a.key].y + (u.y - a.y);
+        if (!u.qr) {
+          // never over the page's top, the row above in its own columns, nor a QR above it
+          if (k === 0) ny = Math.max(ny, start);
+          else if (prev.items.some(t => cols(t, u))) ny = Math.max(ny, endRow(textEnd) + G);
+          for (const p of past) if (p.u.qr && cols(p.u, u) && u.y >= p.old - PT) ny = Math.max(ny, endRow(p.now) + G);
+        }
         out[u.key] = Object.assign(out[u.key] || {}, { y: Math.round(ny) });
-        if (!soft.has(u)) rb = Math.max(rb, ny + u.h);
+        past.push({ u, soft: soft.has(u), now: ny + u.h, old: u.y + u.h });
       }
-      bottom = Math.max(bottom, rb); prev = r;
+      textEnd = Math.max(textEnd, rb); prev = r;
     });
-    return bottom;
+    return Math.max(textEnd, ...past.map(p => p.now));
   }
   const top = free.filter(o => !parent.has(o));
   if (!top.length) return out;

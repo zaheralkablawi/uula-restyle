@@ -2518,6 +2518,13 @@ function objGaps(list, mv) {
     if (tb.length) { const t = Math.min(...tb.map(o => o.y)), bt = Math.max(...tb.map(o => o.y + o.h));
       return { k: 'tbl', top: t, bot: bt, topOk: t <= btop + PT, botOk: bt >= bbot - PT }; }
     return { k: '' }; };
+  // figures beside two tables, one above the other in the same column and clear of each other: closing the tables up
+  // to one row must not lay the lower figure on the upper one (Mac mini test, 2026-12-24)
+  const cols = (a, b) => Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > PT;
+  const figs = [...side].map(([u, a]) => ({ r: list.find(r => r.key === u.key), o: live.find(o => o.r.key === a.key) })).filter(f => f.r && f.o && !f.r.qr);
+  const figY = f => at(f.r).y + f.o.y - at(f.o.r).y;
+  const clearOf = (b, above) => Math.max(-Infinity, ...figs.filter(f => b.items.includes(f.o)).flatMap(f => figs.filter(g => above.includes(g.o) && cols(f.r, g.r) && f.r.y >= g.r.y + g.r.h - PT)
+    .map(g => figY(g) + g.r.h + Math.min(SG.spacing.row, Math.max(0, f.r.y - g.r.y - g.r.h)) - figY(f))));
   let shift = 0;
   for (let k = 0; k < bands.length; k++) {
     const b = bands[k];
@@ -2529,7 +2536,8 @@ function objGaps(list, mv) {
     else if (p.k === 'ins' && c.k === 'tbl' && c.topOk && c.top - p.bot > -PT) want = p.top + OBJ_GAP.it;
     else if (p.k === 'tbl' && c.k === 'ins' && p.botOk) want = p.bot + OBJ_GAP.ti;
     if (want == null || b.items.some(o => o.r.pin)) continue;   // a gap set by hand stays
-    const d = Math.round(want - c.top);
+    let d = Math.round(want - c.top);
+    d = Math.max(d, Math.round(clearOf(b, bands.slice(0, k).flatMap(q => q.items))));   // clearOf: the least move down that keeps them clear
     if (!d) continue;
     b.items.forEach(o => { o.y += d; }); shift += d;
   }
@@ -2650,7 +2658,7 @@ async function spaceSlide(id, only, boxIds) {
     if (fl) {
       const byOrder = fl.length === sh.items.length && fl.every((f, k) => f.name === (sh.items[k].name || ''));
       sh.items.forEach((s, k) => { const f = byOrder ? fl[k] : fl.filter(x => x.name === (s.name || '')).length === 1 ? fl.find(x => x.name === (s.name || '')) : null;
-        if (f) { rects[k].q = f.q; rects[k].verse = f.verse; rects[k].head = f.head; } });
+        if (f) { rects[k].q = f.q; rects[k].verse = f.verse; rects[k].head = f.head; rects[k].own = f.own; rects[k].ans = f.ans; } });
     }
     // ✨ the AI read the slide (aiSpace): what each object is (a new question, a heading, a part of the one above…)
     // replaces the guess from fonts and colours; the gaps themselves still come from the guide's rules (UR rowGap)
@@ -2658,7 +2666,8 @@ async function spaceSlide(id, only, boxIds) {
     sh.items.forEach((s, k) => { rects[k].pin = UR.gapPin(s.name); rects[k].pic = s.type === 'Image'; rects[k].pill = /Definition Pill/i.test(s.name || '');
       // picture-like (a picture or a grouped shape, Zaher's rule: a group = one picture), not an equation of Arabic
       // Math nor a group of the tool's own: beside a text or a table it moves with it (UR.spacing)
-      rects[k].pl = !rects[k].box && (s.type === 'Image' && !/^UULA Math/.test(s.name || '') || s.type === 'Group' && !/^UULA/.test(s.name || '')); });
+      rects[k].qr = s.type === 'Image' && /QR/i.test(s.name || '');
+      rects[k].pl = !rects[k].box && (s.type === 'Image' && !/^UULA Math/.test(s.name || '') || s.type === 'Group' && (!/^UULA/.test(s.name || '') || /^UULA (Geometry|Shapes|Figure|Graph)/.test(s.name || ''))); });
     // inside «ملاحظة مهمة», «نشاط» and «أسئلة من المريخ» the text is one row under the heading, even a question
     // (SG p.58–60): not «a new question» there (it took 3 rows under the heading of «أسئلة من المريخ»)
     if (boxIds && boxIds.length) for (const b of rects.filter(r => boxIds.includes(sh.items[r.key].id))) for (const r of rects)
@@ -2670,6 +2679,7 @@ async function spaceSlide(id, only, boxIds) {
       if (!r.pic || /QR/i.test(sh.items[r.key].name || '') || r.y >= l.y + l.h - PT || r.y + r.h <= l.y + PT) continue;
       r.y = l.y + l.h + PT;
     }
+    for (const b of rects) if (b.box) for (const r of rects) if (r !== b && !r.box && r.gapAfter === SG.spacing.aroundSubtitle && r.x + r.w / 2 >= b.x && r.x + r.w / 2 <= b.x + b.w && r.y + r.h / 2 >= b.y && r.y + r.h / 2 <= b.y + b.h) r.gapBefore = r.gapAfter = 0;
     const mv = UR.spacing(mine, W * PT, H * PT, !only, ceil, { math: subject === 'math' });
     objGaps(mine, mv);
     // with a selection, the others stay where they are but still count: a selected object that would land on one of
@@ -3021,7 +3031,7 @@ async function spacingRun(kind, pre) {
     if (rebuilt.length) await run(async ctx => { ctx.presentation.setSelectedSlides(ids); await ctx.sync(); }).catch(() => {});
     const BIG = kind === 'hv' ? L('كمية المحتوى أكبر من حجم الشريحة، فلم يتحرك شيء رأسيًا', 'There is more content than the slide can hold, so nothing moved vertically') : L('كمية المحتوى أكبر من حجم الشريحة، فلم يتحرك شيء', 'There is more content than the slide can hold, so nothing moved');
     if (over.length && ids.length > 1) { const all = await allIds(); line('warn', '• ' + BIG + ': ' + slideLinks(over, i => all.indexOf(i) + 1)); }
-    if (over.length && over.length === ids.length) { say(BIG + '.'); return; }
+    if (over.length && over.length === ids.length) { say(BIG + '.'); toast(BIG + ' !'); return; }
     if (kind === 'd') {
       const all = await allIds(), num = i => all.indexOf(i) + 1;
       if (spread.length) line('ok', L('✓ نفس المسافة تحت كل جزء، والأخير حتى آخر خط في الصفحة.', '✓ The same space under every part, the last one down to the last line of the page.'));

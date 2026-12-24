@@ -201,6 +201,8 @@ body.nosel .tbtn.kConv:hover{opacity:.7}
       <!-- Zaher 2026-12-23: one step up / down for the selection (and all under it), instead of «مساحة الحل» -->
       <button type="button" class="sec ico" id="spUp" title="▲ المحدد وما تحته خطوة للأعلى (سطر) · وتبقى مع ↕" data-ar-title="▲ المحدد وما تحته خطوة للأعلى (سطر) · وتبقى مع ↕" data-en-title="▲ The selection and all under it one row up · ↕ keeps it"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 11.5V3M4.8 6.2 8 3l3.2 3.2M3 14h10"/></svg></button>
       <button type="button" class="sec ico" id="spDn" title="▼ المحدد وما تحته خطوة للأسفل (سطر) · وتبقى مع ↕" data-ar-title="▼ المحدد وما تحته خطوة للأسفل (سطر) · وتبقى مع ↕" data-en-title="▼ The selection and all under it one row down · ↕ keeps it"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4.5V13M4.8 9.8 8 13l3.2-3.2M3 2h10"/></svg></button>
+      <!-- Zaher 2026-12-24: every kept gap cleared, the page laid out again by the guide -->
+      <button type="button" class="sec ico" id="spR" title="إعادة ضبط المسافات: يلغي المحفوظ من ▲ ▼ ومساحات الحل، ويرتب الصفحة كلها من جديد · للصفحات المستعصية" data-ar-title="إعادة ضبط المسافات: يلغي المحفوظ من ▲ ▼ ومساحات الحل، ويرتب الصفحة كلها من جديد · للصفحات المستعصية" data-en-title="Reset the spacing: clears the gaps kept from ▲ ▼ and the solution room, and lays the whole page out again · for stubborn pages"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3.2 6A5.3 5.3 0 1 1 2.7 8.6M2.8 2.6V6h3.4M8 6v4.6M6.6 7.2 8 5.8l1.4 1.4M6.6 9.6 8 11l1.4-1.4"/></svg></button>
       <!-- Zaher 2026-12-21: «مساحة الحل», Math only — more room between a solution and the next question (SG 4.4 p.126) -->
       <button type="button" class="sec ico" id="spM" hidden title="مساحة الحل: ● أي عنصر ← ينزل كل ما تحته في العمودين معًا: 5 أسطر من الدليل، وكل ضغطة سطر أكثر (ص126)" data-ar-title="مساحة الحل: ● أي عنصر ← ينزل كل ما تحته في العمودين معًا: 5 أسطر من الدليل، وكل ضغطة سطر أكثر (ص126)" data-en-title="Solution room: ● anything → all under it, both columns, moves down: 5 guide rows, one more each press (p.126)"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="1.5" width="12" height="3.5" rx=".8"/><rect x="2" y="11" width="12" height="3.5" rx=".8"/><path d="M8 6.3v3.4M6.3 8h3.4"/></svg></button>
       
@@ -2965,7 +2967,8 @@ function spacing(rects, W, H, toTop, ceil, opt) {
       // rows that touch (≤ 3pt apart) keep exactly their gap: snapping them opened up to half a line between them,
       // so a second ↕ saw them apart and added a line (2026-12-15)
       // SG 4.4 p.22: one row between objects; three (compulsory) after the lesson name and around a subtitle
-      else if (r.y0 - prev.y1 <= 3 * PT && !own && !r.items.some(u => prev.items.some(t => clash(t, u)))) top = bottom + (r.y0 - prev.y1);
+      // (opt.strict, «إعادة ضبط المسافات»: they get the guide's gap too)
+      else if (!(opt && opt.strict) && r.y0 - prev.y1 <= 3 * PT && !own && !r.items.some(u => prev.items.some(t => clash(t, u)))) top = bottom + (r.y0 - prev.y1);
       else { const was = Math.max(0, Math.round((r.y0 - endRow(old)) / G)); top = endRow(bottom) + G * rowGap(prev, r, opt, was); }
       // a figure beside this row stays clear of the figure above it in the same column when it was clear before
       if (k > 0) for (const u of sidesOf(r)) if (!u.qr) for (const p of past) {
@@ -7813,7 +7816,7 @@ if (typeof module !== 'undefined') module.exports = UW;
 <script>(() => {
 'use strict';
 const $ = id => document.getElementById(id);
-const VER = '2.0', BUILD = '2026-12-24 06:24';   // BUILD: filled by build.py (date and time of the build, Kuwait)
+const VER = '2.0', BUILD = '2026-12-24 06:42';   // BUILD: filled by build.py (date and time of the build, Kuwait)
 const PT = UR.PT;
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
 const load = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
@@ -10393,6 +10396,7 @@ function inkBox(ink, left, width) {
   w += 8;
   return w >= width ? null : { x: ink.side === 'r' ? left + width - w : left, w };
 }
+let strictGaps = false;   // «إعادة ضبط المسافات» is running: no kept gap counts ('closed': rows left touching stay so)
 async function spaceSlide(id, only, boxIds) {
   const { W, H } = await getSize();
   let fl = null;
@@ -10514,8 +10518,8 @@ async function spaceSlide(id, only, boxIds) {
       for (const o of rects.filter(o => o !== r && o.pl && !o.qr && o.y >= was - SG.spacing.row && o.y < r.y + r.h && Math.min(o.x + o.w, r.x + r.w) - Math.max(o.x, r.x) > PT)) { o.oldB = o.y + o.h; o.y = r.y + r.h + Math.min(SG.spacing.row, Math.max(0, o.y - was)); }
     }
     for (const b of rects) if (b.box) for (const r of rects) if (r !== b && !r.box && r.gapAfter === SG.spacing.aroundSubtitle && r.x + r.w / 2 >= b.x && r.x + r.w / 2 <= b.x + b.w && r.y + r.h / 2 >= b.y && r.y + r.h / 2 <= b.y + b.h) r.gapBefore = r.gapAfter = 0;
-    let numRoom = 0;
-    const lay = list => { const m = UR.spacing(list, W * PT, H * PT, !only, ceil, { math: subject === 'math', numRoom }); objGaps(list, m); return m; };
+    let numRoom = 0, apart = strictGaps === true;
+    const lay = list => { const m = UR.spacing(list, W * PT, H * PT, !only, ceil, { math: subject === 'math' && !strictGaps, strict: apart, numRoom }); objGaps(list, m); return m; };
     // laid out again from where it would land, so that a second ↕ finds nothing left to move (a figure the text was
     // inside before may be clear of it now, and then it takes its row under it)
     const settle = () => { const mv = lay(mine); for (let k = 0; k < 2; k++) {
@@ -10550,6 +10554,8 @@ async function spaceSlide(id, only, boxIds) {
     let low = lowest();
     // too tall only because of the solution room above the numbered exercises: less room (down to 4 rows, then the plain gap)
     if (!only && low > floorY + PT && mine.some(r => r.num)) for (const n of [10, 8, 7, 6, 5, 4, 1]) { numRoom = n; mv = settle(); low = lowest(); if (low <= floorY + PT) break; }
+    // the reset opens the rows left touching only when the page has the room for it
+    if (apart && low > floorY + PT) { apart = false; mv = settle(); low = lowest(); }
     if (low > floorY + PT) return { status: 'big', moved: 0 };
     let moved = 0, far = 0, frames = 0;
     for (const [k, m] of Object.entries(mv)) {
@@ -10881,6 +10887,7 @@ async function spacingRun(kind, pre) {
     const geo0 = await geo(ids);
     for (let k = 0; k < ids.length; k++) {
       prog(k / ids.length); say(L('تنسيق المسافات ', 'Spacing ') + (k + 1) + L(' من ', ' of ') + ids.length + '…');
+      if (strictGaps) strictGaps = true;
       try {
         if (kind !== 'd' && !sel) { const nid = await fixPics(ids[k]).catch(() => ids[k]); if (nid !== ids[k]) { rebuilt.push(nid); ids[k] = nid; } }   // the shapes' ids change: not with a selection
         if (kind === 'hv') await alignSlide(ids[k], hMode, scope === 'cur');
@@ -10894,7 +10901,10 @@ async function spacingRun(kind, pre) {
           // press, so the next ↕ moves nothing. The third and fourth only after a real move or a frame sized again: a lone box a
           // fraction of a row off would go back and forth between the row and its line
           for (let n = 0, again = sn || r.narrow; again && n < 3; n++) {
-            const r2 = await spaceSlide(ids[k], sel, bx && bx.boxes); if (r2.status === 'big') { if (r.narrow && g0) { await shapeGeo(ids[k], g0).catch(() => {}); r.status = 'big'; } break; }   // a box beside a QR took more lines than the page has
+            const r2 = await spaceSlide(ids[k], sel, bx && bx.boxes); if (r2.status === 'big') {
+              // the reset had opened the touching rows and the page is full now: once more from the start, those rows kept as they are
+              if (strictGaps === true && g0) { await shapeGeo(ids[k], g0).catch(() => {}); strictGaps = 'closed'; n = -1; continue; }
+              if (r.narrow && g0) { await shapeGeo(ids[k], g0).catch(() => {}); r.status = 'big'; } break; }   // a box beside a QR took more lines than the page has
             again = r2.far > SG.spacing.row / PT / 2 || r2.frames || r2.narrow;
             if (bx && bx.boxes.length) await boxLayout(ids[k], sel).catch(() => null); await snapTextBoxes(ids[k], sel).catch(() => 0);
           } }
@@ -10928,6 +10938,23 @@ async function spacingRun(kind, pre) {
 }
 $('spV').addEventListener('click', () => spacingRun('v')); // Zaher 2026-12-21: ↕ and ↔ apart again (2026-12-15 they were one)
 $('spH').addEventListener('click', () => spacingRun('h'));
+// «إعادة ضبط المسافات» (Zaher 2026-12-24: «زر يلغي كل القيود عن الصفحة»), for a page ↕ does not get right: the gaps kept
+// from ▲ ▼ (« #gapN») are cleared, the Math solution room and rows left touching are not kept, and the whole page is laid
+// out by the guide's gaps. The selection does not matter; one undo step
+async function clearGaps() {
+  const ids = await targetIds();
+  await run(async ctx => {
+    const all = ids.map(i => { const sh = ctx.presentation.slides.getItem(i).shapes; sh.load('items/name'); return sh; }); await ctx.sync();
+    for (const sh of all) for (const x of sh.items) if (UR.gapPin(x.name)) x.name = x.name.replace(/ #gap\d+\b/g, '');
+    await ctx.sync();
+  });
+  return true;
+}
+$('spR').addEventListener('click', async () => {
+  if (busy || !supported) return;
+  strictGaps = true;
+  try { await spacingRun('v', clearGaps); } finally { strictGaps = false; }
+});
 $('spD').addEventListener('click', () => spacingRun('d'));
 // «المسافة فوق المحدد» (Zaher 2026-12-23: «زر يضمن كل الحالات: سطر، سطران، 3 أو أكثر»): ● objects → the gap above
 // each one is set by hand in guide rows and kept in its name (« #gapN»), then ↕ runs on the slide and keeps it for
@@ -11876,7 +11903,7 @@ $('wClear').addEventListener('click', () => {
 function lock() {
   $('goBtn').disabled = busy || !supported;
   $('solBtn').disabled = busy || !supported;
-  $('spV').disabled = busy || !supported; $('spG').disabled = busy || !supported; $('spAI').disabled = busy || !supported; $('spM').disabled = busy || !supported; $('spUp').disabled = busy || !supported; $('spDn').disabled = busy || !supported; $('spH').disabled = busy || !supported;
+  $('spV').disabled = busy || !supported; $('spG').disabled = busy || !supported; $('spAI').disabled = busy || !supported; $('spM').disabled = busy || !supported; $('spUp').disabled = busy || !supported; $('spDn').disabled = busy || !supported; $('spR').disabled = busy || !supported; $('spH').disabled = busy || !supported;
   document.querySelectorAll('.tbtn').forEach(b => { b.disabled = busy || !supported; });
   undoPaint(); opPaint();
   ['docxBtn', 'numDel', 'wAuto', 'wUntag', 'wClear', 'wMark', 'wUnmark'].forEach(k => { if ($(k)) $(k).disabled = busy || !supported; });

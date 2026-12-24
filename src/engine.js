@@ -2362,7 +2362,8 @@ function spacing(rects, W, H, toTop, ceil, opt) {
       // rows that touch (≤ 3pt apart) keep exactly their gap: snapping them opened up to half a line between them,
       // so a second ↕ saw them apart and added a line (2026-12-15)
       // SG 4.4 p.22: one row between objects; three (compulsory) after the lesson name and around a subtitle
-      else if (r.y0 - prev.y1 <= 3 * PT && !own && !r.items.some(u => prev.items.some(t => clash(t, u)))) top = bottom + (r.y0 - prev.y1);
+      // (opt.strict, «إعادة ضبط المسافات»: they get the guide's gap too)
+      else if (!(opt && opt.strict) && r.y0 - prev.y1 <= 3 * PT && !own && !r.items.some(u => prev.items.some(t => clash(t, u)))) top = bottom + (r.y0 - prev.y1);
       else { const was = Math.max(0, Math.round((r.y0 - endRow(old)) / G)); top = endRow(bottom) + G * rowGap(prev, r, opt, was); }
       // a figure beside this row stays clear of the figure above it in the same column when it was clear before
       if (k > 0) for (const u of sidesOf(r)) if (!u.qr) for (const p of past) {

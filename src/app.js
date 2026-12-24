@@ -2581,6 +2581,7 @@ function inkBox(ink, left, width) {
   w += 8;
   return w >= width ? null : { x: ink.side === 'r' ? left + width - w : left, w };
 }
+let strictGaps = false;   // «إعادة ضبط المسافات» is running: no kept gap counts ('closed': rows left touching stay so)
 async function spaceSlide(id, only, boxIds) {
   const { W, H } = await getSize();
   let fl = null;
@@ -2702,8 +2703,8 @@ async function spaceSlide(id, only, boxIds) {
       for (const o of rects.filter(o => o !== r && o.pl && !o.qr && o.y >= was - SG.spacing.row && o.y < r.y + r.h && Math.min(o.x + o.w, r.x + r.w) - Math.max(o.x, r.x) > PT)) { o.oldB = o.y + o.h; o.y = r.y + r.h + Math.min(SG.spacing.row, Math.max(0, o.y - was)); }
     }
     for (const b of rects) if (b.box) for (const r of rects) if (r !== b && !r.box && r.gapAfter === SG.spacing.aroundSubtitle && r.x + r.w / 2 >= b.x && r.x + r.w / 2 <= b.x + b.w && r.y + r.h / 2 >= b.y && r.y + r.h / 2 <= b.y + b.h) r.gapBefore = r.gapAfter = 0;
-    let numRoom = 0;
-    const lay = list => { const m = UR.spacing(list, W * PT, H * PT, !only, ceil, { math: subject === 'math', numRoom }); objGaps(list, m); return m; };
+    let numRoom = 0, apart = strictGaps === true;
+    const lay = list => { const m = UR.spacing(list, W * PT, H * PT, !only, ceil, { math: subject === 'math' && !strictGaps, strict: apart, numRoom }); objGaps(list, m); return m; };
     // laid out again from where it would land, so that a second ↕ finds nothing left to move (a figure the text was
     // inside before may be clear of it now, and then it takes its row under it)
     const settle = () => { const mv = lay(mine); for (let k = 0; k < 2; k++) {
@@ -2738,6 +2739,8 @@ async function spaceSlide(id, only, boxIds) {
     let low = lowest();
     // too tall only because of the solution room above the numbered exercises: less room (down to 4 rows, then the plain gap)
     if (!only && low > floorY + PT && mine.some(r => r.num)) for (const n of [10, 8, 7, 6, 5, 4, 1]) { numRoom = n; mv = settle(); low = lowest(); if (low <= floorY + PT) break; }
+    // the reset opens the rows left touching only when the page has the room for it
+    if (apart && low > floorY + PT) { apart = false; mv = settle(); low = lowest(); }
     if (low > floorY + PT) return { status: 'big', moved: 0 };
     let moved = 0, far = 0, frames = 0;
     for (const [k, m] of Object.entries(mv)) {
@@ -3069,6 +3072,7 @@ async function spacingRun(kind, pre) {
     const geo0 = await geo(ids);
     for (let k = 0; k < ids.length; k++) {
       prog(k / ids.length); say(L('تنسيق المسافات ', 'Spacing ') + (k + 1) + L(' من ', ' of ') + ids.length + '…');
+      if (strictGaps) strictGaps = true;
       try {
         if (kind !== 'd' && !sel) { const nid = await fixPics(ids[k]).catch(() => ids[k]); if (nid !== ids[k]) { rebuilt.push(nid); ids[k] = nid; } }   // the shapes' ids change: not with a selection
         if (kind === 'hv') await alignSlide(ids[k], hMode, scope === 'cur');
@@ -3082,7 +3086,10 @@ async function spacingRun(kind, pre) {
           // press, so the next ↕ moves nothing. The third and fourth only after a real move or a frame sized again: a lone box a
           // fraction of a row off would go back and forth between the row and its line
           for (let n = 0, again = sn || r.narrow; again && n < 3; n++) {
-            const r2 = await spaceSlide(ids[k], sel, bx && bx.boxes); if (r2.status === 'big') { if (r.narrow && g0) { await shapeGeo(ids[k], g0).catch(() => {}); r.status = 'big'; } break; }   // a box beside a QR took more lines than the page has
+            const r2 = await spaceSlide(ids[k], sel, bx && bx.boxes); if (r2.status === 'big') {
+              // the reset had opened the touching rows and the page is full now: once more from the start, those rows kept as they are
+              if (strictGaps === true && g0) { await shapeGeo(ids[k], g0).catch(() => {}); strictGaps = 'closed'; n = -1; continue; }
+              if (r.narrow && g0) { await shapeGeo(ids[k], g0).catch(() => {}); r.status = 'big'; } break; }   // a box beside a QR took more lines than the page has
             again = r2.far > SG.spacing.row / PT / 2 || r2.frames || r2.narrow;
             if (bx && bx.boxes.length) await boxLayout(ids[k], sel).catch(() => null); await snapTextBoxes(ids[k], sel).catch(() => 0);
           } }
@@ -3116,6 +3123,23 @@ async function spacingRun(kind, pre) {
 }
 $('spV').addEventListener('click', () => spacingRun('v')); // Zaher 2026-12-21: ↕ and ↔ apart again (2026-12-15 they were one)
 $('spH').addEventListener('click', () => spacingRun('h'));
+// «إعادة ضبط المسافات» (Zaher 2026-12-24: «زر يلغي كل القيود عن الصفحة»), for a page ↕ does not get right: the gaps kept
+// from ▲ ▼ (« #gapN») are cleared, the Math solution room and rows left touching are not kept, and the whole page is laid
+// out by the guide's gaps. The selection does not matter; one undo step
+async function clearGaps() {
+  const ids = await targetIds();
+  await run(async ctx => {
+    const all = ids.map(i => { const sh = ctx.presentation.slides.getItem(i).shapes; sh.load('items/name'); return sh; }); await ctx.sync();
+    for (const sh of all) for (const x of sh.items) if (UR.gapPin(x.name)) x.name = x.name.replace(/ #gap\d+\b/g, '');
+    await ctx.sync();
+  });
+  return true;
+}
+$('spR').addEventListener('click', async () => {
+  if (busy || !supported) return;
+  strictGaps = true;
+  try { await spacingRun('v', clearGaps); } finally { strictGaps = false; }
+});
 $('spD').addEventListener('click', () => spacingRun('d'));
 // «المسافة فوق المحدد» (Zaher 2026-12-23: «زر يضمن كل الحالات: سطر، سطران، 3 أو أكثر»): ● objects → the gap above
 // each one is set by hand in guide rows and kept in its name (« #gapN»), then ↕ runs on the slide and keeps it for
@@ -4064,7 +4088,7 @@ $('wClear').addEventListener('click', () => {
 function lock() {
   $('goBtn').disabled = busy || !supported;
   $('solBtn').disabled = busy || !supported;
-  $('spV').disabled = busy || !supported; $('spG').disabled = busy || !supported; $('spAI').disabled = busy || !supported; $('spM').disabled = busy || !supported; $('spUp').disabled = busy || !supported; $('spDn').disabled = busy || !supported; $('spH').disabled = busy || !supported;
+  $('spV').disabled = busy || !supported; $('spG').disabled = busy || !supported; $('spAI').disabled = busy || !supported; $('spM').disabled = busy || !supported; $('spUp').disabled = busy || !supported; $('spDn').disabled = busy || !supported; $('spR').disabled = busy || !supported; $('spH').disabled = busy || !supported;
   document.querySelectorAll('.tbtn').forEach(b => { b.disabled = busy || !supported; });
   undoPaint(); opPaint();
   ['docxBtn', 'numDel', 'wAuto', 'wUntag', 'wClear', 'wMark', 'wUnmark'].forEach(k => { if ($(k)) $(k).disabled = busy || !supported; });

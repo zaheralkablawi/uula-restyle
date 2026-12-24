@@ -2878,7 +2878,13 @@ function spacing(rects, W, H, toTop, ceil, opt) {
     // المتداخلة»). A number or a Q on the same line (tops level), a text on a picture, shape or frame stay as they are.
     // a box lying inside another one (answers written on purpose in the room left inside a tall question) is not a
     // clash: only the lower box running past the upper one's bottom is (Mac mini test, 2026-12-24)
-    const clash = (a, b) => { if (!a.tx || !b.tx) return false; const [up, lo] = a.y <= b.y ? [a, b] : [b, a];
+    // the pieces of one line, each in a box wider than its text («lim f(x)» then «= 2 − 1»): each starts and ends further
+    // along than the other, and their middles are level. Not a clash: they were laid on two lines (Mac test, MA12S1
+    // p.10 and p.58, 2026-12-24)
+    const sameLine = (a, b) => { const [l, r] = a.x <= b.x ? [a, b] : [b, a];
+      return r.x - l.x > 15 * PT && r.x + r.w - l.x - l.w > 15 * PT && l.x + l.w - r.x < Math.min(a.w, b.w) * 0.8
+        && Math.abs(a.y + a.h / 2 - b.y - b.h / 2) <= 0.7 * G; };
+    const clash = (a, b) => { if (!a.tx || !b.tx || sameLine(a, b)) return false; const [up, lo] = a.y <= b.y ? [a, b] : [b, a];
       return Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > Math.min(a.w, b.w) * 0.3
         && lo.y - up.y > 0.5 * ROW && lo.y + lo.h > up.y + up.h + 3 * PT && up.y + up.h - lo.y > PT; };
     const rows = [];
@@ -2893,7 +2899,8 @@ function spacing(rects, W, H, toTop, ceil, opt) {
       // joined the row above because the text over it ran down into its height (Mac test, MA12S1, 2026-12-24)
       const nr = rows[rows.length - 1];
       if (r && nr !== r) {
-        const lev = r.items.filter(t => Math.abs(t.y - u.y) <= 0.5 * ROW && t.y - r.y0 > 0.5 * ROW && t.y + t.h - r.y0 > 0 && !clash(t, u));
+        const near = t => Math.abs(t.y - u.y) <= 0.5 * ROW && t.y - r.y0 > 0.5 * ROW && t.y + t.h - r.y0 > 0 && !clash(t, u);
+        const lev = r.items.filter(t => near(t) && !r.items.some(o => !near(o) && o.tx && t.tx && sameLine(o, t)));   // not a piece of the line above
         if (lev.length && r.items.some(t => clash(t, u))) {
           r.items = r.items.filter(t => !lev.includes(t)); nr.items.unshift(...lev);
           nr.y0 = Math.min(...nr.items.map(t => t.y)); nr.y1 = Math.max(...nr.items.map(t => t.y + t.h)); r.y1 = Math.max(...r.items.map(t => t.y + t.h));
@@ -2930,7 +2937,10 @@ function spacing(rects, W, H, toTop, ceil, opt) {
       }
       let rb = top;
       for (const u of r.items) {
-        const ny = top + (u.y - r.y0);
+        // the pieces of one line written a little off each other get one top: rounded each to its own line of the guide,
+        // they came a whole row apart
+        const m = u.tx && r.items.find(o => o !== u && o.tx && o.y < u.y && u.y - o.y <= 0.7 * G && Math.abs(o.h - u.h) <= 0.5 * G && sameLine(o, u));
+        const ny = top + ((m || u).y - r.y0);
         out[u.key] = Object.assign(out[u.key] || {}, { y: Math.round(ny) });
         let ub = ny + full(u);
         if (boxes.includes(u)) {
@@ -7764,7 +7774,7 @@ if (typeof module !== 'undefined') module.exports = UW;
 <script>(() => {
 'use strict';
 const $ = id => document.getElementById(id);
-const VER = '2.0', BUILD = '2026-12-24 05:11';   // BUILD: filled by build.py (date and time of the build, Kuwait)
+const VER = '2.0', BUILD = '2026-12-24 05:43';   // BUILD: filled by build.py (date and time of the build, Kuwait)
 const PT = UR.PT;
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
 const load = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
@@ -10764,7 +10774,8 @@ async function snapTextBoxes(id, sel) {
         if (o.left >= s.left + s.width - 1 || o.left + o.width <= s.left + 1) return true;                       // not in its columns
         if (o.top <= oT + 0.5 && oB2 >= oB - 0.5) return true;                                                     // a frame around it
         if (o.top >= oT - 0.5 && oB2 <= oB + 0.5) return true;                                                     // inside it
-        if (o.top >= oB - 0.5) return nB <= o.top - Math.min(G, Math.max(0, o.top - oB)) + 0.3;
+        // under it (1.5pt into its bottom still counts as under): it never grows (further) over that
+        if (o.top >= oB - 1.5) return nB <= Math.max(oB, o.top - Math.min(G, Math.max(0, o.top - oB))) + 0.3;
         if (oB2 <= oT + 0.5) return top >= oB2 + Math.min(G, Math.max(0, oT - oB2)) - 0.3;
         return true; });
       if (!room) return;

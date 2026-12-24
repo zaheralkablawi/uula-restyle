@@ -3001,7 +3001,8 @@ async function snapTextBoxes(id, sel) {
         if (o.left >= s.left + s.width - 1 || o.left + o.width <= s.left + 1) return true;                       // not in its columns
         if (o.top <= oT + 0.5 && oB2 >= oB - 0.5) return true;                                                     // a frame around it
         if (o.top >= oT - 0.5 && oB2 <= oB + 0.5) return true;                                                     // inside it
-        if (o.top >= oB - 0.5) return nB <= o.top - Math.min(G, Math.max(0, o.top - oB)) + 0.3;
+        // under it (1.5pt into its bottom still counts as under): it never grows (further) over that
+        if (o.top >= oB - 1.5) return nB <= Math.max(oB, o.top - Math.min(G, Math.max(0, o.top - oB))) + 0.3;
         if (oB2 <= oT + 0.5) return top >= oB2 + Math.min(G, Math.max(0, oT - oB2)) - 0.3;
         return true; });
       if (!room) return;

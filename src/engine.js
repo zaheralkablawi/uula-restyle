@@ -2225,7 +2225,10 @@ function sideAnchors(units) {
     let best = null;
     for (const v of units) {
       if (v === u || v.pl) continue;
-      if (Math.min(u.y + u.h, v.y + v.h) - Math.max(u.y, v.y) <= 0 || (!u.qr && Math.min(u.x + u.w, v.x + v.w) - Math.max(u.x, v.x) > Math.max(PT, 0.4 * Math.min(u.w, v.w)))) continue;
+      const oy = Math.min(u.y + u.h, v.y + v.h) - Math.max(u.y, v.y), ox = Math.min(u.x + u.w, v.x + v.w) - Math.max(u.x, v.x);
+      // frames may cross a little sideways (up to 40% of the narrower one); crossing sideways AND only at an edge up or
+      // down is one above the other, not beside it
+      if (oy <= 0 || !u.qr && ox > PT && (ox > 0.4 * Math.min(u.w, v.w) || oy < 0.3 * Math.min(u.h, v.h))) continue;
       if (!best || Math.abs(v.y - u.y) < Math.abs(best.y - u.y)) best = v;
     }
     if (best) side.set(u, best);
@@ -2250,6 +2253,9 @@ function spacing(rects, W, H, toTop, ceil, opt) {
   }
   for (const b of boxes) { let best = null; for (const c of boxes) if (c !== b && inside(b, c) && c.w * c.h > b.w * b.h && (!best || c.w * c.h < best.w * best.h)) best = c; if (best) parent.set(b, best); }
   const out = {};
+  // a question or a solution of the tool ends on a grid line after ↕ (snapTextBoxes, Zaher 2026-12-24): what is under it
+  // is laid from that line, so the box has the room to grow to it in the same press
+  const full = u => u.own ? Math.max(u.h, Math.ceil(u.h / G - 0.05) * G) : u.h;
   const kidsOf = p => free.filter(o => parent.get(o) === p);
   // lay a set of units from `start`; returns the bottom
   function level(units0, start, keepFirst) {
@@ -2257,8 +2263,7 @@ function spacing(rects, W, H, toTop, ceil, opt) {
     // own: it moves with the object beside it whose top is nearest to its top. Its frame is often taller than the
     // drawing and overlaps the next one, so it joined the tables beside it into one row and their gaps stayed
     // unequal (Zaher 2026-12-23). It pushes the next row down only if it did not already reach it before.
-    const side = sideAnchors(units0), soft = new Set();
-    for (const [u, best] of side) if (units0.some(v => !v.pl && v !== best && v.y >= best.y + best.h - G && v.y < u.y + u.h - PT)) soft.add(u);
+    const side = sideAnchors(units0);
     const units = units0.filter(u => !side.has(u));
     const s = [...units].sort((a, b) => a.y - b.y);
     // two text boxes stacked on each other by mistake (the lower one starts under the upper one's top and runs past its
@@ -2283,10 +2288,12 @@ function spacing(rects, W, H, toTop, ceil, opt) {
     // old = their bottom before the press, so the room Math keeps («was») is measured from the same edge it is laid from
     const past = [], sidesOf = r => [...side].filter(([, a]) => r.items.includes(a)).map(([u]) => u);
     const cols = (a, b) => Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > PT;
-    const meets = (u, r) => r.items.some(t => cols(t, u)) || !u.qr && sidesOf(r).some(t => cols(t, u));
+    // it was clear of p before: a frame it already reached into does not push it (often taller than its drawing); under a
+    // QR there is always a row
+    const under = (p, t) => cols(p.u, t) && t.y >= (p.u.qr ? p.old - p.u.h / 2 : p.old - G);
     rows.forEach((r, k) => {
       let top;
-      const over = past.filter(p => !p.soft && meets(p.u, r));
+      const over = past.filter(p => r.items.some(t => under(p, t)));
       const bottom = Math.max(textEnd, ...over.map(p => p.now)), old = prev ? Math.max(prev.y1, ...over.map(p => p.old)) : 0;
       const own = prev && r.items.some(u => u.own) && prev.items.some(u => u.own);
       if (k === 0) top = keepFirst ? r.y0 : start;
@@ -2300,7 +2307,7 @@ function spacing(rects, W, H, toTop, ceil, opt) {
       // a figure beside this row stays clear of the figure above it in the same column when it was clear before
       if (k > 0) for (const u of sidesOf(r)) if (!u.qr) for (const p of past) {
         const gap = u.y - p.old;
-        if (p.u.qr || !cols(p.u, u) || gap < -PT) continue;
+        if (p.u.qr || !under(p, u)) continue;
         const need = p.now + Math.min(G, Math.max(0, gap)) - (u.y - r.y0);
         if (top < need - 0.5 * PT) top = Y0 + Math.ceil((need - Y0) / G - 0.05) * G;
       }
@@ -2308,7 +2315,7 @@ function spacing(rects, W, H, toTop, ceil, opt) {
       for (const u of r.items) {
         const ny = top + (u.y - r.y0);
         out[u.key] = Object.assign(out[u.key] || {}, { y: Math.round(ny) });
-        let ub = ny + u.h;
+        let ub = ny + full(u);
         if (boxes.includes(u)) {
           const ks = kidsOf(u);
           if (ks.length) {
@@ -2336,7 +2343,7 @@ function spacing(rects, W, H, toTop, ceil, opt) {
           out[u.key].y = Math.round(u.h <= 1.3 * ROW ? py + (pill.h - u.h) / 2 : py);
         }
       }
-      for (const u of r.items) rb = Math.max(rb, out[u.key].y + (out[u.key].h != null ? out[u.key].h : u.h));
+      for (const u of r.items) rb = Math.max(rb, out[u.key].y + (out[u.key].h != null ? out[u.key].h : full(u)));
       for (const [u, a] of side) if (r.items.includes(a)) {
         let ny = out[a.key].y + (u.y - a.y);
         if (!u.qr) {
@@ -2346,7 +2353,7 @@ function spacing(rects, W, H, toTop, ceil, opt) {
           for (const p of past) if (p.u.qr && cols(p.u, u) && u.y >= p.old - PT) ny = Math.max(ny, endRow(p.now) + G);
         }
         out[u.key] = Object.assign(out[u.key] || {}, { y: Math.round(ny) });
-        past.push({ u, soft: soft.has(u), now: ny + u.h, old: u.y + u.h });
+        past.push({ u, now: ny + u.h, old: u.y + u.h });
       }
       textEnd = Math.max(textEnd, rb); prev = r;
     });

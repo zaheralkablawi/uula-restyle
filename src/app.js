@@ -2523,7 +2523,7 @@ function objGaps(list, mv) {
   const cols = (a, b) => Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > PT;
   const figs = [...side].map(([u, a]) => ({ r: list.find(r => r.key === u.key), o: live.find(o => o.r.key === a.key) })).filter(f => f.r && f.o && !f.r.qr);
   const figY = f => at(f.r).y + f.o.y - at(f.o.r).y;
-  const clearOf = (b, above) => Math.max(-Infinity, ...figs.filter(f => b.items.includes(f.o)).flatMap(f => figs.filter(g => above.includes(g.o) && cols(f.r, g.r) && f.r.y >= g.r.y + g.r.h - PT)
+  const clearOf = (b, above) => Math.max(-Infinity, ...figs.filter(f => b.items.includes(f.o)).flatMap(f => figs.filter(g => above.includes(g.o) && cols(f.r, g.r) && f.r.y >= g.r.y + g.r.h - SG.spacing.row)
     .map(g => figY(g) + g.r.h + Math.min(SG.spacing.row, Math.max(0, f.r.y - g.r.y - g.r.h)) - figY(f))));
   let shift = 0;
   for (let k = 0; k < bands.length; k++) {
@@ -2666,7 +2666,7 @@ async function spaceSlide(id, only, boxIds) {
     sh.items.forEach((s, k) => { rects[k].pin = UR.gapPin(s.name); rects[k].pic = s.type === 'Image'; rects[k].pill = /Definition Pill/i.test(s.name || '');
       // picture-like (a picture or a grouped shape, Zaher's rule: a group = one picture), not an equation of Arabic
       // Math nor a group of the tool's own: beside a text or a table it moves with it (UR.spacing)
-      rects[k].qr = s.type === 'Image' && /QR/i.test(s.name || '');
+      rects[k].qr = s.type === 'Image' && (/QR/i.test(s.name || '') || Math.abs(s.width - 40.3) < 3 && Math.abs(s.height - 46.8) < 3);   // or an unnamed picture of the QR's size (1.42 × 1.65 cm)
       rects[k].pl = !rects[k].box && (s.type === 'Image' && !/^UULA Math/.test(s.name || '') || s.type === 'Group' && (!/^UULA/.test(s.name || '') || /^UULA (Geometry|Shapes|Figure|Graph)/.test(s.name || ''))); });
     // inside «ملاحظة مهمة», «نشاط» and «أسئلة من المريخ» the text is one row under the heading, even a question
     // (SG p.58–60): not «a new question» there (it took 3 rows under the heading of «أسئلة من المريخ»)
@@ -2676,12 +2676,21 @@ async function spaceSlide(id, only, boxIds) {
     // a picture beside it starts three rows under it instead (it becomes its own row, rowGap gives the 3 rows)
     const lessons = rects.filter(r => r.gapAfter === SG.spacing.afterLesson);
     if (subject !== 'arabic') for (const l of lessons) for (const r of mine) {
-      if (!r.pic || /QR/i.test(sh.items[r.key].name || '') || r.y >= l.y + l.h - PT || r.y + r.h <= l.y + PT) continue;
+      if (!r.pic || r.qr || r.y >= l.y + l.h - PT || r.y + r.h <= l.y + PT) continue;
       r.y = l.y + l.h + PT;
     }
     for (const b of rects) if (b.box) for (const r of rects) if (r !== b && !r.box && r.gapAfter === SG.spacing.aroundSubtitle && r.x + r.w / 2 >= b.x && r.x + r.w / 2 <= b.x + b.w && r.y + r.h / 2 >= b.y && r.y + r.h / 2 <= b.y + b.h) r.gapBefore = r.gapAfter = 0;
-    const mv = UR.spacing(mine, W * PT, H * PT, !only, ceil, { math: subject === 'math' });
-    objGaps(mine, mv);
+    const lay = list => { const m = UR.spacing(list, W * PT, H * PT, !only, ceil, { math: subject === 'math' }); objGaps(list, m); return m; };
+    const mv = lay(mine);
+    // laid out again from where it would land, so that a second ↕ finds nothing left to move (a figure the text was
+    // inside before may be clear of it now, and then it takes its row under it)
+    for (let k = 0; k < 2; k++) {
+      const m2 = lay(mine.map(r => Object.assign({}, r, mv[r.key] || {})));
+      let more = false;
+      for (const r of mine) { const a = mv[r.key] || {}, b = m2[r.key]; if (!b) continue;
+        for (const f of ['y', 'h']) if (b[f] != null && Math.abs(b[f] - (a[f] != null ? a[f] : r[f])) > 0.3 * PT) { more = true; mv[r.key] = Object.assign(mv[r.key] || {}, { [f]: b[f] }); } }
+      if (!more) break;
+    }
     // with a selection, the others stay where they are but still count: a selected object that would land on one of
     // them goes under it (one grid row lower, on the page grid), and the selected ones after it follow by as much
     if (only) {

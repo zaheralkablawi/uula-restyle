@@ -2786,7 +2786,7 @@ function spaceFlags(pkg) {
     // (p.40); «تحقق من فهمك» with a longer question took 3, or kept the Math room (2026-12-23)
     const head = !!q && ps.length === 1 && tx.trim().length <= 45 && (redHead || /^UULA:qhead/.test(name) || QHEAD.test(tx) || QHEAD_BLACK.test(tx));
     const ans = /^UULA:? ?answer/.test(name);
-    return { name, q: !!q && !ans, verse, head: head && !ans, own: ans || /^UULA:? ?problem/.test(name), ans };
+    return { name, q: !!q && !ans, verse, head: head && !ans, math: desc(c, 'm', 'oMath').length > 0, own: ans || /^UULA:? ?problem/.test(name), ans };
   });
 }
 
@@ -2885,11 +2885,21 @@ function spacing(rects, W, H, toTop, ceil, opt) {
       const within = r && u.y >= r.y0 - 0.5 * PT && u.y + u.h <= r.y1 + 0.5 * PT;
       if (r && !r.items.some(t => clash(t, u)) && (within || Math.min(r.y1, u.y + u.h) - Math.max(r.y0, u.y) > Math.min(u.h, r.y1 - r.y0) * 0.3)) { r.items.push(u); r.y1 = Math.max(r.y1, u.y + u.h); }
       else rows.push({ items: [u], y0: u.y, y1: u.y + u.h });
+      // set apart by a clash: what stands level with u (its letter ⓐ, the choices beside it) goes down with it. It had
+      // joined the row above because the text over it ran down into its height (Mac test, MA12S1, 2026-12-24)
+      const nr = rows[rows.length - 1];
+      if (r && nr !== r) {
+        const lev = r.items.filter(t => Math.abs(t.y - u.y) <= 0.5 * ROW && t.y - r.y0 > 0.5 * ROW && t.y + t.h - r.y0 > 0 && !clash(t, u));
+        if (lev.length && r.items.some(t => clash(t, u))) {
+          r.items = r.items.filter(t => !lev.includes(t)); nr.items.unshift(...lev);
+          nr.y0 = Math.min(...nr.items.map(t => t.y)); nr.y1 = Math.max(...nr.items.map(t => t.y + t.h)); r.y1 = Math.max(...r.items.map(t => t.y + t.h));
+        }
+      }
     }
     let textEnd = start, prev = null;
     // the objects beside a row (a figure, a QR) push the rows under them only where they share a column with them;
     // old = their bottom before the press, so the room Math keeps («was») is measured from the same edge it is laid from
-    const past = [], sidesOf = r => [...side].filter(([, a]) => r.items.includes(a)).map(([u]) => u);
+    const past = [], sidesOf = r => [...side].filter(([, a]) => r.items.includes(a)).map(([u]) => u).sort((a, b) => a.y - b.y);
     const cols = (a, b) => Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > PT;
     // it was clear of p before: a frame it already reached into does not push it (often taller than its drawing); under a
     // QR there is always a row
@@ -2947,16 +2957,19 @@ function spacing(rects, W, H, toTop, ceil, opt) {
         }
       }
       for (const u of r.items) rb = Math.max(rb, out[u.key].y + (out[u.key].h != null ? out[u.key].h : full(u)));
-      for (const [u, a] of side) if (r.items.includes(a)) {
+      for (const u of sidesOf(r)) {
+        const a = side.get(u);
         let ny = out[a.key].y + (u.y - a.y);
         if (!u.qr) {
           // never over the page's top, the row above in its own columns, nor a QR above it
           if (k === 0) ny = Math.max(ny, start);
           else if (prev.items.some(t => cols(t, u))) ny = Math.max(ny, endRow(textEnd) + G);
+          // two figures beside one text, one above the other: the lower one stays clear of the upper one
+          for (const p of past) if (!p.u.qr && under(p, u)) ny = Math.max(ny, p.now + Math.min(G, Math.max(0, u.y - p.old)));
           for (const p of past) if (p.u.qr && cols(p.u, u) && u.y >= p.old - PT) ny = Math.max(ny, endRow(p.now) + G);
         }
         out[u.key] = Object.assign(out[u.key] || {}, { y: Math.round(ny) });
-        past.push({ u, now: ny + u.h, old: u.y + u.h });
+        past.push({ u, now: ny + u.h, old: u.oldB != null ? u.oldB : u.y + u.h });   // oldB: its bottom before it was put under the lesson name
       }
       textEnd = Math.max(textEnd, rb); prev = r;
     });
@@ -7747,7 +7760,7 @@ if (typeof module !== 'undefined') module.exports = UW;
 <script>(() => {
 'use strict';
 const $ = id => document.getElementById(id);
-const VER = '2.0', BUILD = '2026-12-24 04:16';   // BUILD: filled by build.py (date and time of the build, Kuwait)
+const VER = '2.0', BUILD = '2026-12-24 04:36';   // BUILD: filled by build.py (date and time of the build, Kuwait)
 const PT = UR.PT;
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
 const load = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
@@ -10269,8 +10282,10 @@ function objGaps(list, mv) {
   const cols = (a, b) => Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > PT;
   const figs = [...side].map(([u, a]) => ({ r: list.find(r => r.key === u.key), o: live.find(o => o.r.key === a.key) })).filter(f => f.r && f.o && !f.r.qr);
   const figY = f => at(f.r).y + f.o.y - at(f.o.r).y;
-  const clearOf = (b, above) => Math.max(-Infinity, ...figs.filter(f => b.items.includes(f.o)).flatMap(f => figs.filter(g => above.includes(g.o) && cols(f.r, g.r) && f.r.y >= g.r.y + g.r.h - SG.spacing.row)
-    .map(g => figY(g) + g.r.h + Math.min(SG.spacing.row, Math.max(0, f.r.y - g.r.y - g.r.h)) - figY(f))));
+  // the least move down of a band that keeps its figures, and its tables and texts, clear of the figures above
+  const clearOf = (b, above) => { const row = SG.spacing.row, ups = figs.filter(g => above.includes(g.o));
+    const need = (r, now) => ups.filter(g => g.r !== r && cols(r, g.r) && r.y >= g.r.y + g.r.h - row).map(g => figY(g) + g.r.h + Math.min(row, Math.max(0, r.y - g.r.y - g.r.h)) - now);
+    return Math.max(-Infinity, ...figs.filter(f => b.items.includes(f.o)).flatMap(f => need(f.r, figY(f))), ...b.items.flatMap(o => need(o.r, o.y))); };
   let shift = 0;
   for (let k = 0; k < bands.length; k++) {
     const b = bands[k];
@@ -10370,7 +10385,10 @@ async function spaceSlide(id, only, boxIds) {
     // wrapped text, measured line by line, so the next object does not land on it (Zaher 2026-12-21)
     const fit = sh.items.map((s, k) => { if (s.type !== 'TextBox' || prac.has(k) || (only && !only.includes(s.id))) return null; try { const f = s.textFrame, r = f.textRange; f.load('leftMargin,rightMargin,topMargin,bottomMargin,wordWrap'); r.load('text,font/size,font/name,font/bold'); return { f, r }; } catch (e) { return null; } });
     await ctx.sync().catch(() => {});
-    fit.forEach((o, k) => { try { if (!o || o.f.wordWrap === false) return; const need = wrapHeight(o.r.text || '', o.r.font.size, o.r.font.name, o.r.font.bold, sh.items[k].width - (o.f.leftMargin || 0) - (o.f.rightMargin || 0));
+    // not a box with an equation: PowerPoint gives it as one long line of plain characters (a fraction or a root is wider
+    // that way), so a one-line question measured two lines and its choices were set apart (MA12S1, 2026-12-24)
+    const eq = k => !!(fl && fl.length === sh.items.length && fl[k] && fl[k].name === (sh.items[k].name || '') && fl[k].math);
+    fit.forEach((o, k) => { try { if (!o || o.f.wordWrap === false || eq(k)) return; const need = wrapHeight(o.r.text || '', o.r.font.size, o.r.font.name, o.r.font.bold, sh.items[k].width - (o.f.leftMargin || 0) - (o.f.rightMargin || 0));
       if (need && need + (o.f.topMargin || 0) + (o.f.bottomMargin || 0) > sh.items[k].height + 3) { const h = need + (o.f.topMargin || 0) + (o.f.bottomMargin || 0); rects[k].h = h * PT; rects[k].grow = h; } } catch (e) {} });
     // a text box ends on a grid line (Zaher 2026-12-24, option C): its bottom margin grows to the next line of the
     // guide, so the gap from its edge is the same whole number of rows for every question and its text stays on the
@@ -10423,7 +10441,9 @@ async function spaceSlide(id, only, boxIds) {
     const lessons = rects.filter(r => r.gapAfter === SG.spacing.afterLesson);
     if (subject !== 'arabic') for (const l of lessons) for (const r of mine) {
       if (!r.pic || r.qr || r.y >= l.y + l.h - PT || r.y + r.h <= l.y + PT) continue;
-      r.y = l.y + l.h + PT;
+      const was = r.y + r.h; r.oldB = was; r.y = l.y + l.h + PT;
+      // a picture under it in the same column stays under it
+      for (const o of rects.filter(o => o !== r && o.pl && !o.qr && o.y >= was - SG.spacing.row && o.y < r.y + r.h && Math.min(o.x + o.w, r.x + r.w) - Math.max(o.x, r.x) > PT)) { o.oldB = o.y + o.h; o.y = r.y + r.h + Math.min(SG.spacing.row, Math.max(0, o.y - was)); }
     }
     for (const b of rects) if (b.box) for (const r of rects) if (r !== b && !r.box && r.gapAfter === SG.spacing.aroundSubtitle && r.x + r.w / 2 >= b.x && r.x + r.w / 2 <= b.x + b.w && r.y + r.h / 2 >= b.y && r.y + r.h / 2 <= b.y + b.h) r.gapBefore = r.gapAfter = 0;
     const lay = list => { const m = UR.spacing(list, W * PT, H * PT, !only, ceil, { math: subject === 'math' }); objGaps(list, m); return m; };
@@ -10431,7 +10451,7 @@ async function spaceSlide(id, only, boxIds) {
     // laid out again from where it would land, so that a second ↕ finds nothing left to move (a figure the text was
     // inside before may be clear of it now, and then it takes its row under it)
     for (let k = 0; k < 2; k++) {
-      const m2 = lay(mine.map(r => Object.assign({}, r, mv[r.key] || {})));
+      const m2 = lay(mine.map(r => Object.assign({}, r, { oldB: null }, mv[r.key] || {})));
       let more = false;
       for (const r of mine) { const a = mv[r.key] || {}, b = m2[r.key]; if (!b) continue;
         for (const f of ['y', 'h']) if (b[f] != null && Math.abs(b[f] - (a[f] != null ? a[f] : r[f])) > 0.3 * PT) { more = true; mv[r.key] = Object.assign(mv[r.key] || {}, { [f]: b[f] }); } }

@@ -2183,7 +2183,7 @@ function spaceFlags(pkg) {
     // (p.40); «تحقق من فهمك» with a longer question took 3, or kept the Math room (2026-12-23)
     const head = !!q && ps.length === 1 && tx.trim().length <= 45 && (redHead || /^UULA:qhead/.test(name) || QHEAD.test(tx) || QHEAD_BLACK.test(tx));
     const ans = /^UULA:? ?answer/.test(name);
-    return { name, q: !!q && !ans, verse, head: head && !ans, own: ans || /^UULA:? ?problem/.test(name), ans };
+    return { name, q: !!q && !ans, verse, head: head && !ans, math: desc(c, 'm', 'oMath').length > 0, own: ans || /^UULA:? ?problem/.test(name), ans };
   });
 }
 
@@ -2282,11 +2282,21 @@ function spacing(rects, W, H, toTop, ceil, opt) {
       const within = r && u.y >= r.y0 - 0.5 * PT && u.y + u.h <= r.y1 + 0.5 * PT;
       if (r && !r.items.some(t => clash(t, u)) && (within || Math.min(r.y1, u.y + u.h) - Math.max(r.y0, u.y) > Math.min(u.h, r.y1 - r.y0) * 0.3)) { r.items.push(u); r.y1 = Math.max(r.y1, u.y + u.h); }
       else rows.push({ items: [u], y0: u.y, y1: u.y + u.h });
+      // set apart by a clash: what stands level with u (its letter ⓐ, the choices beside it) goes down with it. It had
+      // joined the row above because the text over it ran down into its height (Mac test, MA12S1, 2026-12-24)
+      const nr = rows[rows.length - 1];
+      if (r && nr !== r) {
+        const lev = r.items.filter(t => Math.abs(t.y - u.y) <= 0.5 * ROW && t.y - r.y0 > 0.5 * ROW && t.y + t.h - r.y0 > 0 && !clash(t, u));
+        if (lev.length && r.items.some(t => clash(t, u))) {
+          r.items = r.items.filter(t => !lev.includes(t)); nr.items.unshift(...lev);
+          nr.y0 = Math.min(...nr.items.map(t => t.y)); nr.y1 = Math.max(...nr.items.map(t => t.y + t.h)); r.y1 = Math.max(...r.items.map(t => t.y + t.h));
+        }
+      }
     }
     let textEnd = start, prev = null;
     // the objects beside a row (a figure, a QR) push the rows under them only where they share a column with them;
     // old = their bottom before the press, so the room Math keeps («was») is measured from the same edge it is laid from
-    const past = [], sidesOf = r => [...side].filter(([, a]) => r.items.includes(a)).map(([u]) => u);
+    const past = [], sidesOf = r => [...side].filter(([, a]) => r.items.includes(a)).map(([u]) => u).sort((a, b) => a.y - b.y);
     const cols = (a, b) => Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > PT;
     // it was clear of p before: a frame it already reached into does not push it (often taller than its drawing); under a
     // QR there is always a row
@@ -2344,16 +2354,19 @@ function spacing(rects, W, H, toTop, ceil, opt) {
         }
       }
       for (const u of r.items) rb = Math.max(rb, out[u.key].y + (out[u.key].h != null ? out[u.key].h : full(u)));
-      for (const [u, a] of side) if (r.items.includes(a)) {
+      for (const u of sidesOf(r)) {
+        const a = side.get(u);
         let ny = out[a.key].y + (u.y - a.y);
         if (!u.qr) {
           // never over the page's top, the row above in its own columns, nor a QR above it
           if (k === 0) ny = Math.max(ny, start);
           else if (prev.items.some(t => cols(t, u))) ny = Math.max(ny, endRow(textEnd) + G);
+          // two figures beside one text, one above the other: the lower one stays clear of the upper one
+          for (const p of past) if (!p.u.qr && under(p, u)) ny = Math.max(ny, p.now + Math.min(G, Math.max(0, u.y - p.old)));
           for (const p of past) if (p.u.qr && cols(p.u, u) && u.y >= p.old - PT) ny = Math.max(ny, endRow(p.now) + G);
         }
         out[u.key] = Object.assign(out[u.key] || {}, { y: Math.round(ny) });
-        past.push({ u, now: ny + u.h, old: u.y + u.h });
+        past.push({ u, now: ny + u.h, old: u.oldB != null ? u.oldB : u.y + u.h });   // oldB: its bottom before it was put under the lesson name
       }
       textEnd = Math.max(textEnd, rb); prev = r;
     });

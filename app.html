@@ -2808,16 +2808,20 @@ function questionFlags(pkg) {
 // is, in the order of the slide's shapes — { name, q: it starts a question (Q bullet, «UULA:question»/«UULA:qhead», a red
 // bold headline, question words ending in ? or :), verse: a line of poetry (two halves apart by tabs, p.103) }
 // the lines of a text as they are written, to measure how far they reach across their box (a one-line question in a box
-// as wide as the page does not reach the QR at its other end): { side: 'r' | 'l', lines: [{ mar, runs: [{ t, sz, b }] }] },
+// as wide as the page does not reach the QR at its other end): { side: 'r' | 'l' | 'c' (an equation in the middle of the box), lines: [{ mar, runs: [{ t, sz, b }] }] },
 // null when the side is not written in the slide itself; lines: null when a size is not
 function inkLines(c, ls) {
-  const lines = [], sides = new Set(); let known = true;
+  const lines = [], sides = new Set(); let known = true, eq = false;
   for (const p of desc(c, 'a', 'p')) {
     if (![...desc(p, 'a', 't'), ...desc(p, 'm', 't')].some(t => t.textContent.trim())) continue;
     const pPr = kid(p, 'pPr', 'a'), lp = ls && desc(ls, 'a', 'lvl' + ((+((pPr && pPr.getAttribute('lvl')) || 0)) + 1) + 'pPr')[0];
     const at = k => (pPr && pPr.getAttribute(k)) || (lp && lp.getAttribute(k)) || '';
     const algn = at('algn'), dr = lp && kid(lp, 'defRPr', 'a');
-    sides.add(algn === 'r' || (algn === 'just' && at('rtl') === '1') ? 'r' : (algn === 'l' && at('rtl') !== '1') ? 'l' : '');
+    // an equation on a line of its own stands where the equation says (m:jc), whatever the paragraph's side (unit 5 p.11)
+    // or in the middle when it does not say
+    const own = ![...p.childNodes].some(k => k.localName === 'r') && desc(p, 'm', 'oMathPara')[0], jc = own && desc(own, 'm', 'jc')[0];
+    if (own) { sides.add({ left: 'l', right: 'r' }[jc && jc.getAttribute('m:val')] || 'c'); eq = eq || algn === 'r'; }
+    else sides.add(algn === 'r' || (algn === 'just' && at('rtl') === '1') ? 'r' : (algn === 'l' && at('rtl') !== '1') ? 'l' : '');
     let line = { mar: Math.max(0, +at('marL') || 0, +at('marR') || 0), runs: [] };
     lines.push(line);
     for (const e of p.getElementsByTagName('*')) {
@@ -2829,7 +2833,7 @@ function inkLines(c, ls) {
     }
   }
   const side = [...sides][0];
-  return sides.size === 1 && side ? { side, lines: known ? lines : null } : null;
+  return sides.size === 1 && side ? { side, eq, lines: known ? lines : null } : null;
 }
 // the lines of a text, as PowerPoint draws them across, equations too: of a fraction only its wider half counts, of
 // a column of a matrix only its widest cell; the brackets an equation keeps outside its text are added, and what is
@@ -2981,12 +2985,15 @@ function rowGap(prev, r, opt, was) {
 function besideQr(q, t) {
   if (!t.tx || !t.side || t.box) return null;
   const left = q.x < 100 * PT, gap = 9.7 * PT;
-  if (t.side !== (left ? 'r' : 'l') || Math.min(q.x + q.w, t.x + t.w) - Math.max(q.x, t.x) <= PT) return null;
+  // an equation written from the QR's own side in a right-to-left paragraph (t.eq) goes beside it too, when it surely fits
+  if (t.side !== (left ? 'r' : 'l') && !t.eq || Math.min(q.x + q.w, t.x + t.w) - Math.max(q.x, t.x) <= PT) return null;
   let x = t.x, w;
   if (left) { x = q.x + q.w + gap; if (Math.abs(x - 85.98 * PT) < 4 * PT) x = 85.98 * PT; w = t.x + t.w - x; } else w = q.x - gap - t.x;
-  if (w < t.w * 0.5) return null;
-  const more = t.nl ? linesIn(t.nl, w * 0.97) - linesIn(t.nl, t.w) : 0;
-  return more > 0 && qrClear(q, t) ? null : { x, w, more: Math.max(0, more) };
+  if (w < t.w * 0.5 || t.side === 'c' && qrClear(q, t)) return null;
+  // a text clear of the QR is narrowed only when it surely fits: its measured width can be a tenth short (the fonts of
+  // the pane are not always those of the page), and a broken equation falls on what is under it (unit 5 p.7, 2026-12-25)
+  const more = k => t.nl ? linesIn(t.nl, w * k) - linesIn(t.nl, t.w) : 0;
+  return more(0.9) > 0 && (qrClear(q, t) || t.eq && t.side !== (left ? 'r' : 'l')) ? null : { x, w, more: Math.max(0, more(0.97)) };
 }
 // nl: how wide each written line of the text is (EMU). A line broken by a narrower box is not pushed down by
 // PowerPoint (it keeps the box's old height), and an equation is broken in its middle: such a text whose lines end before
@@ -2995,7 +3002,7 @@ function besideQr(q, t) {
 const linesIn = (nl, w) => nl.reduce((n, v) => n + Math.max(1, Math.ceil(v / w)), 0);
 function qrClear(q, t) {
   if (!t.nl || !t.side) return false;
-  const m = Math.max(...t.nl), l = t.side === 'r' ? t.x + t.w - m * 0.97 : t.x, r = t.side === 'r' ? t.x + t.w : t.x + m * 0.97;
+  const m = Math.max(...t.nl), n = m * 0.97, l = t.side === 'r' ? t.x + t.w - n : t.side === 'c' ? t.x + (t.w - n) / 2 : t.x, r = l + n;
   return m <= t.w * 1.03 && (l >= q.x + q.w || r <= q.x);
 }
 // an object drawn on a picture, a group or a figure of Arabic Math (the points and numbers on a grid, an angle's label):
@@ -3016,7 +3023,8 @@ function clearQrs(rects, was, W, H) {
   const out = {}, qrs = rects.filter(r => r.qr && !r.fixed).sort((a, b) => a.y - b.y), done = [];
   for (const q of qrs) {
     const side = r => Math.min(r.x + r.w, q.x + q.w) - Math.max(r.x, q.x) > PT;
-    const hard = rects.filter(r => !r.qr && !r.fixed && !r.box && !r.pill && side(r) && r.h > 3 * PT && r.w < 0.95 * W && (r.tx ? r.w < 0.45 * W : r.w > 20 * PT));
+    // (a text whose lines end before the QR is not on it: MA12S1 p.31, 2026-12-25)
+    const hard = rects.filter(r => !r.qr && !r.fixed && !r.box && !r.pill && side(r) && !(r.tx && qrClear(q, r)) && r.h > 3 * PT && r.w < 0.95 * W && (r.tx ? r.w < 0.45 * W : r.w > 20 * PT));
     const q0 = old.get(q.key), low = q.y + q.h > H - 53 * PT;
     if (!low && !hard.some(r => over(q, r) > PT && !(over(q0, old.get(r.key)) > PT && side(old.get(r.key))))) { done.push({ y: q.y, h: q.h }); continue; }
     const y = qrFreeY(q.y, q.h, [...hard, ...done], rects.filter(r => r.tx && !r.fixed && r.w >= 0.45 * W).map(r => r.y), H);
@@ -8035,7 +8043,7 @@ if (typeof module !== 'undefined') module.exports = UW;
 <script>(() => {
 'use strict';
 const $ = id => document.getElementById(id);
-const VER = '2.0', BUILD = '2026-12-25 06:43';   // BUILD: filled by build.py (date and time of the build, Kuwait)
+const VER = '2.0', BUILD = '2026-12-25 07:19';   // BUILD: filled by build.py (date and time of the build, Kuwait)
 const PT = UR.PT;
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
 const load = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
@@ -10617,15 +10625,22 @@ function inkBox(ink, left, width) {
     w = Math.max(w, n);
   }
   w += 8;
-  return w >= width ? null : { x: ink.side === 'r' ? left + width - w : left, w };
+  return w >= width ? null : { x: ink.side === 'r' ? left + width - w : ink.side === 'c' ? left + (width - w) / 2 : left, w };
 }
-// how wide (pt) each line of a text is written (UR.spaceFlags' wide); null = unknown
+// how wide (pt) each line of a text is written (UR.spaceFlags' wide); null = unknown. In an equation PowerPoint leaves
+// room on both sides of = ≠ < … (5/18 em) and of + − × ⋅ between two terms (4/18 em)
 function lineWidths(lines) {
   if (!lines || !lines.length) return null;
   wrapCv = wrapCv || document.createElement('canvas').getContext('2d');
-  return lines.map(l => l.runs.reduce((n, r) => {
-    wrapCv.font = (r.b ? 'bold ' : '') + r.sz + 'px ' + (r.m ? '"Cambria Math", "STIX Two Math", Cambria, "Times New Roman", serif' : '"UULA Sans", Arial, sans-serif');
-    return n + wrapCv.measureText(r.t).width; }, l.mar / PT));
+  return lines.map(l => { let before = '';
+    return l.runs.reduce((n, r) => {
+      wrapCv.font = (r.b ? 'bold ' : '') + r.sz + 'px ' + (r.m ? '"Cambria Math", "STIX Two Math", Cambria, "Times New Roman", serif' : '"UULA Sans", Arial, sans-serif');
+      if (!r.m) before = ''; else if (r.t === 'mm') before = ''; else for (const c of r.t) {
+        if (/[=≠<>≤≥≈≡⇒⇔→∈]/.test(c)) { n += r.sz * 10 / 18; before = ''; }
+        else if (/[+−×⋅÷±]/.test(c)) { if (before) n += r.sz * 8 / 18; before = ''; }
+        else if (c.trim()) before = c;
+      }
+      return n + wrapCv.measureText(r.t).width; }, l.mar / PT); });
 }
 let strictGaps = false;   // «إعادة ضبط المسافات» is running: no kept gap counts ('closed': rows left touching stay so)
 async function spaceSlide(id, only, boxIds) {
@@ -10737,7 +10752,7 @@ async function spaceSlide(id, only, boxIds) {
       const byOrder = fl.length === sh.items.length && fl.every((f, k) => f.name === (sh.items[k].name || ''));
       sh.items.forEach((s, k) => { const f = byOrder ? fl[k] : fl.filter(x => x.name === (s.name || '')).length === 1 ? fl.find(x => x.name === (s.name || '')) : null;
         if (f) { rects[k].q = f.q; rects[k].num = f.num; rects[k].verse = f.verse; rects[k].head = f.head; rects[k].begins = f.begins; rects[k].topic = f.topic; rects[k].own = f.own; rects[k].ans = f.ans;
-          rects[k].side = f.ink ? f.ink.side : ''; const ib = rects[k].tx ? inkBox(f.ink, s.left, s.width) : null; if (ib) { rects[k].ix = ib.x * PT; rects[k].iw = ib.w * PT; } const nl = rects[k].tx ? lineWidths(f.wide) : null; if (nl) { rects[k].nl = nl.map(v => v * PT); rects[k].lh = f.math && 1.2 * Math.max(...f.wide.flatMap(l => l.runs.map(r => r.sz)), 0); } } });
+          rects[k].side = f.ink ? f.ink.side : ''; rects[k].eq = !!f.ink && f.ink.eq; const ib = rects[k].tx ? inkBox(f.ink, s.left, s.width) : null; if (ib) { rects[k].ix = ib.x * PT; rects[k].iw = ib.w * PT; } const nl = rects[k].tx ? lineWidths(f.wide) : null; if (nl) { rects[k].nl = nl.map(v => v * PT); rects[k].lh = f.math && 1.2 * Math.max(...f.wide.flatMap(l => l.runs.map(r => r.sz)), 0); } } });
     }
     // ✨ the AI read the slide (aiSpace): what each object is (a new question, a heading, a part of the one above…)
     // replaces the guess from fonts and colours; the gaps themselves still come from the guide's rules (UR rowGap)
@@ -10834,7 +10849,9 @@ async function spaceSlide(id, only, boxIds) {
       const b = UR.besideQr(q, r); if (!b) continue;
       const s = sh.items[r.key]; s.left = b.x / PT; s.width = b.w / PT; r.x = b.x; r.w = b.w; narrow++;
       // a text with equations keeps its old height in PowerPoint when a line of it is broken: the lines it gains are added
-      if (b.more && r.lh) s.height = now(r, 'h') / PT + b.more * r.lh;
+      // and what stands under it goes down as much, so that the next pass does not take the two for one row
+      if (b.more && r.lh) { const end = now(r, 'y') + now(r, 'h') - 2 * PT, more = b.more * r.lh; s.height = now(r, 'h') / PT + more;
+        for (const o of mine) if (o !== r && !o.box && now(o, 'y') >= end) { sh.items[o.key].top = now(o, 'y') / PT + more; mv[o.key] = { ...mv[o.key], y: now(o, 'y') + more * PT }; } }
     }
     if (narrow) await ctx.sync();
     // SG p.31: a lesson does not start in the last 20–30% of a page, and a new unit starts on a page of its own —

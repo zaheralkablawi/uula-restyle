@@ -2583,15 +2583,22 @@ function inkBox(ink, left, width) {
     w = Math.max(w, n);
   }
   w += 8;
-  return w >= width ? null : { x: ink.side === 'r' ? left + width - w : left, w };
+  return w >= width ? null : { x: ink.side === 'r' ? left + width - w : ink.side === 'c' ? left + (width - w) / 2 : left, w };
 }
-// how wide (pt) each line of a text is written (UR.spaceFlags' wide); null = unknown
+// how wide (pt) each line of a text is written (UR.spaceFlags' wide); null = unknown. In an equation PowerPoint leaves
+// room on both sides of = ≠ < … (5/18 em) and of + − × ⋅ between two terms (4/18 em)
 function lineWidths(lines) {
   if (!lines || !lines.length) return null;
   wrapCv = wrapCv || document.createElement('canvas').getContext('2d');
-  return lines.map(l => l.runs.reduce((n, r) => {
-    wrapCv.font = (r.b ? 'bold ' : '') + r.sz + 'px ' + (r.m ? '"Cambria Math", "STIX Two Math", Cambria, "Times New Roman", serif' : '"UULA Sans", Arial, sans-serif');
-    return n + wrapCv.measureText(r.t).width; }, l.mar / PT));
+  return lines.map(l => { let before = '';
+    return l.runs.reduce((n, r) => {
+      wrapCv.font = (r.b ? 'bold ' : '') + r.sz + 'px ' + (r.m ? '"Cambria Math", "STIX Two Math", Cambria, "Times New Roman", serif' : '"UULA Sans", Arial, sans-serif');
+      if (!r.m) before = ''; else if (r.t === 'mm') before = ''; else for (const c of r.t) {
+        if (/[=≠<>≤≥≈≡⇒⇔→∈]/.test(c)) { n += r.sz * 10 / 18; before = ''; }
+        else if (/[+−×⋅÷±]/.test(c)) { if (before) n += r.sz * 8 / 18; before = ''; }
+        else if (c.trim()) before = c;
+      }
+      return n + wrapCv.measureText(r.t).width; }, l.mar / PT); });
 }
 let strictGaps = false;   // «إعادة ضبط المسافات» is running: no kept gap counts ('closed': rows left touching stay so)
 async function spaceSlide(id, only, boxIds) {
@@ -2703,7 +2710,7 @@ async function spaceSlide(id, only, boxIds) {
       const byOrder = fl.length === sh.items.length && fl.every((f, k) => f.name === (sh.items[k].name || ''));
       sh.items.forEach((s, k) => { const f = byOrder ? fl[k] : fl.filter(x => x.name === (s.name || '')).length === 1 ? fl.find(x => x.name === (s.name || '')) : null;
         if (f) { rects[k].q = f.q; rects[k].num = f.num; rects[k].verse = f.verse; rects[k].head = f.head; rects[k].begins = f.begins; rects[k].topic = f.topic; rects[k].own = f.own; rects[k].ans = f.ans;
-          rects[k].side = f.ink ? f.ink.side : ''; const ib = rects[k].tx ? inkBox(f.ink, s.left, s.width) : null; if (ib) { rects[k].ix = ib.x * PT; rects[k].iw = ib.w * PT; } const nl = rects[k].tx ? lineWidths(f.wide) : null; if (nl) { rects[k].nl = nl.map(v => v * PT); rects[k].lh = f.math && 1.2 * Math.max(...f.wide.flatMap(l => l.runs.map(r => r.sz)), 0); } } });
+          rects[k].side = f.ink ? f.ink.side : ''; rects[k].eq = !!f.ink && f.ink.eq; const ib = rects[k].tx ? inkBox(f.ink, s.left, s.width) : null; if (ib) { rects[k].ix = ib.x * PT; rects[k].iw = ib.w * PT; } const nl = rects[k].tx ? lineWidths(f.wide) : null; if (nl) { rects[k].nl = nl.map(v => v * PT); rects[k].lh = f.math && 1.2 * Math.max(...f.wide.flatMap(l => l.runs.map(r => r.sz)), 0); } } });
     }
     // ✨ the AI read the slide (aiSpace): what each object is (a new question, a heading, a part of the one above…)
     // replaces the guess from fonts and colours; the gaps themselves still come from the guide's rules (UR rowGap)
@@ -2800,7 +2807,9 @@ async function spaceSlide(id, only, boxIds) {
       const b = UR.besideQr(q, r); if (!b) continue;
       const s = sh.items[r.key]; s.left = b.x / PT; s.width = b.w / PT; r.x = b.x; r.w = b.w; narrow++;
       // a text with equations keeps its old height in PowerPoint when a line of it is broken: the lines it gains are added
-      if (b.more && r.lh) s.height = now(r, 'h') / PT + b.more * r.lh;
+      // and what stands under it goes down as much, so that the next pass does not take the two for one row
+      if (b.more && r.lh) { const end = now(r, 'y') + now(r, 'h') - 2 * PT, more = b.more * r.lh; s.height = now(r, 'h') / PT + more;
+        for (const o of mine) if (o !== r && !o.box && now(o, 'y') >= end) { sh.items[o.key].top = now(o, 'y') / PT + more; mv[o.key] = { ...mv[o.key], y: now(o, 'y') + more * PT }; } }
     }
     if (narrow) await ctx.sync();
     // SG p.31: a lesson does not start in the last 20–30% of a page, and a new unit starts on a page of its own —

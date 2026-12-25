@@ -1608,7 +1608,8 @@ function tableFit(pkg, o) {
   const doc = parseXml(pkg.files.slide), W = pkg.slideW;
   const items = topItems(doc).map(el => { const c = core(el), n = cnvOf(c); return { el, c, n, name: n ? n.getAttribute('name') || '' : '', g: geomOf(el, pkg), tbl: desc(el, 'a', 'tbl')[0] || null }; }).filter(t => t.n && t.g);
   // the footer: by name or by its place BEFORE anything moves (a table pushed down near the bottom is not a footer)
-  const fixed0 = new Map(items.map(t => [t, /^UULA (Footer|Watermark)|^CustomPageNumber_/.test(t.name) || t.g.y >= pkg.slideH - SG.grid.footer]));
+  // what is parked off the page is not beside anything: a figure left of the page made the table run over the margin (unit 6 p.38, 2026-12-25)
+  const fixed0 = new Map(items.map(t => [t, /^UULA (Footer|Watermark)|^CustomPageNumber_/.test(t.name) || t.g.y >= pkg.slideH - SG.grid.footer || !t.tbl && (t.g.x + t.g.w <= 0 || t.g.x >= W)]));
   const fixed = t => fixed0.get(t);
   const sel = items.filter(t => / #ursel$/.test(t.name));
   const idOf = t => t.n.getAttribute('id');
@@ -1634,17 +1635,37 @@ function tableFit(pkg, o) {
   const isPic = x => picLike(x.el, x.c);
   const isQR = x => isPic(x) && (/QR/i.test(x.name) || (x.g.w < 2 * CM && Math.abs(x.g.w / x.g.h - 0.86) < 0.2));
   let count = 0, rowsN = 0, changed = 0, grownN = 0;
+  const besideOf = t => items.filter(x => x !== t && !fixed(x) && x.g.w > 0 && x.g.h > 0 && x.c.localName !== 'cxnSp'
+    && Math.min(x.g.y + x.g.h, t.g.y + t.g.h) - Math.max(x.g.y, t.g.y) > Math.min(x.g.h, t.g.h) * 0.3
+    && (x.g.x + x.g.w <= t.g.x + 2 * PT || x.g.x >= t.g.x + t.g.w - 2 * PT));
+  // ↔: tables with the same edges, each beside a figure of its own (the choice questions of one page), keep one width: the room
+  // of the widest figure. Each had gone up to its own figure, and their edges came out uneven (unit 6 p.18, 31, 38, 2026-12-25)
+  const common = new Map(), prac = new Set();
+  if (o.besidePics) {
+    // «تدرب وتفوق» never moves by ↔ (Zaher 2026-12-13): a table that got taller above it pushed it down (unit 6 p.31, 2026-12-25)
+    const within = (b, p) => { const cx = b.g.x + b.g.w / 2, cy = b.g.y + b.g.h / 2; return cx >= p.g.x && cx <= p.g.x + p.g.w && cy >= p.g.y && cy <= p.g.y + p.g.h; };
+    for (const p of items) {
+      if (p.tbl || p.g.w < 0.85 * W || p.g.h >= 160 * PT) continue;
+      const on = items.filter(b => b !== p && within(b, p));
+      if (/Practice/i.test(p.name) || on.some(b => /تـ*د+ـ*ر+ـ*ب/.test(textOf(b.c)))) { prac.add(p); on.forEach(b => prac.add(b)); }
+    }
+    // (the tool's own question tables only: the sign tables of a function study have arrows drawn over their cells)
+    const rooms = tbls.filter(t => /^UULA (Choice|True)/i.test(t.name)).map(t => { const b = besideOf(t); return b.length && b.every(isPic) && !b.every(isQR) ? { t, r: besideRoom(t.g, b, W) } : null; }).filter(q => q && q.r);
+    for (const q of rooms) {
+      const same = rooms.filter(z => Math.abs(z.t.g.x - q.t.g.x) <= 2 * PT && Math.abs(z.t.g.x + z.t.g.w - q.t.g.x - q.t.g.w) <= 2 * PT);
+      const x = Math.max(...same.map(z => z.r.x)), w = Math.min(...same.map(z => z.r.x + z.r.w)) - x;
+      if (same.length > 1 && w > 0.4 * W) common.set(q.t, { x, w });
+    }
+  }
   for (const t of tbls.sort((a, b) => a.g.y - b.g.y)) {
-    const beside = items.filter(x => x !== t && !fixed(x) && x.g.w > 0 && x.g.h > 0 && x.c.localName !== 'cxnSp'
-      && Math.min(x.g.y + x.g.h, t.g.y + t.g.h) - Math.max(x.g.y, t.g.y) > Math.min(x.g.h, t.g.h) * 0.3
-      && (x.g.x + x.g.w <= t.g.x + 2 * PT || x.g.x >= t.g.x + t.g.w - 2 * PT));
+    const beside = besideOf(t);
     let x = t.g.x, w = t.g.w;
     const qrs = beside.filter(isQR), pics = beside.filter(b => isPic(b) && !isQR(b));
     const besideQR = () => { const qL = qrs.length ? qrs.every(q => q.g.x + q.g.w / 2 < W / 2) : !o.ltr; w = SG.table.widthBesideQR; x = qL ? W - M - w : M; };
     if (o.width === 'auto') {
       if (!beside.length) { x = M; w = W - 2 * M; }
       else if (beside.every(isQR)) besideQR();
-      else if (beside.every(isPic)) { const r = besideRoom(t.g, beside, W); if (r) { x = r.x; w = r.w; } }
+      else if (beside.every(isPic)) { const r = common.get(t) || besideRoom(t.g, beside, W); if (r) { x = r.x; w = r.w; } }
     } else if (o.width === 'full') { x = M; w = W - 2 * M; }
     else if (o.width === 'qr') besideQR();
     else if (o.width === 'pic') {
@@ -1737,7 +1758,7 @@ function tableFit(pkg, o) {
         if (which.has(k)) for (const tc of kids(tr, 'tc', 'a')) { let pr = kid(tc, 'tcPr', 'a'); if (!pr) { pr = mk(doc, 'a', 'tcPr'); tc.appendChild(pr); } pr.setAttribute('marT', '0'); pr.setAttribute('marB', '0'); } });
     }
     if (d) for (const b of items) {
-      if (b === t || b.moved || fixed(b) || b.g.y < bottom0 - 2 * PT) continue;
+      if (b === t || b.moved || fixed(b) || prac.has(b) || b.g.y < bottom0 - 2 * PT) continue;
       const offs = offsOf(b); if (offs.length) { b.g.y += d; offs.forEach(off => off.setAttribute('y', String(Math.round(b.g.y)))); }
     }
     t.g = Object.assign({}, t.g, { x, w, h: H }); count++; grownN += grown;
@@ -3074,7 +3095,10 @@ function spacing(rects, W, H, toTop, ceil, opt) {
     // beside a QR a text box is made narrower and stands beside it (besideQr, Zaher 2026-12-24: «تصغير مربع النص من جهة
     // اليسار»), so the QR does not push it down. Any other text counts as wide as its lines are written (ix, iw)
     const inkOf = t => t.iw ? { x: t.ix, w: t.iw } : t;
-    const under = (p, t) => !(p.u.qr && besideQr(p.u, t)) && cols(p.u, p.u.qr ? inkOf(t) : t) && t.y >= (p.u.qr ? p.old - p.u.h / 2 : p.old - G);
+    // a lesson name or a subtitle opens a new part of the page: it clears every figure above it, not only one in its own columns
+    // (its box was narrow, and it stood level with the foot of the figure above, unit 6 p.33, 2026-12-25)
+    const part = t => t.tx && !t.box && (t.gapBefore || t.gapAfter);
+    const under = (p, t) => !(p.u.qr && besideQr(p.u, t)) && (cols(p.u, p.u.qr ? inkOf(t) : t) || !p.u.qr && part(t)) && t.y >= (p.u.qr ? p.old - p.u.h / 2 : p.old - G);
     const endOf = r => r.items.some(t => t.h0) ? Math.max(...r.items.map(t => t.y + (t.h0 || t.h))) : r.y1;
     rows.forEach((r, k) => {
       let top;
@@ -3099,8 +3123,10 @@ function spacing(rects, W, H, toTop, ceil, opt) {
       // a figure beside this row stays clear of the figure above it in the same column when it was clear before
       if (k > 0) for (const u of sidesOf(r)) if (!u.qr) for (const p of past) {
         const gap = u.y - p.old;
-        if (p.u.qr || !under(p, u)) continue;
-        const need = p.now + Math.min(G, Math.max(0, gap)) - (u.y - r.y0);
+        // a table and the figure level with it stay level: a QR above the figure pushes both (unit 6 p.31, 2026-12-25)
+        const tq = p.u.qr && r.items.some(t => t.okind === 'tbl' && side.get(u) === t && Math.abs(t.y - u.y) <= G) && cols(p.u, u) && u.y >= p.old - PT;
+        if (p.u.qr ? !tq : !under(p, u)) continue;
+        const need = tq ? endRow(p.now) + G - (u.y - r.y0) : p.now + Math.min(G, Math.max(0, gap)) - (u.y - r.y0);
         if (top < need - 0.5 * PT) top = Y0 + Math.ceil((need - Y0) / G - 0.05) * G;
       }
       let rb = top;
@@ -3144,8 +3170,12 @@ function spacing(rects, W, H, toTop, ceil, opt) {
         let ny = out[a.key].y + (u.y - a.y);
         // a QR starts with the text beside it (SG p.147: its top on the top of its text): it had kept its old place, up to
         // half a row off it (MA9S2, 2026-12-24). One further than three rows away stands beside a part of a long text
+        // (in a small container, not onto a figure under it that it was put higher to clear: unit 6 p.33, 2026-12-25)
+        const on = (y, f) => Math.min(y + u.h, f.y + f.h) - Math.max(y, f.y);
+        const lift = Math.round((u.y - a.y) / G) * G, box = parent.get(u);
+        const crowd = u.qr && u.y < a.y && box && box.h < 200 * PT && out[a.key].y + lift >= Y0 - PT && units0.some(f => f.pl && !f.qr && cols(f, u) && on(a.y, f) > PT && on(a.y, f) > on(u.y, f) + 2 * PT);
         if (u.qr && Math.abs(u.y - a.y) <= 3.2 * G) {
-          ny = out[a.key].y;
+          ny = out[a.key].y + (crowd ? lift : 0);
           for (const p of past) if (cols(p.u, u) && u.y >= p.old - PT) ny = Math.max(ny, endRow(p.now) + G);
         } else if (!u.qr) {
           // never over the page's top, the row above in its own columns, nor a QR above it
@@ -7955,7 +7985,7 @@ if (typeof module !== 'undefined') module.exports = UW;
 <script>(() => {
 'use strict';
 const $ = id => document.getElementById(id);
-const VER = '2.0', BUILD = '2026-12-24 17:19';   // BUILD: filled by build.py (date and time of the build, Kuwait)
+const VER = '2.0', BUILD = '2026-12-25 04:52';   // BUILD: filled by build.py (date and time of the build, Kuwait)
 const PT = UR.PT;
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
 const load = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };

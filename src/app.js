@@ -2585,6 +2585,14 @@ function inkBox(ink, left, width) {
   w += 8;
   return w >= width ? null : { x: ink.side === 'r' ? left + width - w : left, w };
 }
+// how wide (pt) each line of a text is written (UR.spaceFlags' wide); null = unknown
+function lineWidths(lines) {
+  if (!lines || !lines.length) return null;
+  wrapCv = wrapCv || document.createElement('canvas').getContext('2d');
+  return lines.map(l => l.runs.reduce((n, r) => {
+    wrapCv.font = (r.b ? 'bold ' : '') + r.sz + 'px ' + (r.m ? '"Cambria Math", "STIX Two Math", Cambria, "Times New Roman", serif' : '"UULA Sans", Arial, sans-serif');
+    return n + wrapCv.measureText(r.t).width; }, l.mar / PT));
+}
 let strictGaps = false;   // «إعادة ضبط المسافات» is running: no kept gap counts ('closed': rows left touching stay so)
 async function spaceSlide(id, only, boxIds) {
   const { W, H } = await getSize();
@@ -2644,7 +2652,7 @@ async function spaceSlide(id, only, boxIds) {
       r.okind = s.type === 'Table' ? 'tbl' : (/^UULA Objective Instruction/.test(s.name || '') || /^\s*ظلل/.test(t)) ? 'ins' : '';
       // SG 4.4 p.22: three rows after the lesson name (22pt) and around a subtitle (16.5pt), compulsory
       const nm = s.name || '', one = t.trim() && !/[\r\n\v]/.test(t.trim());
-      if (/UULA:lesson|^UULA header/.test(nm) || (one && Math.abs(sz - SG.font.lesson / 100) < 0.6)) r.gapAfter = SG.spacing.afterLesson;
+      if (/UULA:lesson|^UULA header/.test(nm) || (one && Math.abs(sz - SG.font.lesson / 100) < 0.6)) { r.gapAfter = SG.spacing.afterLesson; r.lesson = true; }
       else if (/UULA:topic|^UULA topic/.test(nm) || (one && Math.abs(sz - SG.font.topic / 100) < 0.3)) r.gapBefore = r.gapAfter = SG.spacing.aroundSubtitle;
       // p.86: the main question of an exam («السؤال الأول» on its own line): three rows after it
       else if (/UULA:examq/.test(nm) || (one && new RegExp(SG.exam.questionRe).test(t) && t.trim().length < 60)) r.gapBefore = r.gapAfter = SG.spacing.afterExamQuestion; });
@@ -2695,7 +2703,7 @@ async function spaceSlide(id, only, boxIds) {
       const byOrder = fl.length === sh.items.length && fl.every((f, k) => f.name === (sh.items[k].name || ''));
       sh.items.forEach((s, k) => { const f = byOrder ? fl[k] : fl.filter(x => x.name === (s.name || '')).length === 1 ? fl.find(x => x.name === (s.name || '')) : null;
         if (f) { rects[k].q = f.q; rects[k].num = f.num; rects[k].verse = f.verse; rects[k].head = f.head; rects[k].begins = f.begins; rects[k].topic = f.topic; rects[k].own = f.own; rects[k].ans = f.ans;
-          rects[k].side = f.ink ? f.ink.side : ''; const ib = rects[k].tx ? inkBox(f.ink, s.left, s.width) : null; if (ib) { rects[k].ix = ib.x * PT; rects[k].iw = ib.w * PT; } } });
+          rects[k].side = f.ink ? f.ink.side : ''; const ib = rects[k].tx ? inkBox(f.ink, s.left, s.width) : null; if (ib) { rects[k].ix = ib.x * PT; rects[k].iw = ib.w * PT; } const nl = rects[k].tx ? lineWidths(f.wide) : null; if (nl) { rects[k].nl = nl.map(v => v * PT); rects[k].lh = f.math && 1.2 * Math.max(...f.wide.flatMap(l => l.runs.map(r => r.sz)), 0); } } });
     }
     // ✨ the AI read the slide (aiSpace): what each object is (a new question, a heading, a part of the one above…)
     // replaces the guess from fonts and colours; the gaps themselves still come from the guide's rules (UR rowGap)
@@ -2791,13 +2799,15 @@ async function spaceSlide(id, only, boxIds) {
       if (now(r, 'y') >= now(q, 'y') + q.h + SG.spacing.row - PT || now(r, 'y') + now(r, 'h') <= now(q, 'y') + PT) continue;
       const b = UR.besideQr(q, r); if (!b) continue;
       const s = sh.items[r.key]; s.left = b.x / PT; s.width = b.w / PT; r.x = b.x; r.w = b.w; narrow++;
+      // a text with equations keeps its old height in PowerPoint when a line of it is broken: the lines it gains are added
+      if (b.more && r.lh) s.height = now(r, 'h') / PT + b.more * r.lh;
     }
     if (narrow) await ctx.sync();
     // SG p.31: a lesson does not start in the last 20–30% of a page, and a new unit starts on a page of its own —
     // the tool adds no slides (Zaher's rule), so it only says so
     const warn = [];
     const yOf = r => mv[r.key] && mv[r.key].y != null ? mv[r.key].y : r.y;
-    if (!only && lessons.some(l => yOf(l) > (H - 54) * PT * SG.lesson.lowStart)) warn.push('lessonLow');
+    if (!only && lessons.some(l => l.lesson && yOf(l) > (H - 54) * PT * SG.lesson.lowStart)) warn.push('lessonLow');
     const units = rects.filter(r => /UULA:chapter|^UULA chapter|^UULA unit/i.test(sh.items[r.key].name || ''));
     if (!only && units.some(u => rects.some(r => r !== u && !r.fixed && yOf(r) + r.h <= yOf(u) + PT && !units.includes(r) && r.y < (H - 54) * PT))) warn.push('unitMid');
     return { status: 'ok', moved, far, frames, narrow, warn };

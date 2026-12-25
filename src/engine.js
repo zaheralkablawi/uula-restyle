@@ -2226,6 +2226,44 @@ function inkLines(c, ls) {
   const side = [...sides][0];
   return sides.size === 1 && side ? { side, lines: known ? lines : null } : null;
 }
+// the lines of a text, as PowerPoint draws them across, equations too: of a fraction only its wider half counts, of
+// a column of a matrix only its widest cell; the brackets an equation keeps outside its text are added, and what is
+// written small above or below counts small. → [{ mar, runs: [{ t, sz, b, m }] }], null when a size is not written
+function wideLines(c, ls) {
+  const lines = [], len = e => [...desc(e, 'm', 't')].reduce((n, t) => n + [...t.textContent].length, 0);
+  const widest = l => l.reduce((a, b) => len(b) > len(a) ? b : a, l[0]);
+  const kidsM = (e, n) => [...e.childNodes].filter(k => k.nodeType === 1 && k.localName === n);
+  for (const p of desc(c, 'a', 'p')) {
+    const pPr = kid(p, 'pPr', 'a'), lp = ls && desc(ls, 'a', 'lvl' + ((+((pPr && pPr.getAttribute('lvl')) || 0)) + 1) + 'pPr')[0], dr = lp && kid(lp, 'defRPr', 'a');
+    const at = k => (pPr && pPr.getAttribute(k)) || (lp && lp.getAttribute(k)) || '';
+    const mar = Math.max(0, +at('marL') || 0, +at('marR') || 0);
+    let line = { mar, runs: [] }, known = true; lines.push(line);
+    const walk = (e, k) => {
+      const n = e.localName, math = /math$/.test(e.namespaceURI || '');
+      if (n === 'pPr' || n === 'endParaRPr') return;
+      if (n === 'br') { line = { mar, runs: [] }; lines.push(line); return; }
+      if (n === 't') {
+        const rp = kid(e.parentNode, 'rPr', 'a'), sz = +((rp && rp.getAttribute('sz')) || (dr && dr.getAttribute('sz')) || 0);
+        if (!sz) known = false;
+        if (e.textContent) line.runs.push({ t: math ? e.textContent.normalize('NFKD') : e.textContent, sz: sz / 100 * k, b: !!rp && rp.getAttribute('b') === '1', m: math });
+        return;
+      }
+      const last = () => (line.runs[line.runs.length - 1] || {}).sz || 11;
+      if (math && n === 'f') { const h = [...kidsM(e, 'num'), ...kidsM(e, 'den')]; if (h.length) walk(widest(h), k); return; }
+      if (math && n === 'm') {
+        const rows = kidsM(e, 'mr').map(r => kidsM(r, 'e'));
+        for (let i = 0; i < Math.max(0, ...rows.map(r => r.length)); i++) { if (i) line.runs.push({ t: 'mm', sz: last(), m: true }); walk(widest(rows.map(r => r[i]).filter(Boolean)), k); }
+        return;
+      }
+      if (math && n === 'eqArr') { const es = kidsM(e, 'e'); if (es.length) walk(widest(es), k); return; }
+      if (math && n === 'd') line.runs.push({ t: '()', sz: last(), m: true });
+      for (const q of e.childNodes) if (q.nodeType === 1) walk(q, math && /^(sub|sup|deg|lim)$/.test(n) ? k * 0.7 : k);
+    };
+    for (const q of p.childNodes) if (q.nodeType === 1) walk(q, 1);
+    if (!known) return null;
+  }
+  return lines;
+}
 // what is written in the equations of Arabic Math: they are pictures, but each keeps its source in a tag of its own
 // (UULA_AEQ, cut into UULA_AEQ_2, _3… when long: JSON, percent-encoded, `c` = the text). → { relationship id: text }
 async function mathSources(pkg) {
@@ -2281,7 +2319,7 @@ function spaceFlags(pkg, src) {
     // a numbered exercise («9.» in red, an auto-number): only its solution room above is protected (rowGap)
     const au = pPr && desc(pPr, 'a', 'buAutoNum')[0], bw = au && kid(pPr, 'buClr', 'a'), bc = bw && kid(bw, 'srgbClr', 'a');
     const num = !!(bc && /^(FF0000|C00000)$/i.test(bc.getAttribute('val'))) && !ans;
-    return { name, num, blank: aeq != null && !aeq.trim(), ink: inkLines(c, ls), q: !!q && !ans, verse, head: head && !ans && (QHEAD_BLACK.test(tx) || QHEAD_FAR.test(tx) ? 'far' : true), math: desc(c, 'm', 'oMath').length > 0, own: ans || /^UULA:? ?problem/.test(name), ans, begins: !!q && !ans && (redHead ? /[:：]\s*$/.test(tx) ? 'head' : 'red' : Q_OWN.test(tx)),
+    return { name, num, blank: aeq != null && !aeq.trim(), ink: inkLines(c, ls), wide: wideLines(c, ls), q: !!q && !ans, verse, head: head && !ans && (QHEAD_BLACK.test(tx) || QHEAD_FAR.test(tx) ? 'far' : true), math: desc(c, 'm', 'oMath').length > 0, own: ans || /^UULA:? ?problem/.test(name), ans, begins: !!q && !ans && (redHead ? /[:：]\s*$/.test(tx) ? 'head' : 'red' : Q_OWN.test(tx)),
       topic: !q && !ans && !!bold && ps.length === 1 && tx.trim().length <= 60 && !(clr && !/^(000000|0D0D0D|262626)$/i.test(clr.getAttribute('val'))) && !(bq && bq.getAttribute('char') !== ' ') };
   });
 }
@@ -2341,7 +2379,19 @@ function besideQr(q, t) {
   if (t.side !== (left ? 'r' : 'l') || Math.min(q.x + q.w, t.x + t.w) - Math.max(q.x, t.x) <= PT) return null;
   let x = t.x, w;
   if (left) { x = q.x + q.w + gap; if (Math.abs(x - 85.98 * PT) < 4 * PT) x = 85.98 * PT; w = t.x + t.w - x; } else w = q.x - gap - t.x;
-  return w >= t.w * 0.5 ? { x, w } : null;
+  if (w < t.w * 0.5) return null;
+  const more = t.nl ? linesIn(t.nl, w * 0.97) - linesIn(t.nl, t.w) : 0;
+  return more > 0 && qrClear(q, t) ? null : { x, w, more: Math.max(0, more) };
+}
+// nl: how wide each written line of the text is (EMU). A line broken by a narrower box is not pushed down by
+// PowerPoint (it keeps the box's old height), and an equation is broken in its middle: such a text whose lines end before
+// the QR stays as it is («B = […]» fell on the parts under it, unit 5 p.7 and p.11; a lesson name went onto a second line,
+// p.21, 2026-12-25)
+const linesIn = (nl, w) => nl.reduce((n, v) => n + Math.max(1, Math.ceil(v / w)), 0);
+function qrClear(q, t) {
+  if (!t.nl || !t.side) return false;
+  const m = Math.max(...t.nl), l = t.side === 'r' ? t.x + t.w - m * 0.97 : t.x, r = t.side === 'r' ? t.x + t.w : t.x + m * 0.97;
+  return m <= t.w * 1.03 && (l >= q.x + q.w || r <= q.x);
 }
 // an object drawn on a picture, a group or a figure of Arabic Math (the points and numbers on a grid, an angle's label):
 // at least 80% of it inside the figure's frame, and much smaller. It is part of the figure and moves with it (MA9S2
@@ -2493,7 +2543,7 @@ function spacing(rects, W, H, toTop, ceil, opt) {
     // a lesson name or a subtitle opens a new part of the page: it clears every figure above it, not only one in its own columns
     // (its box was narrow, and it stood level with the foot of the figure above, unit 6 p.33, 2026-12-25)
     const part = t => t.tx && !t.box && (t.gapBefore || t.gapAfter);
-    const under = (p, t) => !(p.u.qr && besideQr(p.u, t)) && (cols(p.u, p.u.qr ? inkOf(t) : t) || !p.u.qr && part(t)) && t.y >= (p.u.qr ? p.old - p.u.h / 2 : p.old - G);
+    const under = (p, t) => !(p.u.qr && (besideQr(p.u, t) || qrClear(p.u, t))) && (cols(p.u, p.u.qr ? inkOf(t) : t) || !p.u.qr && part(t)) && t.y >= (p.u.qr ? p.old - p.u.h / 2 : p.old - G);
     const endOf = r => r.items.some(t => t.h0) ? Math.max(...r.items.map(t => t.y + (t.h0 || t.h))) : r.y1;
     rows.forEach((r, k) => {
       let top;

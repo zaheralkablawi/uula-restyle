@@ -7985,7 +7985,7 @@ if (typeof module !== 'undefined') module.exports = UW;
 <script>(() => {
 'use strict';
 const $ = id => document.getElementById(id);
-const VER = '2.0', BUILD = '2026-12-25 04:52';   // BUILD: filled by build.py (date and time of the build, Kuwait)
+const VER = '2.0', BUILD = '2026-12-25 05:08';   // BUILD: filled by build.py (date and time of the build, Kuwait)
 const PT = UR.PT;
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
 const load = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
@@ -8116,6 +8116,10 @@ async function unmark(slideId) {
   }).catch(() => {});
   await frameTop(slideId);
 }
+// a big star, arrow, heart… drawn over a page is a mark of the author's, not a container: ↔ ↕ ▲ ▼ leave it where it is and
+// the content is laid out as if it were not there (a star over question ③ was taken for a box and stretched to the page's
+// width, unit 6 p.9, 2026-12-25). Known by its default name in PowerPoint; a container is a rectangle
+const drawn = (s, W) => s.type === 'GeometricShape' && s.width > W * 0.5 && /^(?!UULA)(.*\b(star|explosion|arrow|heart|sun|moon|cloud|lightning|smiley|triangle|diamond|oval|callout|speech|thought)|.*(نجم|سهم|قلب|شمس|قمر|سحاب|مثلث|معين|بيضاوي))/i.test(s.name || '');
 // a frame (note, formulas, definition…) that is the first thing on the page, near the top: its top edge goes up to the
 // top edge of the slide (its bottom and everything inside it stay where they are)
 // «تدرب وتفوق» (Zaher 2026-12-12): the box and everything on it (trophy, title, line, QR) is one block that the spacing
@@ -10612,9 +10616,9 @@ async function spaceSlide(id, only, boxIds) {
     await ctx.sync();
     const rects = sh.items.map((s, k) => {
       const nm = s.name || '';
-      const fixed = /^UULA (Footer|Watermark)|^CustomPageNumber_/.test(nm) || s.top >= H - 54 || s.left + s.width <= 0 || s.left >= W || s.top + s.height <= 0 || (s.width > W * 0.85 && s.height > H * 0.6 && !(s.type === 'GeometricShape' && s.top > 20 && s.top + s.height <= H - 54)) || / #ur\d+$/.test(nm) && false;
+      const fixed = drawn(s, W) || /^UULA (Footer|Watermark)|^CustomPageNumber_/.test(nm) || s.top >= H - 54 || s.left + s.width <= 0 || s.left >= W || s.top + s.height <= 0 || (s.width > W * 0.85 && s.height > H * 0.6 && !(s.type === 'GeometricShape' && s.top > 20 && s.top + s.height <= H - 54)) || / #ur\d+$/.test(nm) && false;
       let solid = false; try { solid = fills[k] && fills[k].type === 'Solid' || fills[k] && fills[k].type === 'Gradient'; } catch (e) {}
-      const box = (s.type === 'GeometricShape' && solid && s.width > W * 0.5) || /Container$/.test(nm);
+      const box = !drawn(s, W) && ((s.type === 'GeometricShape' && solid && s.width > W * 0.5) || /Container$/.test(nm));
       return { key: k, x: s.left * PT, y: s.top * PT, w: s.width * PT, h: s.height * PT, fixed, box, tx: !box && (s.type === 'TextBox' || textOnly(k)) };
     });
     // the objective tables and their instruction line («ظلل…»)
@@ -10994,9 +10998,9 @@ async function alignSlide(id, mode, useSel) {
     await ctx.sync();
     const rects = sh.items.map((s, k) => {
       const nm = s.name || '';
-      const fixed = /^UULA (Footer|Watermark)|^CustomPageNumber_/.test(nm) || s.top >= H - 54 || s.left + s.width <= 0 || s.left >= W || (s.width > W * 0.85 && s.height > H * 0.6);
+      const fixed = drawn(s, W) || /^UULA (Footer|Watermark)|^CustomPageNumber_/.test(nm) || s.top >= H - 54 || s.left + s.width <= 0 || s.left >= W || (s.width > W * 0.85 && s.height > H * 0.6);
       let solid = false; try { solid = fills[k] && (fills[k].type === 'Solid' || fills[k].type === 'Gradient'); } catch (e) {}
-      return { key: k, x: s.left * PT, y: s.top * PT, w: s.width * PT, h: s.height * PT, fixed, box: (s.type === 'GeometricShape' && solid && s.width > W * 0.5) || /Container$/.test(nm), kind: s.type === 'Line' ? 'line' : '', pic: s.type === 'Image' };
+      return { key: k, x: s.left * PT, y: s.top * PT, w: s.width * PT, h: s.height * PT, fixed, box: !drawn(s, W) && ((s.type === 'GeometricShape' && solid && s.width > W * 0.5) || /Container$/.test(nm)), kind: s.type === 'Line' ? 'line' : '', pic: s.type === 'Image' };
     });
     // «تدرب وتفوق» stays exactly as it is (size and place of the box and all on it)
     const prac = await practiceKeys(ctx, sh.items, W);
@@ -11499,7 +11503,7 @@ async function nudgeSel(id, selIds, dir) {
     const G = SG.spacing.row / PT, Y0 = 22.58;
     const endRow = y => Y0 + Math.max(0, Math.ceil((y - Y0 - 0.3) / G - SG.spacing.overflowRow)) * G;
     const line = s => (s.width < 3 && s.height > H * 0.2) || /^UULA Column Divider/.test(s.name || '');
-    const fixed = s => pracS.has(s) || /^UULA (Footer|Watermark)|^CustomPageNumber_/.test(s.name || '') || s.top >= H - 54 || s.left + s.width <= 0 || s.left >= W || (s.width > W * 0.85 && s.height > H * 0.6) || line(s);
+    const fixed = s => pracS.has(s) || drawn(s, W) || /^UULA (Footer|Watermark)|^CustomPageNumber_/.test(s.name || '') || s.top >= H - 54 || s.left + s.width <= 0 || s.left >= W || (s.width > W * 0.85 && s.height > H * 0.6) || line(s);
     const sel = sh.items.filter(s => selIds.includes(s.id));
     if (!sel.length) return { status: 'nosel' };
     const top = Math.min(...sel.map(s => s.top));
